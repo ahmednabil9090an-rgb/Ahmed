@@ -594,6 +594,17 @@ button.wide {
   transition: width 0.4s;
 }
 
+.shortwarn {
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--text);
+  background: color-mix(in srgb, var(--down) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--down) 34%, transparent);
+  border-radius: 9px;
+  padding: 8px 10px;
+  margin: 2px 0 0;
+}
+
 .summary {
   font-size: 12.5px;
   line-height: 1.75;
@@ -667,6 +678,22 @@ button.wide {
   background: var(--accent);
   color: #fff;
   font-weight: 600;
+}
+
+.scan-hint {
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.7;
+  margin: 0;
+}
+.scan-hint b {
+  color: var(--text);
+}
+.op .shortnote {
+  font-size: 10px;
+  color: var(--down);
+  line-height: 1.6;
+  margin-top: 3px;
 }
 
 .op.real {

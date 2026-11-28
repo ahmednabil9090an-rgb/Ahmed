@@ -142,7 +142,13 @@ export function buildRow(symbol, name, data, { withBacktest = true, withConfluen
       )
     : 0;
 
+  // البيع على المكشوف غير متاح عمليًا لمعظم المتعاملين في البورصة
+  // المصرية، فإشارة الهبوط على سهم مصري ليست صفقة تُفتح بل تحذير:
+  // اخرج إن كنت مالكًا، ولا تشترِ الآن. أما المعادن فيمكن بيعها فعلًا.
+  const shortable = !/\.CA$/i.test(symbol);
+
   return {
+    shortable,
     zone: zone
       ? {
           low: zone.low,

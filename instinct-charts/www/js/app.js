@@ -878,6 +878,16 @@ function renderAnalysisPanel() {
     plan.direction === 'long' ? 'نظرة صاعدة' : plan.direction === 'short' ? 'نظرة هابطة' : 'محايدة';
   grade.className = 'badge ' + (plan.direction === 'long' ? 'bull' : plan.direction === 'short' ? 'bear' : '');
 
+  // النظرة الهابطة على سهم مصري ليست صفقة بيع تُفتح
+  const egxShort = plan.direction === 'short' && /\.CA$/i.test(state.symbol);
+  const noteEl = $('an-shortnote');
+  noteEl.hidden = !egxShort;
+  if (egxShort) {
+    noteEl.textContent =
+      'نظرة هابطة: البيع على المكشوف غير متاح في البورصة المصرية، فالمستويات أدناه ' +
+      'تُقرأ كإشارة خروج لمن يملك السهم، وكسبب لتجنّب الشراء لمن لا يملكه.';
+  }
+
   $('conf-fill').style.width = plan.confidence + '%';
   $('conf-text').textContent = `درجة الثقة ${plan.confidence}% — فرصة ${plan.grade}`;
   $('an-summary').textContent = plan.summary;
@@ -1002,8 +1012,9 @@ function opportunityRow(r) {
   nm.className = 'nm';
   nm.textContent = r.name;
   const tag = document.createElement('span');
-  tag.className = 'tag ' + (r.direction === 'long' ? 'buy' : 'sell');
-  tag.textContent = r.direction === 'long' ? 'شراء' : 'بيع';
+  const isShort = r.direction !== 'long';
+  tag.className = 'tag ' + (isShort ? 'sell' : 'buy');
+  tag.textContent = !isShort ? 'شراء' : r.shortable ? 'بيع' : 'هبوط — خروج';
   r1.append(nm, tag);
 
   // جوهر الصف: الصفقة من أين إلى أين
@@ -1029,6 +1040,14 @@ function opportunityRow(r) {
   );
 
   el.append(r1, deal);
+
+  // سهم مصري هابط: لا تُفتح عليه صفقة بيع، فنقول ذلك صراحةً
+  if (isShort && !r.shortable) {
+    const w = document.createElement('div');
+    w.className = 'shortnote';
+    w.textContent = 'البيع على المكشوف غير متاح في البورصة المصرية — إشارة خروج لمن يملكه، وتجنّب الشراء لمن لا يملكه.';
+    el.appendChild(w);
+  }
 
   if (r.zone && r.tradeFromZone) {
     const zl = document.createElement('div');

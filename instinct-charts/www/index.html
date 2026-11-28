@@ -78,9 +78,14 @@
             </div>
             <div class="row">
               <label class="chk"><input type="checkbox" id="scan-buy" checked /> شراء</label>
-              <label class="chk"><input type="checkbox" id="scan-sell" checked /> بيع</label>
+              <label class="chk"><input type="checkbox" id="scan-sell" checked /> هبوط</label>
               <label class="chk"><input type="checkbox" id="scan-near" /> القريبة فقط</label>
             </div>
+            <p class="scan-hint">
+              <b>شراء:</b> متوقّع يصعد من منطقة الدخول إلى الهدف.
+              <b>هبوط:</b> متوقّع ينزل — وفي البورصة المصرية لا تُفتح عليه صفقة،
+              بل هو إشارة خروج لمن يملك السهم وتجنّب الشراء لمن لا يملكه.
+            </p>
             <div id="scan-progress" class="scan-progress" hidden>
               <div class="bar"><i></i></div>
               <span></span>
@@ -168,6 +173,7 @@
           <span id="conf-text" class="muted small">—</span>
         </div>
 
+        <p id="an-shortnote" class="shortwarn" hidden></p>
         <p id="an-summary" class="summary">اختر أداة لعرض التحليل.</p>
 
         <div class="levels" id="an-levels"></div>
