@@ -247,7 +247,7 @@ server.listen(argPort, () => {
   const lan = localNetworkAddress();
   const line = '─'.repeat(46);
   console.log(`\n${line}`);
-  console.log('  إنستينكت تشارتس يعمل الآن');
+  console.log('  بلبل فيو يعمل الآن');
   console.log(line);
   console.log(`  على هذا الجهاز:   http://localhost:${argPort}`);
   if (lan) {

@@ -267,7 +267,7 @@ html = html.replace(
   `<script>${lwc}</script>`
 );
 
-html = html.replace(/<title>[^<]*<\/title>/, '<title>إنستينكت تشارتس</title>');
+html = html.replace(/<title>[^<]*<\/title>/, '<title>بلبل فيو</title>');
 
 const builtAt = new Date().toISOString();
 const snapshot = JSON.stringify({ builtAt, series });

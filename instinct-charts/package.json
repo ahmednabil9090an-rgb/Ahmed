@@ -1,8 +1,8 @@
 {
-  "name": "instinct-charts",
+  "name": "bolbol-view",
   "version": "1.0.0",
   "private": true,
-  "description": "منصة رسوم بيانية وتحليل آلي للبورصة المصرية والذهب والفضة والنحاس — بديل مبسّط لتريدنج فيو",
+  "description": "منصة رسوم بيانية وتحليل فني آلي للبورصة المصرية والذهب والفضة والنحاس، بواجهة عربية",
   "type": "module",
   "main": "server.js",
   "scripts": {

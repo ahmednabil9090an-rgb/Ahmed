@@ -31,7 +31,7 @@ export const isNative = !!(
 export const platform = window.Capacitor?.getPlatform?.() || 'web';
 
 const memory = createCache(200);
-const OFFLINE_PREFIX = 'instinct:offline:';
+const OFFLINE_PREFIX = 'bolbol:offline:';
 
 /* ------------------------------------------------------------------ */
 /* تخزين آخر نسخة ناجحة للعمل بلا اتصال                                 */

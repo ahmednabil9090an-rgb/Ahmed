@@ -2222,7 +2222,7 @@ function wireNative() {
 
 async function init() {
   // منفذ تشخيص: يسهّل فحص حالة الرسم من أدوات المطوّر
-  window.instinct = { cm, state, focusBars };
+  window.bolbol = { cm, state, focusBars };
 
   // على الهاتف نستعيد التفضيلات من تخزين النظام قبل قراءة أي إعداد
   await Native.hydrateStorage();

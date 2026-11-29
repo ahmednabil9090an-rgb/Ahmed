@@ -49,7 +49,7 @@
 فاحتفظ بنسخة منه ومن كلمات مروره في مكان آمن خارج جهازك.
 
 ```bash
-cd instinct-charts
+cd bolbol-view
 keytool -genkey -v -keystore instinct-release.jks \
         -keyalg RSA -keysize 2048 -validity 10000 -alias instinct
 ```
@@ -122,7 +122,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 ```bash
 git clone <رابط المستودع>
-cd instinct-charts
+cd bolbol-view
 npm install
 npx cap sync ios
 npx cap open ios          # يفتح المشروع في Xcode
@@ -134,7 +134,7 @@ npx cap open ios          # يفتح المشروع في Xcode
 
 1. اختر هدف **App** ← تبويب **Signing & Capabilities**.
 2. فعّل *Automatically manage signing* واختر فريق حسابك (Team).
-3. تأكد أن **Bundle Identifier** هو `com.instinctcharts.app` أو غيّره إلى معرّفك، ثم
+3. تأكد أن **Bundle Identifier** هو `com.bolbolview.app` أو غيّره إلى معرّفك، ثم
    غيّره بالمثل في `capacitor.config.json` و `android/app/build.gradle` ليتطابقا.
 4. أضف قدرة **Push Notifications**? لا — التطبيق يستخدم إشعارات محلية فقط ولا يحتاجها.
 5. من **General** اضبط:

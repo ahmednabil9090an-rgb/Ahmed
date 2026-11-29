@@ -36,7 +36,7 @@
   1. ادخل [render.com](https://render.com) وسجّل بحساب GitHub.
   2. **New ← Blueprint** واختر هذا المستودع.
   3. Render يقرأ `render.yaml` وينشئ الخدمة وحده. استنى دقيقتين.
-  4. هياخد رابط دائم شكله `https://instinct-charts.onrender.com` — افتحه من سفاري
+  4. هياخد رابط دائم شكله `https://bolbol-view.onrender.com` — افتحه من سفاري
      على الآيفون وأضفه للشاشة الرئيسية.
 
   الخدمة لا تحتاج أي حزم خارجية ولا قاعدة بيانات، والصورة أقل من ميجابايت.
@@ -87,7 +87,7 @@
 
 ```bash
 git clone <رابط المستودع>
-cd instinct-charts
+cd bolbol-view
 npm install
 npx cap sync ios
 npx cap open ios

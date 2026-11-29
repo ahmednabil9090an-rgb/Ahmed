@@ -105,7 +105,9 @@ h3 {
 .brand-text b {
   color: var(--accent);
   font-weight: 700;
-  margin-right: 3px;
+  /* منطقية لا فيزيائية: الواجهة من اليمين لليسار، و margin-right كانت
+     تضع المسافة في الجهة الخطأ من الكلمة */
+  margin-inline-start: 4px;
 }
 
 .search-wrap {

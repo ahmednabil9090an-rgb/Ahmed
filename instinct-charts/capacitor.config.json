@@ -1,6 +1,6 @@
 {
-  "appId": "com.instinctcharts.app",
-  "appName": "إنستينكت تشارتس",
+  "appId": "com.bolbolview.app",
+  "appName": "بلبل فيو",
   "webDir": "www",
   "backgroundColor": "#0b0e14",
   "android": {

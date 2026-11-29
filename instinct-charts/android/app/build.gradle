@@ -10,10 +10,10 @@ if (hasKeystore) {
 }
 
 android {
-    namespace = "com.instinctcharts.app"
+    namespace = "com.bolbolview.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.instinctcharts.app"
+        applicationId "com.bolbolview.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

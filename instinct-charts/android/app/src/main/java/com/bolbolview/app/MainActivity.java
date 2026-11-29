@@ -1,4 +1,4 @@
-package com.instinctcharts.app;
+package com.bolbolview.app;
 
 import com.getcapacitor.BridgeActivity;
 

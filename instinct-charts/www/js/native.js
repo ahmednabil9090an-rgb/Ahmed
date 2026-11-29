@@ -15,13 +15,16 @@ const P = () => C?.Plugins || {};
 /* ------------------------------------------------------------------ */
 
 const MIRROR_KEYS = [
-  'instinct:symbol',
-  'instinct:tf',
-  'instinct:watchlist',
-  'instinct:alerts',
-  'instinct:indicators',
-  'instinct:layers',
-  'instinct:theme',
+  'bolbol:symbol',
+  'bolbol:tf',
+  'bolbol:watchlist',
+  'bolbol:alerts',
+  'bolbol:indicators',
+  'bolbol:layers',
+  'bolbol:theme',
+  'bolbol:profileMode',
+  // الأرقام الأساسية يُدخلها المستخدم بيده، ففقدها أثقل من فقد إعداد
+  'bolbol:funda',
 ];
 
 /**

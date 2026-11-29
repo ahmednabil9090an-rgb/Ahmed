@@ -8,7 +8,7 @@ read English, so filling this in makes review smoother.
 ## App name (30 chars)
 
 ```
-Instinct Charts
+Bolbol View
 ```
 
 ## Subtitle — App Store (30 chars)
@@ -40,7 +40,7 @@ New: the confluence engine finds levels where several independent reasons meet, 
 ## Full description
 
 ```
-Instinct Charts is a charting and automated technical analysis app for the Egyptian Exchange (EGX) plus gold, silver and copper. Arabic interface throughout. No account, no subscription, no ads.
+Bolbol View is a charting and automated technical analysis app for the Egyptian Exchange (EGX) plus gold, silver and copper. Arabic interface throughout. No account, no subscription, no ads.
 
 INSTRUMENTS
 • 36 of the most traded EGX stocks, plus the EGX 30 index
