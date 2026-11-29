@@ -2,7 +2,23 @@
    أسهم البورصة المصرية مرتّبة تنازليًا حسب متوسط قيمة التداول اليومي،
    وكلها جرى التحقق من توفّر بياناتها لدى المزوّد. */
 
+/* رمز المؤشر المحسوب داخليًا. ليس ورقة متداولة ولا يأتي من مزوّد:
+ * يُبنى من أسهم القائمة نفسها — انظر marketindex.js. */
+export const MARKET_INDEX = 'EGX-EW';
+
 export const MARKETS = [
+  {
+    id: 'indices',
+    label: 'مؤشرات السوق',
+    items: [
+      {
+        symbol: MARKET_INDEX,
+        ar: 'مؤشر السوق — متساوي الأوزان',
+        en: 'Egypt Equal-Weight Market Index (computed)',
+        note: 'محسوب داخليًا من أسهم هذه القائمة، وليس مؤشر البورصة الرسمي',
+      },
+    ],
+  },
   {
     id: 'egx-top',
     label: 'البورصة المصرية — الأكثر سيولة',
@@ -201,5 +217,5 @@ export const DEFAULT_WATCHLIST = [
 /** الأدوات المسموح بها في البحث: البورصة المصرية + الذهب والفضة والنحاس */
 export function isAllowed(symbol) {
   const s = String(symbol).toUpperCase();
-  return s.endsWith('.CA') || ['GC=F', 'SI=F', 'HG=F', 'COPA.L'].includes(s);
+  return s.endsWith('.CA') || ['GC=F', 'SI=F', 'HG=F', 'COPA.L', MARKET_INDEX].includes(s);
 }

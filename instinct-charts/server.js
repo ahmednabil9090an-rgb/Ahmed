@@ -28,6 +28,8 @@ import {
   createCache,
 } from './www/js/provider.js';
 import { fetchEgxSnapshot, appendTodayBar, isEgx, bareSymbol } from './www/js/egxlive.js';
+import { MARKETS, MARKET_INDEX } from './www/js/symbols.js';
+import { buildEqualWeightIndex } from './www/js/marketindex.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, 'www');
@@ -88,7 +90,69 @@ function egxSnapshot() {
   return egxSnap.p;
 }
 
+/* ------------------------------------------------------------------ */
+/* المؤشر المحسوب                                                       */
+/* ------------------------------------------------------------------ */
+
+/* يُبنى من كل أسهم القائمة، فبناؤه يعني مئة وثمانية وعشرين طلبًا. لا
+ * يُحبس عليه الطلب دقائق: يُبنى في الخلفية ويُخدَم حين يجهز، ويُقال
+ * للمستخدم صراحةً إنه قيد البناء حتى ذلك الحين. */
+let indexState = { bars: null, at: 0, building: false };
+
+async function buildMarketIndex() {
+  const syms = MARKETS.flatMap((m) => m.items.map((i) => i.symbol)).filter((s) =>
+    /\.CA$/i.test(s)
+  );
+  const members = [];
+  for (const s of syms) {
+    try {
+      const d = await getSeries(s, '1d');
+      if (d?.bars?.length) members.push({ symbol: s, bars: d.bars });
+    } catch {
+      /* سهم تعذّر لا يُسقط المؤشر */
+    }
+  }
+  const idx = buildEqualWeightIndex(members);
+  if (!idx.ok) throw new Error(idx.reason);
+  indexState = { bars: idx.bars, at: Date.now(), symbols: idx.symbols, building: false };
+  return indexState;
+}
+
+function marketIndexSeries() {
+  const fresh = indexState.bars && Date.now() - indexState.at < 60 * 60e3;
+  if (!fresh && !indexState.building) {
+    indexState.building = true;
+    buildMarketIndex().catch(() => {
+      indexState.building = false;
+    });
+  }
+  if (!indexState.bars) return null;
+
+  const bars = indexState.bars;
+  const last = bars[bars.length - 1];
+  const prev = bars[bars.length - 2];
+  return {
+    meta: {
+      symbol: MARKET_INDEX,
+      name: 'مؤشر السوق — متساوي الأوزان',
+      currency: 'نقطة',
+      price: last.close,
+      changePercent: prev ? ((last.close - prev.close) / prev.close) * 100 : null,
+      computed: true,
+      note: `محسوب من ${indexState.symbols} سهمًا — ليس مؤشر البورصة الرسمي`,
+    },
+    bars,
+    timeframe: '1d',
+  };
+}
+
 async function getSeries(symbol, tf) {
+  if (String(symbol).toUpperCase() === MARKET_INDEX) {
+    const d = marketIndexSeries();
+    if (!d) throw new Error('المؤشر قيد البناء من أسهم السوق — أعد المحاولة بعد دقيقة');
+    return d;
+  }
+
   const conf = TF[tf] || TF['1d'];
   const key = `c:${symbol}:${tf}`;
   const hit = cache.get(key);

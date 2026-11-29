@@ -184,7 +184,7 @@ const MODULES = [
   ['alerts.js', read('alerts.js')],
   ['symbols.js', read('symbols.js')],
   ['packbars.js', read('packbars.js')],
-  ['packbars.js', read('packbars.js')],
+  ['marketindex.js', read('marketindex.js')],
   ['api.js', DATA_API],
   ['app.js', read('app.js')],
 ];
@@ -195,9 +195,12 @@ const bundled = MODULES.map(([n, src]) => bundleModule(n, src)).join('\n\n');
 /* 2) جلب لقطة البيانات                                                 */
 /* ------------------------------------------------------------------ */
 
-const { MARKETS } = await import(path.join(WWW, 'js', 'symbols.js'));
-const { packBars, assertRoundTrip } = await import(path.join(WWW, 'js', 'packbars.js'));
-const symbols = MARKETS.flatMap((m) => m.items.map((i) => i.symbol));
+const { MARKETS, MARKET_INDEX } = await import(path.join(WWW, 'js', 'symbols.js'));
+const { packBars, unpackBars, assertRoundTrip } = await import(path.join(WWW, 'js', 'packbars.js'));
+const { buildEqualWeightIndex } = await import(path.join(WWW, 'js', 'marketindex.js'));
+// المؤشر محسوب لا مجلوب، فيُستثنى من دورة الجلب
+const symbols = MARKETS.flatMap((m) => m.items.map((i) => i.symbol))
+  .filter((s) => s !== MARKET_INDEX);
 
 const round = (v) => (Math.abs(v) >= 100 ? +v.toFixed(2) : +v.toFixed(4));
 const series = {};
@@ -257,6 +260,51 @@ for (const s of symbols) {
   }
 }
 console.log(`تم: ${fetched} سلسلة، فشل ${failed}`);
+
+/* المؤشر المحسوب: يُبنى بعد جلب الأسهم لأنه مشتقّ منها لا مجلوب.
+ * مؤشرات البورصة الرسمية غير متاحة — EGX 30 بقيمة اليوم بلا تاريخ،
+ * و 70 و 100 لا أثر لهما في أي مصدر — فهذا بديل صريح لا بديلٌ عنها. */
+{
+  const members = symbols
+    .filter((s) => /\.CA$/i.test(s))
+    .map((s) => {
+      const raw = series[`${s}|1d`];
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return { symbol: s, bars: unpackBars(parsed.p) };
+    })
+    .filter(Boolean);
+
+  const idx = buildEqualWeightIndex(members);
+  if (idx.ok) {
+    const bars = idx.bars.slice(-1100);
+    assertRoundTrip(bars, MARKET_INDEX);
+    const lastB = bars[bars.length - 1];
+    const prevB = bars[bars.length - 2];
+    const meta = {
+      symbol: MARKET_INDEX,
+      name: 'مؤشر السوق — متساوي الأوزان',
+      currency: 'نقطة',
+      price: lastB.close,
+      changePercent: prevB ? ((lastB.close - prevB.close) / prevB.close) * 100 : null,
+      computed: true,
+      members: idx.members,
+      note: 'محسوب من ' + idx.symbols + ' سهمًا في هذه القائمة — ليس مؤشر البورصة الرسمي',
+    };
+    series[`${MARKET_INDEX}|1d`] = JSON.stringify({ m: meta, p: packBars(bars) });
+    quotes[MARKET_INDEX] = {
+      symbol: MARKET_INDEX,
+      name: meta.name,
+      currency: meta.currency,
+      price: meta.price,
+      changePercent: meta.changePercent,
+      spark: bars.slice(-40).map((b) => round(b.close)),
+    };
+    console.log(`المؤشر المحسوب: ${bars.length} جلسة من ${idx.symbols} سهمًا، آخر قيمة ${lastB.close}`);
+  } else {
+    console.log('تعذّر بناء المؤشر:', idx.reason);
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* 3) تركيب الصفحة                                                      */
