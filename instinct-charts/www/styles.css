@@ -1213,6 +1213,181 @@ button.wide {
   padding-top: 10px;
 }
 
+/* ============ لوحة المؤشرات الأساسية ============ */
+.funda {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.funda .none {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.8;
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.funda .none b {
+  color: var(--text);
+}
+
+.fd-head {
+  background: var(--panel-2);
+  border-radius: 9px;
+  padding: 8px 10px;
+  border-inline-start: 3px solid var(--line);
+}
+.fd-head.good {
+  border-inline-start-color: var(--up);
+}
+.fd-head.bad {
+  border-inline-start-color: var(--down);
+}
+.fd-head b {
+  display: block;
+  font-size: 12.5px;
+}
+.fd-head span {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.fd-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.fd-cell {
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 7px 9px;
+  min-width: 0;
+  border-inline-start: 2px solid transparent;
+}
+.fd-cell.good {
+  border-inline-start-color: var(--up);
+}
+.fd-cell.bad {
+  border-inline-start-color: var(--down);
+}
+.fd-cell .l {
+  font-size: 10px;
+  color: var(--muted);
+  display: block;
+}
+.fd-cell .v {
+  font-size: 15px;
+  font-weight: 700;
+}
+.fd-cell .tag {
+  font-size: 9.5px;
+  margin-inline-start: 5px;
+  color: var(--muted);
+}
+.fd-cell .s {
+  font-size: 9.5px;
+  color: var(--muted);
+  line-height: 1.55;
+  display: block;
+  margin-top: 2px;
+}
+
+.fd-est-title {
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.6;
+}
+.fd-est {
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+.fd-est .top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.fd-est .nm {
+  font-size: 12px;
+  font-weight: 600;
+}
+.fd-est .val {
+  font-size: 14px;
+  font-weight: 700;
+}
+.fd-est .gap {
+  font-size: 11px;
+  font-weight: 600;
+  margin-top: 1px;
+}
+.fd-est .gap.up {
+  color: var(--up);
+}
+.fd-est .gap.down {
+  color: var(--down);
+}
+.fd-est .as,
+.fd-est .cv {
+  font-size: 9.5px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin-top: 2px;
+}
+.fd-est .cv {
+  border-top: 1px dashed var(--line);
+  padding-top: 3px;
+}
+
+.fd-note {
+  font-size: 9.5px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.fd-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--panel-2);
+  border-radius: 9px;
+  padding: 9px;
+  margin-top: 2px;
+}
+.fd-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.fd-form label span {
+  font-size: 9.5px;
+  color: var(--muted);
+}
+.fd-form input {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 6px 7px;
+  font-size: 12px;
+  min-width: 0;
+  width: 100%;
+}
+.fd-form input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.fd-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 6px;
+}
+.fd-actions button {
+  flex: 1;
+}
+
 /* ============ لوحة سلوك السهم ============ */
 .behavior {
   display: flex;

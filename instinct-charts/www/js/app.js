@@ -15,6 +15,7 @@ import { analyzeLiquidity, formatActivity, compactNumber } from './liquidity.js'
 import { backtestPlan, proximityLabel, MIN_SAMPLE } from './backtest.js';
 import { scanAll, SORTS } from './scanner.js';
 import { studyBehavior } from './behavior.js';
+import { computeFundamentals, hasInput } from './fundamentals.js';
 import { buildPlan, roundPrice, labelBias } from './strategy.js';
 import { ChartManager, renderSubPanes, renderPriceOverlays } from './chart.js';
 import * as Ind from './indicators.js';
@@ -81,7 +82,7 @@ function loadSet(key, allIds, defaults) {
 }
 
 const INDICATOR_IDS = [
-  'ema20', 'ema50', 'ema200', 'bb', 'vwap',
+  'trend', 'ema20', 'ema50', 'ema200', 'bb', 'vwap',
   'liquidity', 'obv', 'mfi', 'volume', 'rsi', 'macd', 'wt',
 ];
 
@@ -94,6 +95,7 @@ const state = {
   analysis: null,
   plan: null,
   indicators: loadSet('indicators', INDICATOR_IDS, [
+    'trend',
     'ema20',
     'ema50',
     'ema200',
@@ -212,6 +214,7 @@ function selectSideTab(tab) {
 function buildIndicatorMenu() {
   const list = $('ind-list');
   const defs = [
+    { id: 'trend', label: 'الترند العام + قناته' },
     { id: 'ema20', label: 'متوسط أسي 20' },
     { id: 'ema50', label: 'متوسط أسي 50' },
     { id: 'ema200', label: 'متوسط أسي 200' },
@@ -1010,6 +1013,7 @@ function renderAnalysisPanel() {
 
   renderExpectationPanel();
   renderLiquidityPanel();
+  renderFundaPanel();
   renderBehaviorPanel();
   renderConfluencePanel();
 
@@ -1359,6 +1363,197 @@ function renderExpectationPanel() {
     `${(bt && bt.lookahead) || 60} جلسة بعد كل إشارة. القواعد صيغت بعد رؤية هذا التاريخ ` +
     'فالنتيجة متفائلة بطبعها، والماضي لا يضمن المستقبل.';
   el.appendChild(cav);
+}
+
+/* ------------------------------------------------------------------ */
+/* لوحة المؤشرات الأساسية                                              */
+/* ------------------------------------------------------------------ */
+
+const FUNDA_KEY = 'funda';
+
+function fundaAll() {
+  return load(FUNDA_KEY, {}) || {};
+}
+function fundaFor(symbol) {
+  return fundaAll()[symbol] || null;
+}
+function saveFunda(symbol, rec) {
+  const all = fundaAll();
+  if (rec) all[symbol] = rec;
+  else delete all[symbol];
+  save(FUNDA_KEY, all);
+}
+
+function renderFundaPanel() {
+  const el = $('an-funda');
+  el.innerHTML = '';
+  const sym = state.symbol;
+  const rec = fundaFor(sym);
+  const price = state.lastPrice ?? state.bars[state.bars.length - 1]?.close ?? null;
+
+  /* المعادن لا قوائم مالية لها، فالقسم كله لا يعنيها */
+  if (/=F$/.test(sym) || sym === 'COPA.L') {
+    const n = document.createElement('div');
+    n.className = 'none';
+    n.textContent = 'المؤشرات الأساسية تخصّ الشركات؛ المعادن سلع لا قوائم مالية لها.';
+    el.appendChild(n);
+    return;
+  }
+
+  const res = hasInput(rec) ? computeFundamentals(price, rec) : null;
+
+  /* سبب الإدخال اليدوي — يُقال مرة واحدة حين لا تكون هناك بيانات */
+  if (!res) {
+    const n = document.createElement('div');
+    n.className = 'none';
+    n.innerHTML =
+      'مزوّد البيانات لا يوفّر أي بيانات أساسية للبورصة المصرية — جُرّب على ستة أسهم ' +
+      'فردّ على كلٍّ منها بأنه لا يملك لها بيانات، بينما يوفّرها كاملةً للأسهم الأمريكية. ' +
+      '<b>أدخل رقمين من آخر قائمة مالية</b> ويحسب البرنامج الباقي ويحدّثه مع السعر.';
+    el.appendChild(n);
+  }
+
+  /* النتائج */
+  if (res && res.ok) {
+    if (res.verdict) {
+      const v = document.createElement('div');
+      v.className = 'fd-head ' + (res.verdict.tone || '');
+      const b = document.createElement('b');
+      b.textContent = res.verdict.label;
+      const s = document.createElement('span');
+      s.textContent = res.verdict.text;
+      v.append(b, s);
+      el.appendChild(v);
+    }
+
+    const grid = document.createElement('div');
+    grid.className = 'fd-grid';
+    res.items.forEach((it) => {
+      const c = document.createElement('div');
+      c.className = 'fd-cell ' + (it.tone || '');
+      const l = document.createElement('span');
+      l.className = 'l';
+      l.textContent = it.label;
+      const v = document.createElement('bdi');
+      v.className = 'v';
+      v.textContent = it.value;
+      c.append(l, v);
+      if (it.verdict) {
+        const t = document.createElement('span');
+        t.className = 'tag';
+        t.textContent = it.verdict;
+        c.appendChild(t);
+      }
+      const hint = document.createElement('span');
+      hint.className = 's';
+      hint.textContent = it.hint;
+      c.appendChild(hint);
+      grid.appendChild(c);
+    });
+    el.appendChild(grid);
+
+    /* التقديرات: لا رقم واحد باسم «القيمة العادلة» بل تقديرات بافتراضاتها */
+    if (res.estimates.length) {
+      const t = document.createElement('div');
+      t.className = 'fd-est-title';
+      t.textContent = 'تقديرات القيمة — لا قيمة عادلة واحدة، بل تقدير لكل افتراض';
+      el.appendChild(t);
+
+      res.estimates.forEach((e) => {
+        const row = document.createElement('div');
+        row.className = 'fd-est';
+        const top = document.createElement('div');
+        top.className = 'top';
+        const nm = document.createElement('span');
+        nm.className = 'nm';
+        nm.textContent = e.label;
+        const val = document.createElement('bdi');
+        val.className = 'val';
+        val.textContent = fmtPrice(e.value);
+        top.append(nm, val);
+
+        const gap = document.createElement('div');
+        gap.className = 'gap ' + (e.gapPct >= 0 ? 'up' : 'down');
+        gap.textContent =
+          e.gapPct >= 0
+            ? `أعلى من السعر بـ ${e.gapPct.toFixed(0)}٪`
+            : `أدنى من السعر بـ ${Math.abs(e.gapPct).toFixed(0)}٪`;
+
+        const as = document.createElement('div');
+        as.className = 'as';
+        as.textContent = e.assumption;
+        const cv = document.createElement('div');
+        cv.className = 'cv';
+        cv.textContent = e.caveat;
+
+        row.append(top, gap, as, cv);
+        el.appendChild(row);
+      });
+    }
+
+    res.notes.forEach((n) => {
+      const d = document.createElement('div');
+      d.className = 'fd-note';
+      d.textContent = n;
+      el.appendChild(d);
+    });
+  } else if (res && !res.ok) {
+    const d = document.createElement('div');
+    d.className = 'fd-note';
+    d.textContent = res.reason;
+    el.appendChild(d);
+  }
+
+  /* نموذج الإدخال */
+  const form = document.createElement('div');
+  form.className = 'fd-form';
+  const mk = (key, label, ph) => {
+    const w = document.createElement('label');
+    const l = document.createElement('span');
+    l.textContent = label;
+    const i = document.createElement('input');
+    i.type = key === 'asOf' ? 'text' : 'number';
+    if (key !== 'asOf') i.step = 'any';
+    i.placeholder = ph;
+    i.value = rec?.[key] ?? '';
+    i.dataset.key = key;
+    w.append(l, i);
+    return w;
+  };
+  form.append(
+    mk('eps', 'ربحية السهم (آخر ١٢ شهرًا)', 'مثال 8.4'),
+    mk('bvps', 'القيمة الدفترية للسهم', 'مثال 52'),
+    mk('dps', 'التوزيع النقدي للسهم', 'اختياري'),
+    mk('asOf', 'تاريخ القائمة', 'مثال Q3 2026')
+  );
+
+  const actions = document.createElement('div');
+  actions.className = 'fd-actions';
+  const okBtn = document.createElement('button');
+  okBtn.className = 'primary sm';
+  okBtn.textContent = 'احسب واحفظ';
+  okBtn.onclick = () => {
+    const next = {};
+    form.querySelectorAll('input').forEach((i) => {
+      if (i.value !== '') next[i.dataset.key] = i.value;
+    });
+    saveFunda(sym, hasInput(next) ? next : null);
+    renderFundaPanel();
+  };
+  actions.appendChild(okBtn);
+
+  if (hasInput(rec)) {
+    const del = document.createElement('button');
+    del.className = 'ghost sm';
+    del.textContent = 'مسح';
+    del.onclick = () => {
+      saveFunda(sym, null);
+      renderFundaPanel();
+    };
+    actions.appendChild(del);
+  }
+  form.appendChild(actions);
+  el.appendChild(form);
 }
 
 /* ------------------------------------------------------------------ */

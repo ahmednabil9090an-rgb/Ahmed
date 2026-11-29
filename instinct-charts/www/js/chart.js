@@ -180,10 +180,108 @@ export class ChartManager {
     return this.profile ? this.profile.mode : 'off';
   }
 
-  /** يحفظ الترند المحسوب ليقرأه التقرير الجانبي، ويعيده كما هو */
-  setTrend(t) {
+  /**
+   * يحفظ الترند المحسوب ويعيده كما هو.
+   * يُحسب دائمًا ليقرأه التقرير الجانبي، و`visible` تحكم رسمه على الشارت
+   * وحدها — فإطفاء المؤشر يخفي الخط ولا يحذف السطر من التقرير.
+   */
+  setTrend(t, visible = true) {
     this.trend = t;
+    this.trendVisible = visible;
     return t;
+  }
+
+  _drawTrend(ctx, right, h) {
+    const t = this.trend;
+    if (!t?.ok || !this.trendVisible || !this.bars?.length) return;
+
+    const last = this.bars.length - 1;
+    // يمتدّ الخط قليلًا إلى ما بعد آخر شمعة: الترند توقّعٌ لا وصفٌ للماضي
+    const project = Math.round(t.window * 0.08);
+    const pts = [];
+    for (let i = t.startIndex; i <= last + project; i++) {
+      const x = this._x(i);
+      if (x == null || x < -50 || x > right + 50) continue;
+      const mid = t.value(i);
+      const yM = this._y(mid);
+      const yU = this._y(mid * Math.exp(2 * t.sd));
+      const yL = this._y(mid * Math.exp(-2 * t.sd));
+      if (yM == null || yU == null || yL == null) continue;
+      pts.push({ x: Math.min(x, right), yM, yU, yL, future: i > last });
+    }
+    if (pts.length < 2) return;
+
+    const up = t.direction === 'up';
+    const down = t.direction === 'down';
+    const rgb = up ? '23,178,106' : down ? '229,72,77' : '138,143,163';
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, right, h);
+    ctx.clip();
+
+    /* القناة مظلّلة لا محدّدة بخطين: التظليل يُقرأ من نظرة واحدة،
+     * والخطان المنقّطان كانا يختلطان بباقي الخطوط على الرسم. */
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.yU) : ctx.moveTo(p.x, p.yU)));
+    for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(pts[i].x, pts[i].yL);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(${rgb},0.07)`;
+    ctx.fill();
+
+    // حدّا القناة: خفيفان لكن ظاهران
+    for (const key of ['yU', 'yL']) {
+      ctx.beginPath();
+      pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p[key]) : ctx.moveTo(p.x, p[key])));
+      ctx.strokeStyle = `rgba(${rgb},0.38)`;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+    }
+
+    /* خط الترند متّصل دائمًا وبسُمك ظاهر، حتى حين يكون الترند ضعيفًا:
+     * ضعف الترند يُقال بالتسمية ودقّتها، لا بإخفاء الخط عن العين. */
+    ctx.setLineDash([]);
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = `rgba(${rgb},0.95)`;
+    ctx.beginPath();
+    const solid = pts.filter((p) => !p.future);
+    solid.forEach((p, i) => (i ? ctx.lineTo(p.x, p.yM) : ctx.moveTo(p.x, p.yM)));
+    ctx.stroke();
+
+    // الامتداد المستقبلي منقّط: هو استقراء لا بيانات
+    const fut = pts.filter((p) => p.future);
+    if (fut.length && solid.length) {
+      ctx.beginPath();
+      ctx.moveTo(solid[solid.length - 1].x, solid[solid.length - 1].yM);
+      fut.forEach((p) => ctx.lineTo(p.x, p.yM));
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+
+    /* التسمية عند طرف الخط، بخلفية صلبة حتى تُقرأ فوق الشموع */
+    const end = pts[pts.length - 1];
+    /* بلا علامة + أو − : رسم النص على اللوحة لا يعيد ترتيب الإشارة مع
+     * العربية ترتيبًا صحيحًا، فتظهر بعد الرقم. الكلمة أوضح من الإشارة. */
+    const word = up ? 'صعود' : down ? 'تراجع' : 'حركة';
+    const text =
+      `الترند العام: ${t.label} · ${word} ${Math.abs(t.perMonthPct).toFixed(1)}٪ شهريًا · ` +
+      `دقّة ${Math.round(t.r2 * 100)}٪`;
+    ctx.font = '600 10.5px "IBM Plex Sans Arabic", sans-serif';
+    ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(text).width;
+    const bx = Math.max(4, Math.min(end.x - tw - 10, right - tw - 10));
+    const by = Math.max(26, Math.min(end.yM, h - 14));
+    ctx.fillStyle = this.theme === 'dark' ? 'rgba(11,14,20,.9)' : 'rgba(255,255,255,.92)';
+    ctx.fillRect(bx - 5, by - 8, tw + 10, 16);
+    ctx.strokeStyle = `rgba(${rgb},0.6)`;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx - 5.5, by - 8.5, tw + 11, 17);
+    ctx.fillStyle = `rgb(${rgb})`;
+    ctx.fillText(text, bx, by);
   }
 
   /** المدى الظاهر بأرقام شموع صالحة */
@@ -352,6 +450,7 @@ export class ChartManager {
     /* ملف الأحجام يُرسم قبل المناطق ليبقى خلفها، وبعد تعريف queueLabel
      * ليستطيع إضافة تسميات POC وحدّي منطقة القيمة إلى الطابور نفسه. */
     this._drawProfile(ctx, right, h, queueLabel);
+    this._drawTrend(ctx, right, h);
 
     // المناطق المستطيلة
     for (const z of this.overlays.zones) {
@@ -799,25 +898,14 @@ export function renderPriceOverlays(cm, bars, active, { timeframe = '1d' } = {})
   cm.clearPriceOverlays();
   const cl = I.closes(bars);
 
-  /* الترند العام مرسوم دائمًا، لا كمؤشر يُفتح ويُغلق: السؤال الأول عن أي
-   * سهم هو إلى أين يتجه، فلا معنى لإخفاء الجواب خلف قائمة. */
-  const trend = cm.setTrend(
-    computeTrend(bars, { window: Math.min(160, bars.length), barsPerMonth: BARS_PER_MONTH[timeframe] ?? 21 })
+  /* الترند يُحسب لكل سهم دائمًا ليظهر في التقرير، ورسمه على الشارت
+   * مؤشّر يُطفأ ويُشعل كبقية المؤشرات — وهو مُشعل افتراضيًا. */
+  cm.setTrend(
+    computeTrend(bars, { window: Math.min(160, bars.length), barsPerMonth: BARS_PER_MONTH[timeframe] ?? 21 }),
+    active.has('trend')
   );
-  if (trend?.ok) {
-    const n = bars.length;
-    const pad = (arr) => {
-      const out = new Array(n).fill(null);
-      for (let i = 0; i < arr.length; i++) out[trend.startIndex + i] = arr[i];
-      return out;
-    };
-    // ترند هابط بالأحمر وصاعد بالأخضر وعرضي محايد؛ والخط الباهت للقناة
-    const col = trend.direction === 'up' ? '#17b26a' : trend.direction === 'down' ? '#e5484d' : '#8a8fa3';
-    const faint = trend.direction === 'up' ? 'rgba(23,178,106,.3)' : trend.direction === 'down' ? 'rgba(229,72,77,.3)' : 'rgba(138,143,163,.3)';
-    cm.addLineOverlay('trendU', pad(trend.upper), faint, 1, true);
-    cm.addLineOverlay('trendL', pad(trend.lower), faint, 1, true);
-    cm.addLineOverlay('trend', pad(trend.line), col, trend.strong ? 2 : 1.2, !trend.strong);
-  }
+  /* الرسم نفسه يتم على الطبقة الإضافية لا بخطوط سلسلة، لأن القناة تحتاج
+   * تظليلًا بين حدّين وتسميةً عند طرفها — وكلاهما غير ممكن بخط سلسلة. */
   if (active.has('ema20')) cm.addLineOverlay('ema20', I.ema(cl, 20), '#2bb673');
   if (active.has('ema50')) cm.addLineOverlay('ema50', I.ema(cl, 50), '#f0a33c');
   if (active.has('ema200')) cm.addLineOverlay('ema200', I.ema(cl, 200), '#e05c5c', 1.6);
