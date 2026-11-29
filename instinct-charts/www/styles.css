@@ -1525,6 +1525,17 @@ button.wide {
   flex-direction: column;
   gap: 2px;
 }
+.ind-hidden {
+  font-size: 10px;
+  line-height: 1.7;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent);
+  border-radius: 7px;
+  padding: 6px 8px;
+  margin-top: 8px;
+}
+
 .ind-group-title {
   font-size: 10.5px;
   color: var(--muted);

@@ -267,11 +267,41 @@ function buildIndicatorMenu() {
       cb.checked ? state.indicators.add(d.id) : state.indicators.delete(d.id);
       save('indicators', [...state.indicators]);
       drawIndicators();
+      renderHiddenPaneNote();
     };
     lab.appendChild(cb);
     lab.appendChild(document.createTextNode(d.label));
     list.appendChild(lab);
   });
+
+  renderHiddenPaneNote();
+}
+
+/* النوافذ التي لم يسعها الارتفاع تُخفى — فيُقال ذلك بدل أن يبحث
+ * المستخدم عن مؤشر فعّله ولا يراه. */
+const PANE_NAMES = {
+  liquidity: 'السيولة',
+  obv: 'OBV',
+  mfi: 'MFI',
+  volume: 'الأحجام',
+  rsi: 'RSI',
+  macd: 'MACD',
+  wt: 'WaveTrend',
+};
+
+function renderHiddenPaneNote() {
+  const list = $('ind-list');
+  if (!list) return;
+  list.querySelector('.ind-hidden')?.remove();
+  const hidden = cm?.hiddenPanes || [];
+  if (!hidden.length) return;
+
+  const d = document.createElement('div');
+  d.className = 'ind-hidden';
+  d.textContent =
+    `لم يتّسع الارتفاع لـ ${hidden.map((h) => PANE_NAMES[h] || h).join(' و')} — ` +
+    'فأُخفيت لتبقى بقيّتها مقروءة والرسم واسعًا. كبّر النافذة أو أطفئ مؤشرًا لتظهر.';
+  list.appendChild(d);
 }
 
 function buildLayerToggles() {
@@ -557,6 +587,8 @@ function drawIndicators() {
   renderPriceOverlays(cm, bars, state.indicators, { timeframe: state.tf });
   renderSubPanes(cm, bars, state.indicators);
   cm.setProfileMode(state.profileMode);
+  // ما أُخفي لضيق الارتفاع لا يُعرف إلا بعد الرسم، فيُحدَّث التنويه بعده
+  renderHiddenPaneNote();
   if (cm.onCrosshair) cm.onCrosshair(null);
 }
 

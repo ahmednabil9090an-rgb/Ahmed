@@ -753,9 +753,22 @@ export function renderSubPanes(cm, bars, active) {
   // الارتفاع هو ما يحدّد عدد النوافذ، لا العرض: الهاتف أفقيًا شاشة
   // عريضة لكنها قصيرة، وحشوها بنوافذ يخنق الرسم.
   const vh = window.innerHeight;
-  const maxPanes = vh < 520 ? 0 : narrow ? (vh >= 760 ? 2 : 1) : 4;
   const order = ['liquidity', 'obv', 'mfi', 'volume', 'rsi', 'macd', 'wt'];
-  const shown = new Set(order.filter((id) => active.has(id)).slice(0, maxPanes));
+  const wanted = order.filter((id) => active.has(id));
+
+  /* عدد النوافذ يتبع الارتفاع المتاح لا رغبة المستخدم وحدها.
+   *
+   * أربع نوافذ في شاشة قصيرة تعني خمسين بكسلًا للواحدة — لا تُقرأ، وقد
+   * خنقت الرسم في الطريق. فالأفضل نوافذ أقلّ بارتفاع كافٍ: ما لا يسعه
+   * الارتفاع يُخفى ويُقال للمستخدم أنه أُخفي، لا يُحشر فيضيع ويُضيّع. */
+  const areaEl0 = cm.containers.price.parentElement;
+  const areaH0 = areaEl0 ? areaEl0.clientHeight : vh * 0.7;
+  const roomFor =
+    areaH0 < 380 ? 0 : areaH0 < 520 ? 1 : areaH0 < 700 ? 2 : areaH0 < 900 ? 3 : 4;
+  const maxPanes = narrow ? Math.min(roomFor, vh >= 760 ? 2 : 1) : roomFor;
+
+  const shown = new Set(wanted.slice(0, maxPanes));
+  cm.hiddenPanes = wanted.slice(maxPanes);
 
   /* ------------------------------------------------------------------
    * ارتفاع النوافذ الفرعية نسبيّ لا ثابت.
@@ -766,11 +779,11 @@ export function renderSubPanes(cm, bars, active) {
    * مجتمعةً ربع مساحة الرسم على الأكثر، وتتقلّص على الشاشات القصيرة
    * بدل أن تخنق الرسم.
    * ---------------------------------------------------------------- */
-  const areaEl = cm.containers.price.parentElement;
-  const areaH = areaEl ? areaEl.clientHeight : vh * 0.7;
+  const areaH = areaH0;
   const count = shown.size;
-  const budget = areaH * (narrow ? 0.26 : 0.24);
-  const per = count ? Math.max(52, Math.min(112, Math.round(budget / count))) : 0;
+  // الرسم يأخذ الأغلبية دائمًا: النوافذ مجتمعةً لا تتجاوز خُمس المساحة
+  const budget = areaH * (narrow ? 0.24 : 0.2);
+  const per = count ? Math.max(70, Math.min(118, Math.round(budget / count))) : 0;
   // الوسيطة الباقية تحدّد النسبة بين النوافذ: نافذة أطلبُ للمساحة تأخذ أكثر
   const h = (full) => Math.round(per * (full / 95));
 
