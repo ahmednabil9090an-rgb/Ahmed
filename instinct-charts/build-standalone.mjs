@@ -254,9 +254,20 @@ html = html.replace(
     '    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n' +
     '    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />'
 );
-// لا وجود لملفات منفصلة في صفحة واحدة
-html = html.replace(/\s*<link rel="icon"[^>]*>/, '');
-html = html.replace(/\s*<link rel="apple-touch-icon"[^>]*>/, '');
+/* لا وجود لملفات منفصلة في صفحة واحدة، لكن الأيقونة لا تُحذف بل تُضمَّن:
+ * «إضافة إلى الشاشة الرئيسية» على آيفون هي السبيل الوحيد لتشغيل البرنامج
+ * كتطبيق هناك بلا ماك، وبلا أيقونة يضع النظام لقطة من الصفحة مكانها. */
+const iconData =
+  'data:image/png;base64,' +
+  fs.readFileSync(path.join(WWW, 'icons', 'icon-192.png')).toString('base64');
+html = html.replace(
+  /<link rel="icon"[^>]*>/,
+  `<link rel="icon" href="${iconData}" />`
+);
+html = html.replace(
+  /<link rel="apple-touch-icon"[^>]*>/,
+  `<link rel="apple-touch-icon" href="${iconData}" />`
+);
 html = html.replace(/\s*<link rel="manifest"[^>]*>/, '');
 html = html.replace(
   /<link rel="stylesheet" href="styles\.css" \/>/,
