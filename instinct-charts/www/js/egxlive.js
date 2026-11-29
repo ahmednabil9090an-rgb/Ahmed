@@ -31,29 +31,48 @@ export function bareSymbol(symbol) {
   return String(symbol || '').replace(/\.CA$/i, '').toUpperCase();
 }
 
+const UA =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
+
+/** جسم الطلب: السوق كلّه في نداء واحد */
+export function requestBody() {
+  return {
+    filter: [{ left: 'exchange', operation: 'equal', right: 'EGX' }],
+    columns: COLS,
+    sort: { sortBy: 'volume', sortOrder: 'desc' },
+    range: [0, 400],
+  };
+}
+
 /**
  * يجلب لقطة السوق كلّه في طلب واحد.
- * @param fetchImpl دالة الجلب (تُحقن في الاختبارات)
+ * @param fetchImpl دالة الجلب (تُحقن في الاختبارات وفي نسخة الهاتف)
  * @returns Map من الرمز المجرّد إلى الشمعة
  */
 export async function fetchEgxSnapshot(fetchImpl = fetch) {
   const res = await fetchImpl(ENDPOINT, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'User-Agent':
-        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
-    },
-    body: JSON.stringify({
-      filter: [{ left: 'exchange', operation: 'equal', right: 'EGX' }],
-      columns: COLS,
-      sort: { sortBy: 'volume', sortOrder: 'desc' },
-      range: [0, 400],
-    }),
+    headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
+    body: JSON.stringify(requestBody()),
   });
   if (!res.ok) throw new Error(`لقطة السوق: ${res.status}`);
-  const json = await res.json();
-  return parseSnapshot(json);
+  return parseSnapshot(await res.json());
+}
+
+/**
+ * نسخة الهاتف: المتصفح داخل التطبيق يمنعه CORS من مخاطبة المصدر،
+ * فيمرّ الطلب عبر شبكة النظام.
+ */
+export async function fetchEgxSnapshotNative(CapacitorHttp) {
+  const res = await CapacitorHttp.post({
+    url: ENDPOINT,
+    headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
+    data: requestBody(),
+    readTimeout: 20000,
+    connectTimeout: 15000,
+  });
+  if (res.status >= 400) throw new Error(`لقطة السوق: ${res.status}`);
+  return parseSnapshot(typeof res.data === 'string' ? JSON.parse(res.data) : res.data);
 }
 
 /** يحوّل ردّ المصدر إلى خريطة شموع، ويُسقط ما نقص أو فسد */

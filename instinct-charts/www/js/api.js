@@ -21,6 +21,7 @@ import {
   normalizeSearch,
   createCache,
 } from './provider.js';
+import { fetchEgxSnapshotNative, appendTodayBar, isEgx, bareSymbol } from './egxlive.js';
 
 export const isNative = !!(
   window.Capacitor &&
@@ -32,6 +33,24 @@ export const platform = window.Capacitor?.getPlatform?.() || 'web';
 
 const memory = createCache(200);
 const OFFLINE_PREFIX = 'bolbol:offline:';
+
+/* لقطة جلسة اليوم للبورصة المصرية: نداء واحد يخدم كل الرموز، يُعاد كل
+ * خمس دقائق. الوعد نفسه يُعاد للطلبات المتزامنة فلا ينطلق النداء مرارًا
+ * حين تُفتح عدة أسهم معًا. */
+let egxSnap = { at: 0, p: null };
+function egxSnapshot() {
+  const now = Date.now();
+  if (!egxSnap.p || now - egxSnap.at > 5 * 60e3) {
+    egxSnap = {
+      at: now,
+      p: fetchEgxSnapshotNative(window.Capacitor.Plugins.CapacitorHttp).catch((e) => {
+        egxSnap = { at: 0, p: null }; // الفشل لا يُخزَّن فتُعاد المحاولة
+        throw e;
+      }),
+    };
+  }
+  return egxSnap.p;
+}
 
 /* ------------------------------------------------------------------ */
 /* تخزين آخر نسخة ناجحة للعمل بلا اتصال                                 */
@@ -127,6 +146,27 @@ async function series(symbol, tf) {
     let data;
     if (isNative) {
       data = normalizeChart(await getJson(chartUrl(symbol, tf)));
+
+      /* على الهاتف لا يمرّ الطلب بخادمنا، فإلحاق جلسة اليوم يجري هنا
+       * أيضًا — وإلا رأى مستخدم التطبيق إغلاق أمس بينما تراه النسخة
+       * الويب محدَّثًا. */
+      if (tf === '1d' && isEgx(symbol)) {
+        try {
+          const snap = await egxSnapshot();
+          const appended = appendTodayBar(data.bars, snap.get(bareSymbol(symbol)), { tf });
+          if (appended) {
+            const prev = data.bars[data.bars.length - 2];
+            data.meta.todayFrom = appended.source;
+            data.meta.price = appended.close;
+            data.meta.quoteStale = false;
+            data.meta.changePercent =
+              prev && prev.close ? ((appended.close - prev.close) / prev.close) * 100 : null;
+          }
+        } catch {
+          /* اللقطة تعذّرت — نكتفي بما لدى المزوّد الأساسي */
+        }
+      }
+
       if (conf.aggregate && (medianGap(data.bars) || 0) <= 3600 * 1.5) {
         data.bars = aggregate(data.bars, conf.aggregate);
       }
