@@ -103,18 +103,28 @@ export { isNative, platform, hydrateStorage, mirrorStorage, prepareNotifications
 /** طبقة بيانات تقرأ من اللقطة المحزومة بدل الشبكة */
 const DATA_API = `
 import { normalizeAr } from './symbols.js';
+import { unpackBars } from './packbars.js';
 
-const SNAP = window.__SNAPSHOT__ || { series: {}, builtAt: 0 };
+const SNAP = window.__SNAPSHOT__ || { series: {}, quotes: {}, builtAt: 0 };
+
+/* كل سلسلة مخزَّنة كنصّ JSON مستقل، ولا تُفكّ إلا حين تُفتح أداتها.
+ *
+ * كانت اللقطة كلها تُفكّ دفعةً واحدة عند الإقلاع — ملايين الأرقام ومئات
+ * الآلاف من المصفوفات — فكانت صفحة الملف الواحد تتجاوز حدّ الذاكرة على
+ * آيفون فيقتلها النظام وتظهر بيضاء. الآن لا يُفكّ عند الإقلاع إلا جدول
+ * نصوص، وتُفكّ السلسلة عند الحاجة وتُحفظ مفكوكة لما بعدها. */
+const parsed = new Map();
 
 function get(symbol, tf) {
-  const s = SNAP.series[symbol + '|' + tf];
-  if (!s) return null;
-  // الشموع محزومة كمصفوفات مختصرة لتصغير حجم الملف
-  return {
-    meta: s.m,
-    bars: s.b.map((r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] })),
-    snapshot: true,
-  };
+  const key = symbol + '|' + tf;
+  if (parsed.has(key)) return parsed.get(key);
+  const raw = SNAP.series[key];
+  if (!raw) return null;
+  const s = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  // الشموع محزومة بفروق بالأساس ٣٦ — انظر packbars.js
+  const out = { meta: s.m, bars: unpackBars(s.p), snapshot: true };
+  parsed.set(key, out);
+  return out;
 }
 
 export const api = {
@@ -137,19 +147,10 @@ export const api = {
     return out;
   },
 
+  /* تُقرأ من جدول خفيف مستقل: قائمة المتابعة لا تحتاج تاريخ الأداة، وكان
+   * بناؤها يفكّ سلسلة كل سهم كاملةً لمجرّد قراءة سعره. */
   async quotes(symbols) {
-    return symbols.map((s) => {
-      const d = get(s, '1d');
-      if (!d) return { symbol: s, error: 'غير متاح' };
-      return {
-        symbol: s,
-        name: d.meta.name,
-        currency: d.meta.currency,
-        price: d.meta.price,
-        changePercent: d.meta.changePercent,
-        spark: d.bars.slice(-40).map((b) => b.close),
-      };
-    });
+    return symbols.map((s) => SNAP.quotes[s] || { symbol: s, error: 'غير متاح' });
   },
 
   async search(q) {
@@ -182,6 +183,8 @@ const MODULES = [
   ['replay.js', read('replay.js')],
   ['alerts.js', read('alerts.js')],
   ['symbols.js', read('symbols.js')],
+  ['packbars.js', read('packbars.js')],
+  ['packbars.js', read('packbars.js')],
   ['api.js', DATA_API],
   ['app.js', read('app.js')],
 ];
@@ -193,10 +196,12 @@ const bundled = MODULES.map(([n, src]) => bundleModule(n, src)).join('\n\n');
 /* ------------------------------------------------------------------ */
 
 const { MARKETS } = await import(path.join(WWW, 'js', 'symbols.js'));
+const { packBars, assertRoundTrip } = await import(path.join(WWW, 'js', 'packbars.js'));
 const symbols = MARKETS.flatMap((m) => m.items.map((i) => i.symbol));
 
 const round = (v) => (Math.abs(v) >= 100 ? +v.toFixed(2) : +v.toFixed(4));
 const series = {};
+const quotes = {};
 let fetched = 0;
 let failed = 0;
 
@@ -207,11 +212,28 @@ async function grab(symbol, tf, keep) {
     );
     const d = await res.json();
     if (d.error || !d.bars || d.bars.length < 30) throw new Error(d.error || 'بيانات قليلة');
-    const bars = d.bars.slice(-keep);
-    series[`${symbol}|${tf}`] = {
-      m: d.meta,
-      b: bars.map((b) => [b.time, round(b.open), round(b.high), round(b.low), round(b.close), b.volume || 0]),
-    };
+    const bars = d.bars
+      .slice(-keep)
+      .map((b) => ({ ...b, open: round(b.open), high: round(b.high), low: round(b.low), close: round(b.close) }));
+
+    // لقطة فيها خطأ حزم لا تُنشر
+    assertRoundTrip(bars, `${symbol} ${tf}`);
+
+    /* كنصّ لا ككائن: الصفحة تفكّ السلسلة عند فتح أداتها لا عند الإقلاع،
+     * فلا تتكدّس اللقطة كلها في الذاكرة دفعة واحدة. */
+    series[`${symbol}|${tf}`] = JSON.stringify({ m: d.meta, p: packBars(bars) });
+
+    // جدول خفيف لقائمة المتابعة: لا يحتاج تاريخ الأداة
+    if (tf === '1d') {
+      quotes[symbol] = {
+        symbol,
+        name: d.meta.name,
+        currency: d.meta.currency,
+        price: d.meta.price,
+        changePercent: d.meta.changePercent,
+        spark: bars.slice(-40).map((b) => round(b.close)),
+      };
+    }
     fetched++;
     return true;
   } catch (e) {
@@ -281,7 +303,7 @@ html = html.replace(
 html = html.replace(/<title>[^<]*<\/title>/, '<title>بلبل فيو</title>');
 
 const builtAt = new Date().toISOString();
-const snapshot = JSON.stringify({ builtAt, series });
+const snapshot = JSON.stringify({ builtAt, series, quotes });
 
 // شريط يوضّح أن الأسعار لقطة ثابتة
 const banner = `
