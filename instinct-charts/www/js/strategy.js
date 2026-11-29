@@ -47,14 +47,29 @@ export function buildPlan(bars, A, htf = {}, conf = null) {
   const rsiArr = rsi(cl, 14);
   const rsiNow = rsiArr[rsiArr.length - 1];
 
-  const direction = A.bias === 'bull' ? 'long' : A.bias === 'bear' ? 'short' : 'none';
-  const isLong = direction === 'long';
+  /* ------------------------------------------------------------------
+   * البرنامج يعمل على الشراء فقط (long).
+   *
+   * البيع على المكشوف غير متاح عمليًا في البورصة المصرية، فإشارة الهبوط
+   * لم تكن صفقةً تُفتح بل كانت تُعرض وكأنها كذلك — وهذا مضلّل. الآن إذا
+   * كان الاتجاه هابطًا لا نُلفّق صفقة شراء ولا نعرض صفقة بيع: نقول
+   * صراحةً «لا شراء الآن»، ونُبقي مستويات المراقبة ظاهرة ليُعرف عندها
+   * موضع الشراء إن انقلب الاتجاه.
+   * ---------------------------------------------------------------- */
+  const isLong = true;
+  const direction = A.bias === 'bull' ? 'long' : 'none';
+  const standAside =
+    A.bias === 'bear'
+      ? 'الاتجاه هابط — لا شراء الآن. المستويات أدناه للمراقبة فقط حتى يتكوّن كسر بنية صاعد.'
+      : A.bias === 'bull'
+        ? null
+        : 'البنية غير واضحة — انتظر كسر بنية صاعدًا قبل الشراء.';
 
   /* -------------------------------------------------- */
   /* مناطق مرشّحة للدخول                                  */
   /* -------------------------------------------------- */
 
-  const wantDir = isLong ? 'bull' : 'bear';
+  const wantDir = 'bull';
 
   // الفجوات غير المردومة في اتجاه الصفقة والقريبة من السعر
   const fvgCandidates = A.openFVGs
@@ -268,18 +283,22 @@ export function buildPlan(bars, A, htf = {}, conf = null) {
 
   let summary;
   if (direction === 'none') {
-    summary = 'البنية غير واضحة حاليًا — الأفضل الانتظار حتى يتكوّن كسر بنية واضح.';
+    /* سبب الامتناع يُعرض في تنبيه مستقل فوق الملخّص، فلا يُعاد هنا.
+     * الملخّص يحمل ما يضيف: أين الشراء إن تغيّرت البنية. */
+    summary = ideal
+      ? `أقرب منطقة شراء إن تحسّنت البنية: ${roundPrice(ideal.bottom)} – ${roundPrice(ideal.top)}. ` +
+        'المستويات المعروضة أدناه كلها للمراقبة، لا للتنفيذ الآن.'
+      : 'لا توجد منطقة شراء واضحة على هذا الإطار حاليًا.';
   } else {
-    const d = isLong ? 'شرائية' : 'بيعية';
     const z = A.zone === 'discount' ? 'منطقة مخفّضة' : A.zone === 'premium' ? 'منطقة مرتفعة' : 'منطقة محايدة';
-    const zoneFits = (isLong && A.zone === 'discount') || (!isLong && A.zone === 'premium');
-    const caution = zoneFits
-      ? ''
-      : ` (لم يصل السعر بعد إلى منطقة ال${sideWordOf(isLong)} — الانتظار أفضل من المطاردة)`;
+    const caution =
+      A.zone === 'discount'
+        ? ''
+        : ' (لم يصل السعر بعد إلى منطقة الشراء — الانتظار أفضل من المطاردة)';
     summary =
-      `النظرة ${d} على هذا الإطار. السعر في ${z}${caution}` +
+      `النظرة شرائية على هذا الإطار. السعر في ${z}${caution}` +
       (ideal ? `، وأفضل منطقة دخول بين ${roundPrice(ideal.bottom)} و ${roundPrice(ideal.top)} (${idealSource})` : '') +
-      `. الوقف ${isLong ? 'تحت' : 'فوق'} ${roundPrice(stop)}` +
+      `. الوقف تحت ${roundPrice(stop)}` +
       (finalTargets.length ? `، والهدف الأبعد ${roundPrice(finalTargets[finalTargets.length - 1].price)}.` : '.') +
       (confAtEntry && confAtEntry.reliable
         ? ` وتزكية إضافية: منطقة الدخول نفسها نقطة التقاء بقوة ${confAtEntry.strength} يجتمع عندها ${confAtEntry.catCount} عوامل` +
@@ -292,11 +311,12 @@ export function buildPlan(bars, A, htf = {}, conf = null) {
       ` جودة الفرصة: ${grade} (${confidence}%).`;
   }
 
-  const sideWord = isLong ? 'شراء' : 'بيع';
+  const sideWord = 'شراء';
 
   return {
     ok: true,
     direction,
+    standAside,
     sideWord,
     bias: A.bias,
     price,
@@ -342,10 +362,6 @@ export function buildPlan(bars, A, htf = {}, conf = null) {
     ema200: ema200[ema200.length - 1] != null ? roundPrice(ema200[ema200.length - 1]) : null,
     htf: { daily: dBias, weekly: wBias },
   };
-}
-
-function sideWordOf(isLong) {
-  return isLong ? 'شراء' : 'بيع';
 }
 
 export function labelBias(b) {

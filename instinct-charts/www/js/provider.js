@@ -40,6 +40,150 @@ export function searchUrl(q) {
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* تنقية الجلسات غير الحقيقية                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * يحشو المزوّد أيام إيقاف التداول والعطلات بشمعة مسطّحة بلا حجم: سعرها
+ * الأربعة متساوية وتساوي آخر إغلاق. وهي ليست جلسة وقعت، ووجودها يفسد
+ * كل ما يُبنى على السلسلة: مداها صفر فينكمش المدى الحقيقي، وتسطّح
+ * المتوسطات، وتُظهر أيامًا بسيولة صفر لم تكن أيام تداول أصلًا.
+ *
+ * بلغت هذه الشموع نحو عُشر البيانات في البورصة المصرية، وتجاوزت ثلاثة
+ * أرباعها في بعض الأسهم قليلة التداول.
+ *
+ * نحذفها إلا إذا كانت الأداة لا تُبلّغ أحجامًا أصلًا — فحينها لا دليل
+ * لدينا على أن الشمعة مصطنعة.
+ */
+export function dropPhantomSessions(bars) {
+  if (!bars || bars.length < 10) return 0;
+  const hasVolume = bars.some((b) => (b.volume || 0) > 0);
+  if (!hasVolume) return 0;
+
+  let removed = 0;
+  const kept = [];
+  for (const b of bars) {
+    const phantom = (b.volume || 0) === 0 && b.high === b.low;
+    // شمعة مطابقة حرفيًا لسابقتها بحجمها: تكرار من المزوّد لا جلسة جديدة
+    const prev = kept[kept.length - 1];
+    const duplicate =
+      prev &&
+      prev.open === b.open &&
+      prev.high === b.high &&
+      prev.low === b.low &&
+      prev.close === b.close &&
+      prev.volume === b.volume &&
+      b.volume > 0;
+    if (phantom || duplicate) {
+      removed++;
+      continue;
+    }
+    kept.push(b);
+  }
+  if (removed) bars.splice(0, bars.length, ...kept);
+  return removed;
+}
+
+/* ------------------------------------------------------------------ */
+/* تصحيح أحداث رأس المال: التقسيمات والاكتتابات والأسهم المجانية        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * حين يُقسَّم السهم خمسة إلى واحد ينزل سعره إلى الخُمس بين ليلة وضحاها،
+ * وهذه ليست حركة سوق بل تغيّر في عدد الأسهم. إن بقيت السلسلة بلا تصحيح
+ * انكسرت عندها كل الحسابات: المتوسطات تقفز، والمدى الحقيقي ينتفخ، وتظهر
+ * قمم وفجوات لم تحدث.
+ *
+ * ولا يمكن الاعتماد على المزوّد هنا: حقل adjclose عنده مطابق لـ close
+ * عند هذه القفزات (أي غير معدَّل)، وتواريخ التقسيمات التي يبلّغ عنها
+ * متأخرة نحو تسعة أيام عن القفزة الفعلية، وبعض الأحداث لا يبلّغ عنها
+ * أصلًا. لذلك نكتشف الحدث من السلسلة نفسها.
+ *
+ * الكشف: المقارنة ليست بين إغلاقين بل بين إغلاق الأمس ومدى شمعة اليوم
+ * كاملًا. في الحركة العادية — ولو بلغت الحد اليومي — يبقى إغلاق الأمس
+ * ملاصقًا للمدى أو داخله. أما في التقسيم فيقع بعيدًا عنه بأضعاف. وقياس
+ * ذلك على 128 سهمًا مصريًا أظهر فجوة واضحة: ما دون 1.5 حركات سعر حقيقية
+ * (أكبرها 1.37)، وما فوقها أحداث رأس مال.
+ */
+export const CORPORATE_GAP = 1.5;
+
+function detectGap(prevClose, bar) {
+  if (prevClose > bar.high) return prevClose / bar.high;
+  if (bar.low > prevClose) return bar.low / prevClose;
+  return 1;
+}
+
+/**
+ * @param bars   الشموع مرتّبة زمنيًا (تُعدَّل في مكانها)
+ * @param splits أحداث التقسيم كما يبلّغ عنها المزوّد، للاستئناس لا للاعتماد
+ * @returns قائمة بما صُحِّح
+ */
+export function adjustCorporateActions(bars, splits = []) {
+  if (!bars || bars.length < 3) return [];
+
+  // تواريخ التقسيمات المبلّغ عنها مع نسبها، للمطابقة التقريبية
+  const reported = splits
+    .map((s) => ({
+      time: s.date,
+      ratio: s.numerator && s.denominator ? s.denominator / s.numerator : null,
+    }))
+    .filter((s) => s.ratio && isFinite(s.ratio));
+
+  const DAY = 86400;
+  const nearReported = (t) => reported.find((s) => Math.abs(s.time - t) <= 15 * DAY) || null;
+
+  // نُجمِّع الأحداث أولًا من الأسعار الخام قبل تعديل أي شيء
+  const events = [];
+  for (let i = 1; i < bars.length; i++) {
+    const prevClose = bars[i - 1].close;
+    if (!prevClose) continue;
+    const gap = detectGap(prevClose, bars[i]);
+    const rep = nearReported(bars[i].time);
+
+    // حدث مؤكّد بحجمه، أو حدث صغير يؤيّده بلاغ من المزوّد
+    const isEvent = gap >= CORPORATE_GAP || (rep && gap >= 1.04);
+    if (!isEvent) continue;
+
+    const observed = bars[i].close / prevClose;
+    // النسبة المبلَّغ عنها أدقّ لأنها لا تخلط الحدث بحركة اليوم،
+    // ولا نأخذ بها إلا إذا وافقت المرصود تقريبًا
+    const factor =
+      rep && Math.abs(Math.log(rep.ratio / observed)) < 0.25 ? rep.ratio : observed;
+    if (!(factor > 0) || !isFinite(factor)) continue;
+
+    events.push({ index: i, time: bars[i].time, factor, gap, source: rep ? 'مبلَّغ' : 'مكتشَف' });
+  }
+
+  if (!events.length) return [];
+
+  // كل شمعة تُضرب في حاصل ضرب نسب الأحداث التي تلتها، فتصير السلسلة
+  // كلها على أساس السعر الحالي. والأحجام تُقسَّم على النسبة نفسها لأن
+  // عدد الأسهم يتغيّر عكس السعر — فتبقى قيمة التداول كما هي.
+  let factor = 1;
+  let e = events.length - 1;
+  for (let i = bars.length - 1; i >= 0; i--) {
+    while (e >= 0 && events[e].index > i) {
+      factor *= events[e].factor;
+      e--;
+    }
+    if (factor === 1) continue;
+    const b = bars[i];
+    b.open *= factor;
+    b.high *= factor;
+    b.low *= factor;
+    b.close *= factor;
+    if (b.volume) b.volume = Math.round(b.volume / factor);
+  }
+
+  return events.map((x) => ({
+    date: new Date(x.time * 1000).toISOString().slice(0, 10),
+    factor: +x.factor.toFixed(6),
+    ratio: +(1 / x.factor).toFixed(4),
+    source: x.source,
+  }));
+}
+
 /** الطول الزمني المتوقّع للشمعة في كل فريم (بالثواني) */
 export const TF_SECONDS = {
   '1m': 60,
@@ -156,6 +300,14 @@ export function normalizeChart(json) {
     });
   }
 
+  // ترتيب مقصود: تُحذف الجلسات الوهمية أولًا كي تُحسب الفجوات بين
+  // جلسات حقيقية، ثم تُصحَّح أحداث رأس المال.
+  const phantoms = dropPhantomSessions(bars);
+
+  // تصحيح التقسيمات والاكتتابات قبل أي حساب يعتمد على السلسلة
+  const splitEvents = r.events && r.events.splits ? Object.values(r.events.splits) : [];
+  const adjustments = adjustCorporateActions(bars, splitEvents);
+
   // هل أسعار الافتتاح مُصطنَعة؟ يُقاس على الأسعار الخام قبل الحصر،
   // لأن الحصر نفسه يغيّر بعضها. المزوّد يضع في البورصة المصرية افتتاح
   // الجلسة مساويًا لإغلاق سابقتها، فلا يحمل الافتتاح أي معلومة حقيقية.
@@ -199,6 +351,9 @@ export function normalizeChart(json) {
       lastBarTime: lastBar ? lastBar.time : null,
       quoteStale: !metaTrusted,
       repairedBars: repaired,
+      adjustments,
+      phantomBars: phantoms,
+      adjustedEvents: adjustments.length,
       syntheticOpen: syntheticOpen,
       dayHigh: lastBar ? lastBar.high : m.regularMarketDayHigh,
       dayLow: lastBar ? lastBar.low : m.regularMarketDayLow,

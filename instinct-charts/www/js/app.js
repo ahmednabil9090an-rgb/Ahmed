@@ -14,6 +14,7 @@ import { findConfluence } from './confluence.js';
 import { analyzeLiquidity, formatActivity, compactNumber } from './liquidity.js';
 import { backtestPlan, proximityLabel, MIN_SAMPLE } from './backtest.js';
 import { scanAll, SORTS } from './scanner.js';
+import { studyBehavior } from './behavior.js';
 import { buildPlan, roundPrice, labelBias } from './strategy.js';
 import { ChartManager, renderSubPanes, renderPriceOverlays } from './chart.js';
 import * as Ind from './indicators.js';
@@ -107,9 +108,11 @@ const state = {
     'structure',
     'plan',
   ]),
+  profileMode: load('profileMode', 'off'),
   confluence: { supports: [], resistances: [], all: [] },
   liquidity: { ok: false },
   backtest: { ok: false },
+  behavior: { ok: false },
   scanRows: [],
   scanMode: 'real',
   theme: load('theme', 'dark'),
@@ -223,6 +226,35 @@ function buildIndicatorMenu() {
     { id: 'wt', label: 'WaveTrend' },
   ];
   list.innerHTML = '';
+
+  /* ملف الأحجام ليس مؤشرًا يُفتح ويُغلق بل ثلاث حالات: مغلق، أو محسوب على
+   * ما يظهر الآن فيتبع التمرير، أو مثبّت على مدى اخترته فلا يتبعه. */
+  const pg = document.createElement('div');
+  pg.className = 'ind-group';
+  pg.innerHTML = '<div class="ind-group-title">ملف الأحجام حسب السعر</div>';
+  [
+    ['off', 'مغلق'],
+    ['visible', 'على المدى الظاهر'],
+    ['fixed', 'مثبّت على المدى الحالي'],
+  ].forEach(([mode, label]) => {
+    const lab = document.createElement('label');
+    const rb = document.createElement('input');
+    rb.type = 'radio';
+    rb.name = 'vprofile';
+    rb.checked = state.profileMode === mode;
+    rb.onchange = () => {
+      state.profileMode = mode;
+      save('profileMode', mode);
+      cm.setProfileMode(mode);
+      // التثبيت يسجّل المدى الظاهر لحظتَه، فنعيد بناء القائمة لتعكسه
+      if (mode === 'fixed') buildIndicatorMenu();
+    };
+    lab.appendChild(rb);
+    lab.appendChild(document.createTextNode(label));
+    pg.appendChild(lab);
+  });
+  list.appendChild(pg);
+
   defs.forEach((d) => {
     const lab = document.createElement('label');
     const cb = document.createElement('input');
@@ -519,8 +551,9 @@ function renderHeader() {
 function drawIndicators() {
   const bars = replay.active ? replay.visibleBars : state.bars;
   if (!bars.length) return;
-  renderPriceOverlays(cm, bars, state.indicators);
+  renderPriceOverlays(cm, bars, state.indicators, { timeframe: state.tf });
   renderSubPanes(cm, bars, state.indicators);
+  cm.setProfileMode(state.profileMode);
   if (cm.onCrosshair) cm.onCrosshair(null);
 }
 
@@ -555,6 +588,12 @@ function recompute(bars, { light = false } = {}) {
         state.backtest = backtestPlan(bars);
       } catch (err) {
         state.backtest = { ok: false, reason: 'تعذّر الاختبار التاريخي' };
+      }
+      // بصمة السلوك تمرّ على التاريخ كله كذلك، فتُحسب بالمفتاح نفسه
+      try {
+        state.behavior = studyBehavior(bars);
+      } catch (err) {
+        state.behavior = { ok: false, reason: 'تعذّرت دراسة السلوك' };
       }
     }
   }
@@ -874,19 +913,14 @@ function renderAnalysisPanel() {
   if (!plan || !plan.ok) return;
 
   const grade = $('an-grade');
-  grade.textContent =
-    plan.direction === 'long' ? 'نظرة صاعدة' : plan.direction === 'short' ? 'نظرة هابطة' : 'محايدة';
-  grade.className = 'badge ' + (plan.direction === 'long' ? 'bull' : plan.direction === 'short' ? 'bear' : '');
+  const buyable = plan.direction === 'long';
+  grade.textContent = buyable ? 'فرصة شراء' : 'لا شراء الآن';
+  grade.className = 'badge ' + (buyable ? 'bull' : '');
 
-  // النظرة الهابطة على سهم مصري ليست صفقة بيع تُفتح
-  const egxShort = plan.direction === 'short' && /\.CA$/i.test(state.symbol);
+  // البرنامج شراء فقط: إن لم تكن البنية صاعدة نقول ذلك بدل اختراع صفقة
   const noteEl = $('an-shortnote');
-  noteEl.hidden = !egxShort;
-  if (egxShort) {
-    noteEl.textContent =
-      'نظرة هابطة: البيع على المكشوف غير متاح في البورصة المصرية، فالمستويات أدناه ' +
-      'تُقرأ كإشارة خروج لمن يملك السهم، وكسبب لتجنّب الشراء لمن لا يملكه.';
-  }
+  noteEl.hidden = buyable;
+  if (!buyable) noteEl.textContent = plan.standAside || '';
 
   $('conf-fill').style.width = plan.confidence + '%';
   $('conf-text').textContent = `درجة الثقة ${plan.confidence}% — فرصة ${plan.grade}`;
@@ -920,6 +954,23 @@ function renderAnalysisPanel() {
 
   const e = plan.entries;
   addLevel('السعر الحالي', fmtPrice(plan.price), '#64748b');
+
+  /* الترند العام أول ما يُقرأ: هو سياق كل رقم بعده */
+  const tr = cm.trend;
+  if (tr?.ok) {
+    addLevel(
+      'الترند العام',
+      tr.label,
+      tr.direction === 'up' ? '#17b26a' : tr.direction === 'down' ? '#e5484d' : '#8a8fa3',
+      `${tr.perMonthPct >= 0 ? '+' : '−'}${Math.abs(tr.perMonthPct).toFixed(1)}٪ شهريًا · ` +
+        `دقّة ${Math.round(tr.r2 * 100)}٪ · ` +
+        (tr.position > 0.6
+          ? 'السعر أعلى القناة'
+          : tr.position < -0.6
+            ? 'السعر أسفل القناة'
+            : 'السعر وسط القناة')
+    );
+  }
   if (e.ideal)
     addLevel(
       `منطقة ال${plan.sideWord} المثالية`,
@@ -959,6 +1010,7 @@ function renderAnalysisPanel() {
 
   renderExpectationPanel();
   renderLiquidityPanel();
+  renderBehaviorPanel();
   renderConfluencePanel();
 
   /* قائمة التحقق */
@@ -1012,9 +1064,8 @@ function opportunityRow(r) {
   nm.className = 'nm';
   nm.textContent = r.name;
   const tag = document.createElement('span');
-  const isShort = r.direction !== 'long';
-  tag.className = 'tag ' + (isShort ? 'sell' : 'buy');
-  tag.textContent = !isShort ? 'شراء' : r.shortable ? 'بيع' : 'هبوط — خروج';
+  tag.className = 'tag buy';
+  tag.textContent = 'شراء';
   r1.append(nm, tag);
 
   // جوهر الصف: الصفقة من أين إلى أين
@@ -1041,19 +1092,11 @@ function opportunityRow(r) {
 
   el.append(r1, deal);
 
-  // سهم مصري هابط: لا تُفتح عليه صفقة بيع، فنقول ذلك صراحةً
-  if (isShort && !r.shortable) {
-    const w = document.createElement('div');
-    w.className = 'shortnote';
-    w.textContent = 'البيع على المكشوف غير متاح في البورصة المصرية — إشارة خروج لمن يملكه، وتجنّب الشراء لمن لا يملكه.';
-    el.appendChild(w);
-  }
-
   if (r.zone && r.tradeFromZone) {
     const zl = document.createElement('div');
     zl.className = 'zoneline';
     zl.innerHTML =
-      `واقف عند ${r.direction === 'long' ? 'دعم' : 'مقاومة'} ` +
+      `واقف عند دعم ` +
       `<b>${r.zone.low.toFixed(r.zone.low < 1 ? 4 : 2)} – ${r.zone.high.toFixed(r.zone.high < 1 ? 4 : 2)}</b>` +
       ` · قوة <b>${r.zone.strength}</b> · <b>${r.zone.factors}</b> عوامل` +
       ` · ارتدّ <b>${r.zone.bounces}</b> من <b>${r.zone.touches}</b>`;
@@ -1316,6 +1359,134 @@ function renderExpectationPanel() {
     `${(bt && bt.lookahead) || 60} جلسة بعد كل إشارة. القواعد صيغت بعد رؤية هذا التاريخ ` +
     'فالنتيجة متفائلة بطبعها، والماضي لا يضمن المستقبل.';
   el.appendChild(cav);
+}
+
+/* ------------------------------------------------------------------ */
+/* لوحة سلوك السهم                                                     */
+/* ------------------------------------------------------------------ */
+
+function renderBehaviorPanel() {
+  const el = $('an-behavior');
+  el.innerHTML = '';
+  const f = state.behavior;
+
+  if (!f || !f.ok) {
+    const p = document.createElement('div');
+    p.className = 'none';
+    p.textContent = (f && f.reason) || 'دراسة السلوك غير متاحة.';
+    el.appendChild(p);
+    return;
+  }
+
+  /* الطبع العام */
+  const head = document.createElement('div');
+  head.className = 'bh-head ' + f.character.id;
+  const b = document.createElement('b');
+  b.textContent = f.character.label;
+  const note = document.createElement('span');
+  note.textContent = f.character.note;
+  head.append(b, note);
+  el.appendChild(head);
+
+  /* الصفات، الأقوى أولًا */
+  const order = { high: 0, medium: 1, low: 2 };
+  [...f.traits]
+    .sort((x, y) => order[x.weight] - order[y.weight])
+    .forEach((t) => {
+      const row = document.createElement('div');
+      row.className = 'bh-trait w-' + t.weight;
+      const h = document.createElement('div');
+      h.className = 'bh-title';
+      h.textContent = t.title;
+      const d = document.createElement('div');
+      d.className = 'bh-detail';
+      d.textContent = t.detail;
+      const a = document.createElement('div');
+      a.className = 'bh-action';
+      a.textContent = t.action;
+      row.append(h, d, a);
+      el.appendChild(row);
+    });
+
+  /* الأرقام الخام لمن يريد التحقّق */
+  const grid = document.createElement('div');
+  grid.className = 'bh-grid';
+  const cell = (label, value, sub) => {
+    const c = document.createElement('div');
+    c.className = 'bh-cell';
+    const l = document.createElement('span');
+    l.className = 'l';
+    l.textContent = label;
+    const v = document.createElement('bdi');
+    v.className = 'v';
+    v.textContent = value;
+    c.append(l, v);
+    if (sub) {
+      const s = document.createElement('span');
+      s.className = 's';
+      s.textContent = sub;
+      c.appendChild(s);
+    }
+    return c;
+  };
+  const pct = (x) => (x == null ? '—' : `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(2)}٪`);
+  const s3 = f.spike.after[3];
+  const d3 = f.dip.after[3];
+  grid.append(
+    cell('تقلّب الجلسة', f.dailyVolPct.toFixed(2) + '٪', `حدّ الطفرة ${f.spikeThresholdPct.toFixed(1)}٪`),
+    cell(
+      'بعد الطفرة (3 جلسات)',
+      pct(s3?.excessPct),
+      s3?.enough ? `فارقًا عن المعتاد · ${s3.sample} حدثًا · دلالة ${Math.abs(s3.t).toFixed(1)}` : 'عيّنة غير كافية'
+    ),
+    cell(
+      'بعد الهبوط (3 جلسات)',
+      pct(d3?.excessPct),
+      d3?.enough ? `فارقًا عن المعتاد · ${d3.sample} حدثًا · دلالة ${Math.abs(d3.t).toFixed(1)}` : 'عيّنة غير كافية'
+    ),
+    cell(
+      'موضع الإغلاق في المدى',
+      f.closeLocation.mean == null ? '—' : Math.round(f.closeLocation.mean * 100) + '٪',
+      '100٪ = يُغلق عند القمة'
+    ),
+    cell(
+      'تتابع الجلسات',
+      f.persistence == null ? '—' : f.persistence.toFixed(2),
+      f.persistence == null ? '' : f.persistence > 0 ? 'موجب = زخم' : 'سالب = ارتداد'
+    ),
+    cell(
+      'وقف واقعي (5 جلسات)',
+      f.risk.medianAdversePct == null ? '—' : f.risk.medianAdversePct.toFixed(1) + '٪',
+      f.risk.medianFavorablePct == null
+        ? ''
+        : `مقابل ارتفاع ${f.risk.medianFavorablePct.toFixed(1)}٪`
+    ),
+    cell(
+      'فوق متوسط 50',
+      f.durability.aboveShare == null ? '—' : Math.round(f.durability.aboveShare * 100) + '٪',
+      f.durability.medianRun == null ? '' : `وسيط الفترة ${f.durability.medianRun} جلسة`
+    ),
+    cell('العيّنة', `${f.bars} جلسة`, `${f.spike.count} طفرة · ${f.dip.count} هبوط`)
+  );
+  el.appendChild(grid);
+
+  /* الخلاصة العملية */
+  if (f.playbook.length) {
+    const pb = document.createElement('div');
+    pb.className = 'bh-playbook';
+    const t = document.createElement('div');
+    t.className = 'bh-pb-title';
+    t.textContent = 'كيف تتعامل معه شراءً';
+    pb.appendChild(t);
+    const ul = document.createElement('ul');
+    f.playbook.forEach((line) => {
+      const li = document.createElement('li');
+      li.textContent = line;
+      ul.appendChild(li);
+    });
+    pb.appendChild(ul);
+    el.appendChild(pb);
+  }
 }
 
 function renderLiquidityPanel() {

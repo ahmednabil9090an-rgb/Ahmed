@@ -6,8 +6,17 @@
 
 import * as I from './indicators.js';
 import { turnoverSeries, obv, moneyFlowIndex, turnoverUnit } from './liquidity.js';
+import { fixedRangeProfile } from './vprofile.js';
+import { computeTrend, BARS_PER_MONTH } from './trend.js';
 
 const LWC = window.LightweightCharts;
+
+/** تنسيق سعر مختصر للتسميات على الرسم */
+function fmtPrice(p) {
+  if (p == null || !isFinite(p)) return '—';
+  const a = Math.abs(p);
+  return p.toFixed(a >= 1000 ? 0 : a >= 100 ? 1 : a >= 1 ? 2 : 4);
+}
 
 export const THEMES = {
   dark: {
@@ -145,6 +154,143 @@ export class ChartManager {
     this.drawOverlay();
   }
 
+  /* ---------------------------------------------------------- */
+  /* ملف الأحجام على مدى محدّد                                    */
+  /* ---------------------------------------------------------- */
+
+  /**
+   * @param mode  'off' | 'visible' | 'fixed'
+   *   visible: يُحتسب على ما يظهر الآن، فيتغيّر مع التمرير والتكبير
+   *   fixed:   يُثبّت على المدى الظاهر لحظة التثبيت فلا يتغيّر بعدها
+   */
+  setProfileMode(mode) {
+    if (mode === 'off' || !mode) {
+      this.profile = null;
+    } else if (mode === 'fixed') {
+      const r = this._visibleRange();
+      this.profile = r ? { mode: 'fixed', from: r.from, to: r.to } : { mode: 'visible' };
+    } else {
+      this.profile = { mode: 'visible' };
+    }
+    this._profileCache = null;
+    this.drawOverlay();
+  }
+
+  profileMode() {
+    return this.profile ? this.profile.mode : 'off';
+  }
+
+  /** يحفظ الترند المحسوب ليقرأه التقرير الجانبي، ويعيده كما هو */
+  setTrend(t) {
+    this.trend = t;
+    return t;
+  }
+
+  /** المدى الظاهر بأرقام شموع صالحة */
+  _visibleRange() {
+    const n = this.bars?.length || 0;
+    if (!n) return null;
+    let lr = null;
+    try {
+      lr = this.priceChart.timeScale().getVisibleLogicalRange();
+    } catch {
+      return null;
+    }
+    if (!lr) return null;
+    const from = Math.max(0, Math.ceil(lr.from));
+    const to = Math.min(n - 1, Math.floor(lr.to));
+    return to - from >= 2 ? { from, to } : null;
+  }
+
+  /** الملف المحسوب للمدى الحالي، مع تخزين مؤقّت حتى لا يُعاد الحساب كل إطار */
+  _currentProfile() {
+    if (!this.profile || !this.bars?.length) return null;
+    let from;
+    let to;
+    if (this.profile.mode === 'fixed') {
+      ({ from, to } = this.profile);
+      from = Math.max(0, Math.min(from, this.bars.length - 1));
+      to = Math.max(from, Math.min(to, this.bars.length - 1));
+    } else {
+      const r = this._visibleRange();
+      if (!r) return null;
+      ({ from, to } = r);
+    }
+    const key = `${from}:${to}:${this.bars.length}`;
+    if (this._profileCache?.key === key) return this._profileCache.value;
+    const value = fixedRangeProfile(this.bars, { from, to, bins: 64 });
+    this._profileCache = { key, value };
+    return value;
+  }
+
+  _drawProfile(ctx, right, h, queueLabel) {
+    const p = this._currentProfile();
+    if (!p) return;
+
+    const dark = this.theme === 'dark';
+    const maxW = Math.max(40, Math.min(right * 0.3, 190));
+
+    ctx.save();
+    for (const row of p.rows) {
+      if (!row.volume) continue;
+      const yTop = this._y(row.high);
+      const yBot = this._y(row.low);
+      if (yTop == null || yBot == null) continue;
+      const top = Math.min(yTop, yBot);
+      const height = Math.max(1, Math.abs(yBot - yTop) - 0.6);
+      if (top + height < 0 || top > h) continue;
+
+      const wd = Math.max(1, row.ratio * maxW);
+      // الشرائح داخل منطقة القيمة أغمق: هي حيث جرى معظم التداول
+      const alpha = row.inValueArea ? 0.4 : 0.17;
+      // تدرّج بين البيع والشراء حسب نصيب الشموع الصاعدة من الشريحة
+      const bull = row.bullShare >= 0.5;
+      ctx.fillStyle = bull
+        ? `rgba(43,182,115,${alpha})`
+        : `rgba(224,92,92,${alpha * 0.9})`;
+      ctx.fillRect(right - wd, top, wd, height);
+
+      if (row.isPoc) {
+        ctx.fillStyle = dark ? 'rgba(240,163,60,.55)' : 'rgba(217,119,6,.5)';
+        ctx.fillRect(right - maxW, top, maxW, height);
+      }
+    }
+
+    // خطوط POC وحدّي منطقة القيمة
+    const guide = (price, color, dash, text, priority) => {
+      const y = this._y(price);
+      if (y == null || y < 0 || y > h) return;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.1;
+      if (dash) ctx.setLineDash(dash);
+      ctx.beginPath();
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(right, y + 0.5);
+      ctx.stroke();
+      ctx.restore();
+      if (text) queueLabel(text, 6, y - 14, color, priority);
+    };
+
+    guide(p.poc, dark ? '#f0a33c' : '#b45309', null, `POC ${fmtPrice(p.poc)}`, 18);
+    guide(p.vah, dark ? '#8a8fa3' : '#6b7280', [4, 4], `VAH ${fmtPrice(p.vah)}`, 72);
+    guide(p.val, dark ? '#8a8fa3' : '#6b7280', [4, 4], `VAL ${fmtPrice(p.val)}`, 72);
+
+    // بطاقة توضّح المدى المحسوب عليه
+    const tag =
+      (this.profile.mode === 'fixed' ? 'مدى مثبّت' : 'المدى الظاهر') + ` · ${p.bars} شمعة`;
+    ctx.font = '600 10px "IBM Plex Sans Arabic", sans-serif';
+    ctx.textBaseline = 'top';
+    const tw = ctx.measureText(tag).width;
+    const bx = right - tw - 12;
+    const by = h - 20;
+    ctx.fillStyle = dark ? 'rgba(11,14,20,.8)' : 'rgba(255,255,255,.85)';
+    ctx.fillRect(bx - 4, by, tw + 8, 14);
+    ctx.fillStyle = dark ? '#8a8fa3' : '#6b7280';
+    ctx.fillText(tag, bx, by + 1.5);
+    ctx.restore();
+  }
+
   drawOverlay() {
     const ctx = this.ctx;
     if (!ctx) return;
@@ -202,6 +348,10 @@ export class ChartManager {
         placed.push({ x: x - 3, y, w: tw + 6, h: LH });
       }
     };
+
+    /* ملف الأحجام يُرسم قبل المناطق ليبقى خلفها، وبعد تعريف queueLabel
+     * ليستطيع إضافة تسميات POC وحدّي منطقة القيمة إلى الطابور نفسه. */
+    this._drawProfile(ctx, right, h, queueLabel);
 
     // المناطق المستطيلة
     for (const z of this.overlays.zones) {
@@ -645,9 +795,29 @@ export function renderSubPanes(cm, bars, active) {
 /* مؤشرات نافذة السعر                                                  */
 /* ------------------------------------------------------------------ */
 
-export function renderPriceOverlays(cm, bars, active) {
+export function renderPriceOverlays(cm, bars, active, { timeframe = '1d' } = {}) {
   cm.clearPriceOverlays();
   const cl = I.closes(bars);
+
+  /* الترند العام مرسوم دائمًا، لا كمؤشر يُفتح ويُغلق: السؤال الأول عن أي
+   * سهم هو إلى أين يتجه، فلا معنى لإخفاء الجواب خلف قائمة. */
+  const trend = cm.setTrend(
+    computeTrend(bars, { window: Math.min(160, bars.length), barsPerMonth: BARS_PER_MONTH[timeframe] ?? 21 })
+  );
+  if (trend?.ok) {
+    const n = bars.length;
+    const pad = (arr) => {
+      const out = new Array(n).fill(null);
+      for (let i = 0; i < arr.length; i++) out[trend.startIndex + i] = arr[i];
+      return out;
+    };
+    // ترند هابط بالأحمر وصاعد بالأخضر وعرضي محايد؛ والخط الباهت للقناة
+    const col = trend.direction === 'up' ? '#17b26a' : trend.direction === 'down' ? '#e5484d' : '#8a8fa3';
+    const faint = trend.direction === 'up' ? 'rgba(23,178,106,.3)' : trend.direction === 'down' ? 'rgba(229,72,77,.3)' : 'rgba(138,143,163,.3)';
+    cm.addLineOverlay('trendU', pad(trend.upper), faint, 1, true);
+    cm.addLineOverlay('trendL', pad(trend.lower), faint, 1, true);
+    cm.addLineOverlay('trend', pad(trend.line), col, trend.strong ? 2 : 1.2, !trend.strong);
+  }
   if (active.has('ema20')) cm.addLineOverlay('ema20', I.ema(cl, 20), '#2bb673');
   if (active.has('ema50')) cm.addLineOverlay('ema50', I.ema(cl, 50), '#f0a33c');
   if (active.has('ema200')) cm.addLineOverlay('ema200', I.ema(cl, 200), '#e05c5c', 1.6);

@@ -8,5 +8,7 @@ await import('./ict.test.mjs');
 await import('./volume-profile.test.mjs');
 await import('./liquidity.test.mjs');
 await import('./backtest.test.mjs');
+await import('./corporate.test.mjs');
+await import('./trend.test.mjs');
 
 process.exit(report() === 0 ? 0 : 1);

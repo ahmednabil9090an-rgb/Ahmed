@@ -172,6 +172,9 @@ const MODULES = [
   ['ict.js', read('ict.js')],
   ['confluence.js', read('confluence.js')],
   ['strategy.js', read('strategy.js')],
+  ['trend.js', read('trend.js')],
+  ['vprofile.js', read('vprofile.js')],
+  ['behavior.js', read('behavior.js')],
   ['chart.js', read('chart.js')],
   ['backtest.js', read('backtest.js')],
   ['scanner.js', read('scanner.js')],
@@ -219,7 +222,10 @@ async function grab(symbol, tf, keep) {
 
 console.log(`جلب لقطة لـ ${symbols.length} أداة...`);
 for (const s of symbols) {
-  await grab(s, '1d', 420);
+  /* 1100 جلسة ≈ أربع سنوات ونصف. كانت 420 وهي تكفي للرسم والمتوسطات،
+   * لكن بصمة السلوك تُقاس بعدد الأحداث لا بعدد الشموع: 420 جلسة تعطي
+   * نحو عشرين طفرة، وهي عيّنة تُنتج دلالة هزيلة على كل سهم تقريبًا. */
+  await grab(s, '1d', 1100);
   await grab(s, '1wk', 220);
   // الفريمات الداخلية حقيقية للمعادن فقط
   if (/=F$/.test(s) || s === 'COPA.L') {
