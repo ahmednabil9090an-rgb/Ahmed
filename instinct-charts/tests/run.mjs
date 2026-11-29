@@ -11,5 +11,6 @@ await import('./backtest.test.mjs');
 await import('./corporate.test.mjs');
 await import('./trend.test.mjs');
 await import('./fundamentals.test.mjs');
+await import('./egxlive.test.mjs');
 
 process.exit(report() === 0 ? 0 : 1);

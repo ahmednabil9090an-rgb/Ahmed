@@ -27,6 +27,7 @@ import {
   normalizeSearch,
   createCache,
 } from './www/js/provider.js';
+import { fetchEgxSnapshot, appendTodayBar, isEgx, bareSymbol } from './www/js/egxlive.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, 'www');
@@ -70,6 +71,23 @@ async function fetchJson(url, tries = 4) {
   throw lastErr || new Error('فشل الجلب');
 }
 
+/* لقطة السوق المصري: طلب واحد يخدم كل الرموز، تُعاد كل خمس دقائق.
+ * الوعد نفسه يُعاد للطلبات المتزامنة فلا ينطلق الطلب مرّتين. */
+let egxSnap = { at: 0, p: null };
+function egxSnapshot() {
+  const now = Date.now();
+  if (!egxSnap.p || now - egxSnap.at > 5 * 60e3) {
+    egxSnap = {
+      at: now,
+      p: fetchEgxSnapshot().catch((e) => {
+        egxSnap = { at: 0, p: null }; // الفشل لا يُخزَّن، فتُعاد المحاولة
+        throw e;
+      }),
+    };
+  }
+  return egxSnap.p;
+}
+
 async function getSeries(symbol, tf) {
   const conf = TF[tf] || TF['1d'];
   const key = `c:${symbol}:${tf}`;
@@ -77,6 +95,30 @@ async function getSeries(symbol, tf) {
   if (hit) return hit;
 
   const data = normalizeChart(await fetchJson(chartUrl(symbol, tf)));
+
+  /* المزوّد الأساسي يتأخّر يومًا على البورصة المصرية، فتُلحق جلسة اليوم
+   * من لقطة مكمّلة. تُجلب مرة واحدة للسوق كلّه وتُخزَّن، فمسح مئة سهم
+   * لا يُطلقها مئة مرة. وفشلها لا يُسقط الطلب: السلسلة تبقى كما جاءت. */
+  if (tf === '1d' && isEgx(symbol)) {
+    try {
+      const snap = await egxSnapshot();
+      const appended = appendTodayBar(data.bars, snap.get(bareSymbol(symbol)), { tf });
+      if (appended) {
+        /* الوصف المرافق حُسب قبل الإلحاق، فيُعاد بناؤه على الشمعة
+         * الجديدة — وإلا بقيت نسبة التغيّر تخصّ جلسة أمس. */
+        const n = data.bars.length;
+        const prev = data.bars[n - 2];
+        data.meta.todayFrom = appended.source;
+        data.meta.price = appended.close;
+        data.meta.quoteStale = false;
+        data.meta.changePercent =
+          prev && prev.close ? ((appended.close - prev.close) / prev.close) * 100 : null;
+      }
+    } catch {
+      /* اللقطة تعذّرت — نكتفي بما لدى المزوّد الأساسي */
+    }
+  }
+
   // لا ندمج الشموع إلا إذا كان المصدر فعلًا بدقّة الساعة
   if (conf.aggregate && (medianGap(data.bars) || 0) <= 3600 * 1.5) {
     data.bars = aggregate(data.bars, conf.aggregate);
