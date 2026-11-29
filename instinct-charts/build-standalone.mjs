@@ -368,10 +368,10 @@ const extraCss = `
   background: color-mix(in srgb, var(--gold) 18%, transparent);
   border-bottom: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
   color: var(--text);
-  font-size: 11.5px;
-  padding: 6px 14px;
+  font-size: 10.5px;
+  padding: 3px 26px 3px 14px;
   text-align: center;
-  line-height: 1.6;
+  line-height: 1.5;
 }
 .snapshot-x {
   position: absolute;

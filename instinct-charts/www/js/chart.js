@@ -53,7 +53,10 @@ function baseOptions(theme) {
       vertLines: { color: t.grid },
       horzLines: { color: t.grid },
     },
-    rightPriceScale: { borderColor: t.border, scaleMargins: { top: 0.12, bottom: 0.12 } },
+    /* هوامش ضيّقة: الهامش 0.12 من الطرفين كان يترك ٣٧٪ من ارتفاع النافذة
+       فراغًا، فتنكمش الشموع إلى ٦٣٪ منها. الهامش العلوي يبقى أكبر قليلًا
+       لأن سطر بيانات الشمعة وتسميات الطبقة الإضافية تُرسم في أعلى الرسم. */
+    rightPriceScale: { borderColor: t.border, scaleMargins: { top: 0.06, bottom: 0.04 } },
     timeScale: { borderColor: t.border, rightOffset: 6, barSpacing: 8 },
     crosshair: {
       mode: LWC.CrosshairMode.Normal,
@@ -667,7 +670,8 @@ export class ChartManager {
       timeScale: { ...baseOptions(this.theme).timeScale, visible: false },
       rightPriceScale: {
         borderColor: THEMES[this.theme].border,
-        scaleMargins: { top: 0.15, bottom: 0.1 },
+        // النوافذ الفرعية قصيرة أصلًا، فهامشها أضيق ليبقى الرسم مقروءًا
+        scaleMargins: { top: 0.14, bottom: 0.06 },
       },
       handleScroll: true,
       handleScale: true,
@@ -752,7 +756,23 @@ export function renderSubPanes(cm, bars, active) {
   const maxPanes = vh < 520 ? 0 : narrow ? (vh >= 760 ? 2 : 1) : 4;
   const order = ['liquidity', 'obv', 'mfi', 'volume', 'rsi', 'macd', 'wt'];
   const shown = new Set(order.filter((id) => active.has(id)).slice(0, maxPanes));
-  const h = (full) => (narrow ? 74 : full);
+
+  /* ------------------------------------------------------------------
+   * ارتفاع النوافذ الفرعية نسبيّ لا ثابت.
+   *
+   * كان لكل نافذة ارتفاع مكتوب بالبكسل، فكانت تأكل من شاشة اللابتوب
+   * القصيرة (768 بكسل) ما تأكله من شاشة ضعف طولها: نافذتان بـ187 بكسل
+   * تعني أن نافذة السعر لا تنال إلا ٦٢٪ من الشاشة. الآن تأخذ النوافذ
+   * مجتمعةً ربع مساحة الرسم على الأكثر، وتتقلّص على الشاشات القصيرة
+   * بدل أن تخنق الرسم.
+   * ---------------------------------------------------------------- */
+  const areaEl = cm.containers.price.parentElement;
+  const areaH = areaEl ? areaEl.clientHeight : vh * 0.7;
+  const count = shown.size;
+  const budget = areaH * (narrow ? 0.26 : 0.24);
+  const per = count ? Math.max(52, Math.min(112, Math.round(budget / count))) : 0;
+  // الوسيطة الباقية تحدّد النسبة بين النوافذ: نافذة أطلبُ للمساحة تأخذ أكثر
+  const h = (full) => Math.round(per * (full / 95));
 
   /* السيولة: قيمة التداول لكل شمعة ومتوسطها — يرى المتداول فورًا
      إن كانت الأموال تتدفّق على الأداة أم تنسحب منها */
