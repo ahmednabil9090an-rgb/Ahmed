@@ -624,6 +624,57 @@ export class ChartManager {
     this.overlaySeries.clear();
   }
 
+  /**
+   * الأحجام داخل نافذة السعر لا في نافذة مستقلّة.
+   *
+   * النافذة المستقلّة كانت تكلّف من ارتفاع الرسم ما يكلّفه أي مؤشر آخر،
+   * فتُزاحم الشموع وتُخفى أول ما يضيق الارتفاع — والأحجام ليست مؤشرًا
+   * اختياريًا كبقيّتها بل جزء من قراءة الشمعة نفسها. فتُرسم على مقياس
+   * سعري خاص بها مثبّت في الخُمس الأسفل، لا يظهر على المحور ولا يزاحم
+   * مقياس السعر.
+   */
+  addVolumeOverlay(bars) {
+    const s = this.priceChart.addHistogramSeries({
+      priceScaleId: 'vol',
+      priceLineVisible: false,
+      lastValueVisible: false,
+      priceFormat: { type: 'volume' },
+    });
+    this.priceChart.priceScale('vol').applyOptions({
+      scaleMargins: { top: 0.82, bottom: 0 },
+      visible: false,
+    });
+
+    /* اللون من الإغلاق مقارنًا بإغلاق أمس، لا من الافتتاح: افتتاح
+     * البورصة المصرية مصطنع — يساوي إغلاق الأمس في ٩٨٪ من الجلسات —
+     * فتلوين الأحجام به كان يرسم ألوانًا لا معنى لها. */
+    s.setData(
+      bars.map((b, i) => {
+        const prev = i ? bars[i - 1].close : b.close;
+        return {
+          time: b.time,
+          value: b.volume || 0,
+          color: b.close >= prev ? 'rgba(23,178,106,.45)' : 'rgba(229,72,77,.45)',
+        };
+      })
+    );
+    this.overlaySeries.set('volume', s);
+
+    // متوسط الأحجام: يميّز الجلسة ذات الحجم غير المعتاد من العادية
+    const vma = I.sma(bars.map((b) => b.volume || 0), 20);
+    const line = this.priceChart.addLineSeries({
+      priceScaleId: 'vol',
+      color: 'rgba(240,163,60,.85)',
+      lineWidth: 1.2,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    });
+    line.setData(bars.map((b, i) => ({ time: b.time, value: vma[i] })).filter((p) => p.value != null));
+    this.overlaySeries.set('volumeMa', line);
+    return s;
+  }
+
   addLineOverlay(id, values, color, width = 1.4, dashed = false) {
     const s = this.priceChart.addLineSeries({
       color,
@@ -753,7 +804,8 @@ export function renderSubPanes(cm, bars, active) {
   // الارتفاع هو ما يحدّد عدد النوافذ، لا العرض: الهاتف أفقيًا شاشة
   // عريضة لكنها قصيرة، وحشوها بنوافذ يخنق الرسم.
   const vh = window.innerHeight;
-  const order = ['liquidity', 'obv', 'mfi', 'volume', 'rsi', 'macd', 'wt'];
+  // الأحجام ليست من هذه القائمة: تُرسم داخل نافذة السعر نفسها
+  const order = ['liquidity', 'obv', 'mfi', 'rsi', 'macd', 'wt'];
   const wanted = order.filter((id) => active.has(id));
 
   /* عدد النوافذ يتبع الارتفاع المتاح لا رغبة المستخدم وحدها.
@@ -848,23 +900,6 @@ export function renderSubPanes(cm, bars, active) {
     pane.series.push(line);
   }
 
-  if (shown.has('volume')) {
-    const pane = cm.addSubPane('volume', 'الأحجام', h(90));
-    const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
-    pane.chart.applyOptions({ localization: { priceFormatter: (v) => compact.format(v) } });
-    const hist = pane.chart.addHistogramSeries({ priceLineVisible: false });
-    hist.setData(
-      bars.map((b) => ({
-        time: b.time,
-        value: b.volume || 0,
-        color: b.close >= b.open ? 'rgba(23,178,106,.55)' : 'rgba(229,72,77,.55)',
-      }))
-    );
-    const vmaVals = I.sma(bars.map((b) => b.volume || 0), 20);
-    const vma = pane.chart.addLineSeries({ color: '#4c7dff', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false });
-    vma.setData(bars.map((b, i) => ({ time: b.time, value: vmaVals[i] })).filter((p) => p.value != null));
-    pane.series.push(hist, vma);
-  }
 
   if (shown.has('rsi')) {
     const pane = cm.addSubPane('rsi', 'RSI 14', h(95));
@@ -949,4 +984,5 @@ export function renderPriceOverlays(cm, bars, active, { timeframe = '1d' } = {})
     cm.addLineOverlay('bbL', bb.lower, 'rgba(138,143,163,.75)', 1);
   }
   if (active.has('vwap')) cm.addLineOverlay('vwap', I.vwap(bars, true), '#a78bfa', 1.5);
+  if (active.has('volume')) cm.addVolumeOverlay(bars);
 }
