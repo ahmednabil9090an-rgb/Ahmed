@@ -80,3 +80,49 @@ suite('ترتيب الأنسب للسوينج', () => {
     equal(rows.sort(SORTS.swing.fn).map((r) => r.n).join(','), 'yes-high,yes-low,caution,none,out', 'الترتيب');
   });
 });
+
+import { buildRow, CLEAN, HISTORY } from '../www/js/scanner.js';
+
+/* سلسلة اصطناعية: اتجاه (صاعد أو هابط) مع تموّج وتراجع أخير */
+function series(n, drift, seed = 1) {
+  let s = seed, x = 100;
+  const rnd = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296 - 0.5);
+  const bars = [];
+  for (let i = 0; i < n; i++) {
+    const wave = Math.sin(i / 7) * 0.012;
+    const o = x;
+    x = x * (1 + drift + wave + rnd() * 0.02);
+    const hi = Math.max(o, x) * (1 + Math.abs(rnd()) * 0.01);
+    const lo = Math.min(o, x) * (1 - Math.abs(rnd()) * 0.01);
+    bars.push({ time: 1.6e9 + i * 86400, open: o, high: hi, low: lo, close: x, volume: 1e6 + Math.abs(rnd()) * 1e6 });
+  }
+  return { bars, meta: { currency: 'EGP' } };
+}
+
+suite('«الخطة الأنظف»: فوق متوسط 200 وعائد/مخاطرة ≥ 2', () => {
+  test('التعريف ثابت ومرتبط بأرقام الاختبار الرجعي', () => {
+    equal(CLEAN.minRR, 2, 'rr'); equal(CLEAN.trendEma, 200, 'ema');
+    assert(HISTORY.clean.r > HISTORY.all.r, 'الأنظف أفضل من المتوسط');
+    assert(HISTORY.strong.win < HISTORY.all.win, 'القوية لم تتفوق');
+  });
+  test('isClean = فوق المتوسط وعائد ≥ 2 دائمًا، وعلى كل صف', () => {
+    let rows = 0, clean = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      for (const drift of [-0.002, 0, 0.002, 0.004]) {
+        const r = buildRow('T' + seed, 'اختبار', series(320, drift, seed), { withBacktest: false });
+        if (!r) continue;
+        rows++;
+        equal(r.isClean, r.aboveTrend === true && (r.rr ?? 0) >= 2, `seed ${seed} drift ${drift}`);
+        if (r.isClean) clean++;
+      }
+    }
+    assert(rows > 0, 'لا صفوف مبنية');
+    assert(clean < rows, 'ليس كل صف نظيفًا');
+  });
+  test('أقل من 205 شمعة: لا حكم على الاتجاه فلا نظافة', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const r = buildRow('S' + seed, 'اختبار', series(150, 0.003, seed), { withBacktest: false });
+      if (r) { equal(r.aboveTrend, null, 'null'); equal(r.isClean, false, 'ليست نظيفة'); }
+    }
+  });
+});

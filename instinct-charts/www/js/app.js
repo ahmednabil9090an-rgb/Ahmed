@@ -129,7 +129,7 @@ const state = {
   swing: null,
   swingKey: '',
   scanRows: [],
-  scanMode: 'real',
+  scanMode: 'clean',
   theme: load('theme', 'dark'),
   watchlist: load('watchlist', DEFAULT_WATCHLIST),
   lastPrice: null,
@@ -1133,7 +1133,7 @@ let scanAbort = null;
 
 function opportunityRow(r) {
   const el = document.createElement('div');
-  el.className = 'op' + (r.isReal ? ' real' : '');
+  el.className = 'op' + (r.isReal ? ' real' : '') + (r.isClean ? ' clean' : '');
   el.onclick = () => selectSymbol(r.symbol);
 
   const r1 = document.createElement('div');
@@ -1228,13 +1228,14 @@ function renderScanList() {
   const el = $('scan-list');
   el.innerHTML = '';
   const rows = state.scanRows || [];
-  const mode = state.scanMode || 'real';
+  const mode = state.scanMode || 'clean';
+  const MODE_NAME = { clean: 'خطة نظيفة', real: 'منطقة قوية', all: 'خطة' };
   const wantBuy = $('scan-buy').checked;
   const wantSell = $('scan-sell').checked;
   const nearOnly = $('scan-near').checked;
   const swingOnly = $('scan-swing').checked;
 
-  const afterMode = rows.filter((r) => (mode === 'real' ? r.isReal : true));
+  const afterMode = rows.filter((r) => (mode === 'real' ? r.isReal : mode === 'clean' ? r.isClean : true));
   const filtered = afterMode
     .filter((r) => !swingOnly || r.swing?.fit)
     .filter((r) => (r.direction === 'long' ? wantBuy : wantSell))
@@ -1250,13 +1251,17 @@ function renderScanList() {
       const hidden = afterMode.filter((r) => !r.swing?.fit).length;
       p.innerHTML =
         `<b>لا فرصة تنفع سوينج أسبوع–أسبوعين الآن.</b>` +
-        `${hidden} ${mode === 'real' ? 'فرصة حقيقية' : 'خطة'} خارج هذه النافذة: مدتها المعتادة أطول، أو الحكم سلبي، أو لا اختبار تاريخي يكفي. ` +
+        `${hidden} ${MODE_NAME[mode]} خارج هذه النافذة: مدتها المعتادة أطول، أو الحكم سلبي، أو لا اختبار تاريخي يكفي. ` +
         'ألغِ «سوينج أسبوع–أسبوعين فقط» لرؤيتها مع سبب كل منها.';
+    } else if (mode === 'clean') {
+      p.innerHTML =
+        '<b>لا توجد خطة نظيفة الآن.</b>' +
+        'لا سهم فوق متوسط 200 يومًا وخطته عائدها/مخاطرتها ≥ 2 في هذه اللحظة. ' +
+        'هذه إجابة صحيحة لا خلل — اضغط «كل الخطط» لرؤية الباقي مع العلم أن الأضعف تاريخيًا فيها.';
     } else if (mode === 'real') {
       p.innerHTML =
-        '<b>لا توجد فرص مكتملة الشروط الآن.</b>' +
-        'لا يوجد سهم واقف هذه اللحظة عند مستوى قوي وسبق أن ارتدّ منه أكثر مما كُسر. ' +
-        'هذه إجابة صحيحة لا خلل — اضغط «كل الخطط» لرؤية الخطط النظرية التي تنتظر عودة السعر.';
+        '<b>لا توجد منطقة قوية يقف عندها سهم الآن.</b>' +
+        'اضغط «كل الخطط» لرؤية الخطط التي تنتظر عودة السعر.';
     } else {
       p.innerHTML = '<b>لا توجد فرص تطابق هذه التصفية.</b>جرّب إلغاء «القريبة فقط».';
     }
@@ -1298,8 +1303,8 @@ async function runScan() {
     if (ctrl.signal.aborted) return;
     state.scanRows = rows;
     renderScanList();
-    const realCount = rows.filter((r) => r.isReal).length;
-    toast(`اكتمل الفحص: ${realCount} فرصة حقيقية · ${rows.length} خطة من ${items.length} أداة`);
+    const cleanCount = rows.filter((r) => r.isClean).length;
+    toast(`اكتمل الفحص: ${cleanCount} خطة نظيفة · ${rows.length} خطة من ${items.length} أداة`);
   } catch (err) {
     toast('تعذّر إكمال الفحص: ' + (err.message || err));
   } finally {

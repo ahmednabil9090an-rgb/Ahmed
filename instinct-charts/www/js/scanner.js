@@ -15,12 +15,16 @@ import { backtestPlan } from './backtest.js';
 import { analyzeLiquidity } from './liquidity.js';
 import { findConfluence } from './confluence.js';
 import { assessSwing } from './swing.js';
+import { ema } from './indicators.js';
 
 /*
- * شروط «الفرصة الحقيقية»: ليست خطة نظرية على الورق، بل سهم واقف الآن
- * عند مستوى اجتمعت عنده عدة أسباب، وسبق أن ارتدّ منه فعلًا أكثر مما كُسر.
- * الشروط متشدّدة عمدًا — قائمة قصيرة صادقة أنفع من قائمة طويلة متساهلة،
- * و«لا توجد فرص اليوم» إجابة صحيحة.
+ * شروط «المنطقة القوية»: سهم واقف الآن عند مستوى اجتمعت عنده عدة أسباب، وسبق أن ارتدّ منه
+ * أكثر مما كُسر. (تسمّى في الشيفرة isReal لتوافق ما سبق، وتُعرض للمستخدم «منطقة قوية».)
+ *
+ * تنبيه صريح من الاختبار الرجعي (tools/validate-scanner.mjs، نحو 9 آلاف صفقة محاكاة بلا نظر
+ * للمستقبل): هذه الشروط لم تتفوق على الخطة العادية، بل كانت أسوأ — رابحة 37–44٪ لا 55٪، ووقف
+ * ضُرب في 54–57٪. قوة المنطقة وعدد التقاءاتها وعدد لمساتها كلها ارتبطت عكسيًا بالنتيجة.
+ * فلا تُعرض بوصفها «فرصة حقيقية»، والتصفية الأنظف تاريخيًا هي CLEAN أدناه.
  */
 export const REAL = {
   minStrength: 60, // قوة منطقة الالتقاء
@@ -30,6 +34,24 @@ export const REAL = {
   minRR: 1.5, // عائد يستحق المخاطرة
   minAdtv: 1e6, // سيولة تسمح بالدخول والخروج
   nearAtr: 0.5, // «واقف عندها» = داخلها أو على بعد نصف مدى يومي
+};
+
+/**
+ * «الخطة الأنظف»: ما أظهره الاختبار الرجعي أقلّ سوءًا، لا أكثر.
+ *  • فوق متوسط 200 يومًا: الخطط تحت المتوسط خسرت أكثر (−0.34٪ عن السوق في 10 جلسات، t=−4.4)
+ *  • عائد/مخاطرة ≥ 2: الوحيد الذي بلغت فيه الصفقة المحاكاة حدّ التعادل (R ≈ +0.01) بينما
+ *    متوسط كل الخطط −0.16R. ثباته عبر ثلاثة أثلاث الزمن: −0.11 / +0.05 / +0.02 — أي تعادل
+ *    لا ميزة مثبتة.
+ * هذا فلتر لتجنّب الأسوأ وليس وعدًا بربح؛ الأرقام تتجدد بتشغيل أداة الاختبار.
+ */
+export const CLEAN = { minRR: 2, trendEma: 200 };
+
+/** نتيجة الاختبار الرجعي بالأرقام، تُعرض كما هي في الواجهة */
+export const HISTORY = {
+  trades: 9260,
+  all: { r: -0.16, win: 54 },
+  clean: { r: 0.01, win: 47, n: 1058 },
+  strong: { win: 39, stop: 54 },
 };
 
 /**
@@ -178,6 +200,15 @@ export function buildRow(symbol, name, data, { withBacktest = true, withConfluen
     // المعادن تُقاس بالعقود فلا يصح قياس سيولتها بحدّ نقدي
     (liq.unit !== 'currency' || (adtv ?? 0) >= REAL.minAdtv);
 
+  /* الاتجاه: السعر فوق متوسط 200 يومًا؟ (null إن قلّت الشموع عن 200 فلا حكم) */
+  let aboveTrend = null;
+  if (bars.length >= CLEAN.trendEma + 5) {
+    const e = ema(bars.map((b) => b.close), CLEAN.trendEma);
+    const last = e[bars.length - 1];
+    aboveTrend = Number.isFinite(last) ? bars[bars.length - 1].close > last : null;
+  }
+  const isClean = aboveTrend === true && (rr ?? 0) >= CLEAN.minRR;
+
   const entryMidFinal = (entryLow + entryHigh) / 2;
 
   // ترتيب الفرص الحقيقية: قوة المستوى، ثم سجل ارتداده، ثم العائد
@@ -203,6 +234,8 @@ export function buildRow(symbol, name, data, { withBacktest = true, withConfluen
         }
       : null,
     isReal,
+    isClean,
+    aboveTrend,
     quality,
     symbol,
     name,

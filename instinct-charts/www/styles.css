@@ -707,7 +707,15 @@ button.wide {
 }
 
 .op.real {
-  border-inline-start: 3px solid var(--gold);
+  border-inline-start: 2px solid var(--border);
+}
+.op.clean {
+  border-inline-start: 3px solid var(--up);
+}
+.scan-honest {
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
 }
 .op .zoneline {
   font-size: 10.5px;

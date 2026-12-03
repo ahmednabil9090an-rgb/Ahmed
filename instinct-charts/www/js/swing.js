@@ -291,7 +291,7 @@ export function assessSwing({ bars, symbol, plan, bt, row }) {
     timing = { tone: 'bad', label: 'لا صفقة الآن', text: plan.standAside || 'البنية غير صاعدة.' };
   } else {
     const ed = plan.entryDistance;
-    if (row?.isReal) timing = { tone: 'good', label: 'فرصة الآن', text: 'السعر عند مستوى مثبت الارتداد (فرصة حقيقية بمعيار الماسح).' };
+    if (row?.isReal) timing = { tone: 'good', label: 'فرصة الآن', text: 'السعر عند مستوى مثبت الارتداد (منطقة قوية بمعيار الماسح — لم يثبت تاريخيًا أنها أفضل من غيرها).' };
     else if (ed?.inside) timing = { tone: 'good', label: 'فرصة الآن', text: 'السعر داخل منطقة الدخول.' };
     else if (ed?.sessions != null && ed.sessions <= 3) timing = { tone: 'warn', label: 'قريبة — انتظر', text: `منطقة الدخول على بُعد نحو ${Math.round(ed.sessions)} جلسة، انتظر وصول السعر لها.` };
     else timing = { tone: 'warn', label: 'بعيدة — لا صفقة قبل الوصول', text: ed?.sessions != null ? `منطقة الدخول على بُعد نحو ${Math.round(ed.sessions)} جلسة.` : 'لا منطقة دخول قريبة.' };
