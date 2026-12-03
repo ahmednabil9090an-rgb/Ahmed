@@ -14,5 +14,6 @@ await import('./fundamentals.test.mjs');
 await import('./egxlive.test.mjs');
 await import('./packbars.test.mjs');
 await import('./marketindex.test.mjs');
+await import('./moneyflow.test.mjs');
 
 process.exit(report() === 0 ? 0 : 1);

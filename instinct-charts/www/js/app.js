@@ -16,6 +16,7 @@ import { backtestPlan, proximityLabel, MIN_SAMPLE } from './backtest.js';
 import { scanAll, SORTS } from './scanner.js';
 import { studyBehavior } from './behavior.js';
 import { computeFundamentals, hasInput } from './fundamentals.js';
+import { analyzeMoneyFlow, officialFlow } from './moneyflow.js';
 import { buildPlan, roundPrice, labelBias } from './strategy.js';
 import { ChartManager, renderSubPanes, renderPriceOverlays } from './chart.js';
 import * as Ind from './indicators.js';
@@ -1045,6 +1046,7 @@ function renderAnalysisPanel() {
 
   renderExpectationPanel();
   renderLiquidityPanel();
+  renderMoneyFlowPanel();
   renderFundaPanel();
   renderBehaviorPanel();
   renderConfluencePanel();
@@ -1395,6 +1397,207 @@ function renderExpectationPanel() {
     `${(bt && bt.lookahead) || 60} جلسة بعد كل إشارة. القواعد صيغت بعد رؤية هذا التاريخ ` +
     'فالنتيجة متفائلة بطبعها، والماضي لا يضمن المستقبل.';
   el.appendChild(cav);
+}
+
+/* ------------------------------------------------------------------ */
+/* لوحة تدفّق الأموال                                                  */
+/* ------------------------------------------------------------------ */
+
+const FLOW_KEY = 'officialFlow';
+const flowAll = () => load(FLOW_KEY, {}) || {};
+function saveFlow(rec) {
+  const all = flowAll();
+  if (rec) all[state.symbol] = rec;
+  else delete all[state.symbol];
+  save(FLOW_KEY, all);
+}
+
+function renderMoneyFlowPanel() {
+  const el = $('an-moneyflow');
+  el.innerHTML = '';
+  const bars = replay.active ? replay.visibleBars : state.bars;
+  const mf = analyzeMoneyFlow(bars);
+
+  if (!mf.ok) {
+    const d = document.createElement('div');
+    d.className = 'none';
+    d.textContent = mf.reason;
+    el.appendChild(d);
+    return;
+  }
+
+  /* الحكم */
+  const head = document.createElement('div');
+  head.className = 'mf-head ' + (mf.verdict.tone || '');
+  const hb = document.createElement('b');
+  hb.textContent = mf.verdict.label;
+  const hs = document.createElement('span');
+  hs.textContent = mf.verdict.text;
+  head.append(hb, hs);
+  el.appendChild(head);
+
+  /* ميزان الداخل والخارج */
+  const inPct = Math.max(0, Math.min(100, mf.inflowShare));
+  const bal = document.createElement('div');
+  bal.className = 'mf-bal';
+  bal.innerHTML =
+    `<div class="bar"><i class="in" style="width:${inPct}%"></i><i class="out" style="width:${100 - inPct}%"></i></div>`;
+  const lbl = document.createElement('div');
+  lbl.className = 'mf-ballbl';
+  const unit = state.liquidity?.unit;
+  const cur = state.meta?.currency;
+  lbl.innerHTML =
+    `<span class="up">داخل ${formatActivity(mf.inflow, unit, cur)} · ${inPct.toFixed(0)}٪</span>` +
+    `<span class="down">خارج ${formatActivity(mf.outflow, unit, cur)}</span>`;
+  el.append(bal, lbl);
+
+  /* الأرقام */
+  const grid = document.createElement('div');
+  grid.className = 'mf-grid';
+  const cell = (label, value, sub, tone) => {
+    const c = document.createElement('div');
+    c.className = 'mf-cell ' + (tone || '');
+    c.innerHTML =
+      `<span class="l">${label}</span><bdi class="v">${value}</bdi>` +
+      (sub ? `<span class="s">${sub}</span>` : '');
+    return c;
+  };
+  const sign = (x) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(0) + '٪';
+  grid.append(
+    cell('صافي التدفّق', formatActivity(Math.abs(mf.netValue), unit, cur),
+      `${mf.period} جلسة · ${mf.netValue >= 0 ? 'لصالح الشراء' : 'لصالح البيع'}`,
+      mf.netValue >= 0 ? 'good' : 'bad'),
+    cell('خطّ التراكم', sign(mf.adChange),
+      `السعر ${sign(mf.priceChange)} في المدّة نفسها`,
+      mf.adChange >= 0 ? 'good' : 'bad'),
+    cell('جلسات ثقيلة', String(mf.heavyCount),
+      mf.heavyCount ? `${mf.heavyUp} امتصاص · ${mf.heavyDown} توزيع` : 'لا جلسة تجاوزت ضعف المعتاد'),
+    cell('نشاط المدّة', sign(mf.activityChange), 'مقابل المدّة السابقة',
+      mf.activityChange >= 0 ? 'good' : ''),
+    cell('تركّز التداول', mf.top3Share.toFixed(0) + '٪',
+      'نصيب أكبر ثلاث جلسات من قيمة المدّة',
+      mf.top3Share > 50 ? 'bad' : '')
+  );
+  el.appendChild(grid);
+
+  /* التباعد */
+  if (mf.divergence) {
+    const d = document.createElement('div');
+    d.className = 'mf-div ' + (mf.divergence.kind === 'bullish' ? 'good' : 'bad');
+    d.innerHTML = `<b>${mf.divergence.label}</b><span>${mf.divergence.text}</span>`;
+    el.appendChild(d);
+  }
+
+  /* آثار الجلسات الثقيلة */
+  if (mf.heavy.length) {
+    const t = document.createElement('div');
+    t.className = 'mf-sub';
+    t.textContent = 'الجلسات التي تجاوز حجمها ضعف المعتاد';
+    el.appendChild(t);
+    mf.heavy.forEach((h) => {
+      const row = document.createElement('div');
+      row.className = 'mf-heavy';
+      const d = new Date(h.time * 1000).toLocaleDateString('ar-EG', { month: 'short', day: 'numeric' });
+      // موضع الإغلاق يقول ما فعله الحجم: عند القمة امتصاص، عند القاع توزيع
+      const verdict = h.clv >= 0.6 ? 'أُغلقت قرب القمة' : h.clv <= 0.4 ? 'أُغلقت قرب القاع' : 'أُغلقت في الوسط';
+      row.innerHTML =
+        `<span class="d">${d}</span>` +
+        `<span class="x">×${h.times}</span>` +
+        `<span class="p ${h.pct >= 0 ? 'up' : 'down'}">${h.pct >= 0 ? '+' : ''}${h.pct.toFixed(1)}٪</span>` +
+        `<span class="c">${verdict}</span>`;
+      el.appendChild(row);
+    });
+  }
+
+  /* التنبيه على حدود القراءة */
+  const cav = document.createElement('div');
+  cav.className = 'mf-caveat';
+  cav.textContent = mf.caveat;
+  el.appendChild(cav);
+
+  renderOfficialFlow(el);
+}
+
+/* الأرقام الرسمية: نشرة البورصة تُدخَل يدويًا، لأن موقعها متعذّر من هنا */
+function renderOfficialFlow(el) {
+  const rec = flowAll()[state.symbol] || null;
+  const res = officialFlow(rec || {});
+
+  const t = document.createElement('div');
+  t.className = 'mf-sub';
+  t.textContent = 'التقسيم الرسمي — مؤسسات وأفراد وجنسيات';
+  el.appendChild(t);
+
+  if (res.ok) {
+    res.rows.forEach((r) => {
+      const row = document.createElement('div');
+      row.className = 'mf-off ' + (r.tone || '');
+      row.innerHTML =
+        `<span class="n">${r.label}</span>` +
+        `<bdi class="v">${r.net >= 0 ? '+' : '−'}${Math.abs(r.net).toLocaleString('en-US')}</bdi>` +
+        `<span class="s">${r.side}</span>`;
+      el.appendChild(row);
+    });
+    res.checks.forEach((c) => {
+      const w = document.createElement('div');
+      w.className = 'mf-warn';
+      w.textContent = c;
+      el.appendChild(w);
+    });
+  } else {
+    const d = document.createElement('div');
+    d.className = 'mf-note';
+    d.textContent =
+      'موقع البورصة متعذّر الوصول من الخادم، فلا تصل هذه الأرقام آليًا. ' +
+      'انقلها من نشرة البورصة اليومية أو من تطبيق وسيطك، وتُحفظ لهذه الورقة.';
+    el.appendChild(d);
+  }
+
+  /* نموذج الإدخال */
+  const form = document.createElement('div');
+  form.className = 'mf-form';
+  const mk = (key, label) => {
+    const w = document.createElement('label');
+    const l = document.createElement('span');
+    l.textContent = label;
+    const i = document.createElement('input');
+    i.type = 'text';
+    i.inputMode = 'numeric';
+    i.placeholder = '—';
+    i.value = rec?.[key] ?? '';
+    i.dataset.key = key;
+    w.append(l, i);
+    return w;
+  };
+  form.append(
+    mk('instBuy', 'مؤسسات شراء'), mk('instSell', 'مؤسسات بيع'),
+    mk('indBuy', 'أفراد شراء'), mk('indSell', 'أفراد بيع'),
+    mk('forBuy', 'أجانب شراء'), mk('forSell', 'أجانب بيع'),
+    mk('date', 'تاريخ النشرة')
+  );
+  const act = document.createElement('div');
+  act.className = 'mf-actions';
+  const ok = document.createElement('button');
+  ok.className = 'primary sm';
+  ok.textContent = 'احفظ';
+  ok.onclick = () => {
+    const next = {};
+    form.querySelectorAll('input').forEach((i) => {
+      if (i.value !== '') next[i.dataset.key] = i.value;
+    });
+    saveFlow(Object.keys(next).length ? next : null);
+    renderMoneyFlowPanel();
+  };
+  act.appendChild(ok);
+  if (rec) {
+    const del = document.createElement('button');
+    del.className = 'ghost sm';
+    del.textContent = 'مسح';
+    del.onclick = () => { saveFlow(null); renderMoneyFlowPanel(); };
+    act.appendChild(del);
+  }
+  form.appendChild(act);
+  el.appendChild(form);
 }
 
 /* ------------------------------------------------------------------ */

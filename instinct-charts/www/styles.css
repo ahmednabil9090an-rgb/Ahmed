@@ -1223,6 +1223,65 @@ button.wide {
   padding-top: 10px;
 }
 
+/* ============ لوحة تدفّق الأموال ============ */
+.mflow { display: flex; flex-direction: column; gap: 6px; }
+.mflow .none { font-size: 11.5px; color: var(--muted); background: var(--panel-2); border-radius: 8px; padding: 9px 10px; line-height: 1.7; }
+
+.mf-head { background: var(--panel-2); border-radius: 9px; padding: 9px 10px; border-inline-start: 3px solid var(--line); }
+.mf-head.good { border-inline-start-color: var(--up); }
+.mf-head.bad { border-inline-start-color: var(--down); }
+.mf-head b { display: block; font-size: 13px; }
+.mf-head span { font-size: 11px; color: var(--muted); line-height: 1.6; }
+
+.mf-bal .bar { display: flex; height: 9px; border-radius: 6px; overflow: hidden; background: var(--panel-2); }
+.mf-bal .bar i { display: block; height: 100%; }
+.mf-bal .bar .in { background: var(--up); }
+.mf-bal .bar .out { background: var(--down); }
+.mf-ballbl { display: flex; justify-content: space-between; font-size: 10.5px; }
+.mf-ballbl .up { color: var(--up); }
+.mf-ballbl .down { color: var(--down); }
+
+.mf-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+.mf-cell { background: var(--panel-2); border-radius: 8px; padding: 7px 9px; min-width: 0; border-inline-start: 2px solid transparent; }
+.mf-cell.good { border-inline-start-color: var(--up); }
+.mf-cell.bad { border-inline-start-color: var(--down); }
+.mf-cell .l { font-size: 10px; color: var(--muted); display: block; }
+.mf-cell .v { font-size: 14px; font-weight: 700; }
+.mf-cell .s { font-size: 9.5px; color: var(--muted); display: block; line-height: 1.55; margin-top: 2px; }
+
+.mf-div { background: var(--panel-2); border-radius: 8px; padding: 8px 10px; border-inline-start: 3px solid var(--line); }
+.mf-div.good { border-inline-start-color: var(--up); }
+.mf-div.bad { border-inline-start-color: var(--down); }
+.mf-div b { display: block; font-size: 12px; }
+.mf-div span { font-size: 10.5px; color: var(--muted); line-height: 1.7; }
+
+.mf-sub { font-size: 10.5px; color: var(--muted); margin-top: 6px; }
+.mf-heavy { display: flex; align-items: baseline; gap: 7px; font-size: 11px; padding: 4px 2px; border-bottom: 1px dashed var(--line); }
+.mf-heavy .d { color: var(--muted); min-width: 46px; }
+.mf-heavy .x { font-weight: 700; }
+.mf-heavy .p.up { color: var(--up); }
+.mf-heavy .p.down { color: var(--down); }
+.mf-heavy .c { color: var(--muted); font-size: 10px; margin-inline-start: auto; }
+
+.mf-off { display: flex; align-items: baseline; gap: 8px; background: var(--panel-2); border-radius: 7px; padding: 6px 9px; border-inline-start: 2px solid transparent; }
+.mf-off.good { border-inline-start-color: var(--up); }
+.mf-off.bad { border-inline-start-color: var(--down); }
+.mf-off .n { font-size: 11.5px; font-weight: 600; }
+.mf-off .v { font-size: 12.5px; font-weight: 700; direction: ltr; }
+.mf-off .s { font-size: 10px; color: var(--muted); margin-inline-start: auto; }
+
+.mf-warn { font-size: 10px; color: var(--down); line-height: 1.6; }
+.mf-note, .mf-caveat { font-size: 9.5px; color: var(--muted); line-height: 1.75; }
+.mf-caveat { border-top: 1px dashed var(--line); padding-top: 5px; margin-top: 2px; }
+
+.mf-form { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; background: var(--panel-2); border-radius: 9px; padding: 8px; }
+.mf-form label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mf-form label span { font-size: 9.5px; color: var(--muted); }
+.mf-form input { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; font-size: 11.5px; width: 100%; min-width: 0; }
+.mf-form input:focus { outline: none; border-color: var(--accent); }
+.mf-actions { grid-column: 1 / -1; display: flex; gap: 6px; }
+.mf-actions button { flex: 1; }
+
 /* ============ لوحة المؤشرات الأساسية ============ */
 .funda {
   display: flex;

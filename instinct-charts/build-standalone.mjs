@@ -170,6 +170,7 @@ const MODULES = [
   ['store.js', read('store.js')],
   ['indicators.js', read('indicators.js')],
   ['liquidity.js', read('liquidity.js')],
+  ['moneyflow.js', read('moneyflow.js')],
   ['ict.js', read('ict.js')],
   ['confluence.js', read('confluence.js')],
   ['strategy.js', read('strategy.js')],
