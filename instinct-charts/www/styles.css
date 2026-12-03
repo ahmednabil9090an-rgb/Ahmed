@@ -2177,3 +2177,41 @@ body.chart-max .chart-area {
 .fv-head.weak .fv-num { color: var(--muted); font-size: 22px; }
 .fv-head.weak .fv-gap { color: var(--muted); }
 .fv-sub { font-size: 10.5px; color: var(--muted); direction: rtl; }
+
+/* ---- صفقاتي ---- */
+.calc { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.calc h4, .sec-sub { margin: 0; font-size: 13px; }
+.sec-sub { padding: 10px 12px 0; }
+.calc-hint { font-size: 10px; color: var(--muted); line-height: 1.7; margin: 0; padding: 0 12px; }
+.calc .calc-hint { padding: 0; }
+.calc-empty { padding: 8px 12px; }
+.calc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.calc-f { display: flex; flex-direction: column; gap: 2px; font-size: 10.5px; color: var(--muted); }
+.calc-f input, .tc-actions input {
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+  border-radius: 7px; padding: 6px 8px; font-size: 13px; width: 100%; direction: ltr; text-align: end;
+}
+.calc-actions { display: flex; gap: 6px; }
+.calc-result { display: flex; flex-direction: column; gap: 6px; }
+.calc-result .none { font-size: 11px; color: var(--muted); background: var(--panel-2); border-radius: 8px; padding: 8px 10px; line-height: 1.7; }
+.calc-kv { display: flex; flex-direction: column; gap: 4px; background: var(--panel-2); border-radius: 9px; padding: 8px 10px; }
+.calc-kv > div { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; }
+.calc-kv span { color: var(--muted); }
+.calc-kv b { text-align: end; }
+.calc-kv .big b { font-size: 20px; }
+.calc-kv .up b, .tc-pnl.up, .tc-st.up { color: var(--up); }
+.calc-kv .down b, .tc-pnl.down, .tc-st.down { color: var(--down); }
+.calc-warn { font-size: 10.5px; line-height: 1.7; color: var(--gold); }
+.trade-card { margin: 8px 12px 0; background: var(--panel-2); border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 4px; }
+.tc-head { display: flex; justify-content: space-between; align-items: center; }
+.tc-head b { cursor: pointer; }
+.tc-sub { font-size: 10.5px; color: var(--muted); line-height: 1.7; }
+.tc-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tc-pnl { font-weight: 700; font-size: 13px; direction: rtl; }
+.tc-st { font-size: 11px; font-weight: 600; }
+.tc-trail { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 10.5px; color: var(--text); background: color-mix(in srgb, var(--up) 12%, transparent); border-radius: 7px; padding: 5px 8px; }
+.tc-actions { display: flex; align-items: center; gap: 6px; }
+.tc-actions input { width: 90px; }
+.trade-row { display: flex; justify-content: space-between; font-size: 11.5px; padding: 3px 2px; }
+.trade-row .up { color: var(--up); } .trade-row .down { color: var(--down); }
+.calc-open { margin: 6px 0; }

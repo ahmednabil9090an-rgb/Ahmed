@@ -20,6 +20,7 @@ import { computeFundamentals, hasInput } from './fundamentals.js';
 import { estimateFairValue } from './fairvalue.js';
 import { assessSwing, withPattern } from './swing.js';
 import { loadFundamentalsData } from './fundadata.js';
+import { DEFAULT_SETTINGS, sizePosition, openTrade, trackTrade, closeTrade, journalStats } from './trading.js';
 import { analyzeMoneyFlow, officialFlow } from './moneyflow.js';
 import { buildPlan, roundPrice, labelBias } from './strategy.js';
 import { ChartManager, renderSubPanes, renderPriceOverlays } from './chart.js';
@@ -122,6 +123,9 @@ const state = {
   backtest: { ok: false },
   behavior: { ok: false },
   fundData: null,
+  calc: { entry: '', stop: '', t1: '', t2: '', symbol: null },
+  trades: load('trades', []),
+  tradeSettings: { ...DEFAULT_SETTINGS, ...load('tradeSettings', {}) },
   swing: null,
   swingKey: '',
   scanRows: [],
@@ -218,6 +222,7 @@ function selectSideTab(tab) {
     .querySelectorAll('#side-tabs .tab')
     .forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
   document.querySelectorAll('.tab-panel').forEach((p) => (p.hidden = p.dataset.panel !== tab));
+  if (tab === 'trades') renderTradesPanel();
 }
 
 function buildIndicatorMenu() {
@@ -1978,6 +1983,306 @@ function renderSwingPanel() {
 }
 
 /* ------------------------------------------------------------------ */
+/* صفقاتي: حاسبة الحجم، متابعة الصفقات، سجلّ النتائج                   */
+/* ------------------------------------------------------------------ */
+
+const tradeBars = new Map(); // الرمز → { at, bars }
+const fmtMoney = (v) => (v == null || !isFinite(v) ? '—' : `${v < 0 ? '−' : ''}${nf.format(Math.round(Math.abs(v)))}`);
+// LRI…PDI: عزل الأرقام ذات الإشارة داخل النص العربي كي لا تنقلب الإشارة إلى الطرف الآخر
+const fmtR = (v) => (v == null || !isFinite(v) ? '—' : `\u2066${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}R\u2069`);
+const fmtPct = (v, d = 1) => (v == null || !isFinite(v) ? '—' : `\u2066${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(d)}٪\u2069`);
+
+function saveTrades() {
+  save('trades', state.trades);
+}
+
+/** يملأ الحاسبة من خطة السهم المفتوح الآن */
+function fillCalcFromPlan() {
+  const p = state.plan;
+  if (!p?.ok || p.direction !== 'long' || !p.entries?.ideal) {
+    toast('لا خطة شراء لهذا السهم الآن (بنيته غير صاعدة)؛ وُضع السعر الحالي كدخول، أدخل الوقف والأهداف بنفسك.');
+    const px = state.lastPrice ?? state.bars[state.bars.length - 1]?.close ?? '';
+    state.calc = { entry: px === '' ? '' : +roundPrice(px), stop: '', t1: '', t2: '', symbol: state.symbol };
+    return;
+  }
+  const z = p.entries.ideal;
+  const mid = (z.bottom + z.top) / 2;
+  state.calc = {
+    symbol: state.symbol,
+    entry: +roundPrice(mid),
+    stop: +roundPrice(p.stop),
+    t1: p.targets[0] ? +roundPrice(p.targets[0].price) : '',
+    t2: p.targets[1] ? +roundPrice(p.targets[1].price) : '',
+  };
+}
+
+function openCalculator() {
+  if (state.calc.symbol !== state.symbol) fillCalcFromPlan();
+  if (isCompact()) setView('side', 'trades');
+  else selectSideTab('trades');
+}
+
+function calcInput(label, key, store, { step = 'any', unit = '' } = {}) {
+  const w = el('label', 'calc-f');
+  w.appendChild(el('span', '', label + (unit ? ` (${unit})` : '')));
+  const i = document.createElement('input');
+  i.type = 'number';
+  i.step = step;
+  i.inputMode = 'decimal';
+  i.value = store[key] ?? '';
+  i.oninput = () => {
+    store[key] = i.value === '' ? '' : Number(i.value);
+    if (store === state.tradeSettings) save('tradeSettings', state.tradeSettings);
+    renderCalcResult();
+  };
+  w.appendChild(i);
+  return w;
+}
+
+function currentSize() {
+  const c = state.calc;
+  const S = state.tradeSettings;
+  const isEgx = /\.CA$/i.test(c.symbol || state.symbol);
+  return sizePosition({
+    capital: S.capital,
+    riskPct: S.riskPct,
+    feePct: S.feePct,
+    entry: c.entry,
+    stop: c.stop,
+    targets: [c.t1, c.t2],
+    adtv: isEgx && state.liquidity?.ok && c.symbol === state.symbol ? state.liquidity.avg20 : null,
+    atr: c.symbol === state.symbol ? state.plan?.atr : null,
+  });
+}
+
+function renderTradesPanel() {
+  const box = $('trade-calc');
+  box.innerHTML = '';
+  const c = state.calc;
+  const sym = c.symbol || state.symbol;
+  const d = describe(sym);
+
+  box.appendChild(el('h4', '', `🧮 حاسبة الحجم — ${d ? d.ar : sym}`));
+  box.appendChild(el('p', 'calc-hint', 'الحجم يُشتق من خسارتك عند الوقف لا من حماسك: تحدّد كم تقبل أن تخسر، فيخرج عدد الأسهم.'));
+  const g1 = el('div', 'calc-grid');
+  g1.append(
+    calcInput('رأس المال', 'capital', state.tradeSettings, { unit: 'ج' }),
+    calcInput('المخاطرة في الصفقة', 'riskPct', state.tradeSettings, { unit: '٪' }),
+    calcInput('عمولة الجانب', 'feePct', state.tradeSettings, { unit: '٪ تقديرية' })
+  );
+  box.appendChild(g1);
+  const g2 = el('div', 'calc-grid');
+  g2.append(calcInput('الدخول', 'entry', c), calcInput('الوقف', 'stop', c), calcInput('الهدف 1', 't1', c), calcInput('الهدف 2', 't2', c));
+  box.appendChild(g2);
+
+  const row = el('div', 'calc-actions');
+  const fill = el('button', 'ghost sm', 'املأ من خطة السهم المفتوح');
+  fill.onclick = () => {
+    fillCalcFromPlan();
+    renderTradesPanel();
+  };
+  row.appendChild(fill);
+  box.appendChild(row);
+
+  box.appendChild(el('div', 'calc-result', ''));
+  box.lastChild.id = 'calc-result';
+  box.appendChild(el('p', 'calc-hint', 'العمولة 0.2٪ للجانب افتراض تقريبي: عدّلها حسب شركة السمسرة. ليست توصية؛ القرار قرارك.'));
+  renderCalcResult();
+  renderOpenTrades();
+  renderTradeStats();
+}
+
+function renderCalcResult() {
+  const out = $('calc-result');
+  if (!out) return;
+  out.innerHTML = '';
+  const r = currentSize();
+  if (!r.ok) {
+    out.appendChild(el('div', 'none', r.reason));
+    return;
+  }
+  const kv = el('div', 'calc-kv');
+  const add = (l, v, cls) => {
+    const d = el('div', cls || '');
+    d.append(el('span', '', l), el('b', '', v));
+    kv.appendChild(d);
+  };
+  add('عدد الأسهم', nf.format(r.shares), 'big');
+  add('قيمة المركز', `${fmtMoney(r.value)} ج (${r.valuePct.toFixed(0)}٪ من رأس المال)`);
+  add('أقصى خسارة عند الوقف', `${fmtMoney(r.actualRisk)} ج (${r.actualRiskPct.toFixed(2)}٪)`, 'down');
+  add('بعد الوقف يبعد', `${r.stopDistancePct.toFixed(1)}٪ عن الدخول`);
+  add('تعادل الصفقة (بعد العمولة)', fmtPrice(r.breakeven));
+  r.targets.forEach((t, i) => add(`هدف ${i + 1}: ${fmtPrice(t.price)} (${fmtPct(t.pct)})`, `${fmtMoney(t.net)} ج صافي = ${fmtR(t.rNet)}`, t.rNet >= 1.5 ? 'up' : ''));
+  out.appendChild(kv);
+  r.warnings.forEach((w) => out.appendChild(el('div', 'calc-warn', '⚠ ' + w)));
+
+  const b = el('button', 'primary sm wide', '✅ سجّل الصفقة وتابعها');
+  b.onclick = () => {
+    const c = state.calc;
+    const t = openTrade(
+      { symbol: c.symbol || state.symbol, entry: c.entry, stop: c.stop, targets: [c.t1, c.t2].filter(Boolean), feePct: state.tradeSettings.feePct },
+      r
+    );
+    state.trades = [t, ...state.trades];
+    saveTrades();
+    toast('سُجّلت الصفقة. تُتابَع في الأسفل كلما فتحت هذا التبويب.');
+    renderOpenTrades();
+    renderTradeStats();
+  };
+  out.appendChild(b);
+}
+
+async function barsForTrade(symbol) {
+  const hit = tradeBars.get(symbol);
+  if (hit && Date.now() - hit.at < 60e3) return hit.bars;
+  try {
+    const data = await api.chart(symbol, '1d');
+    tradeBars.set(symbol, { at: Date.now(), bars: data.bars || [] });
+    return data.bars || [];
+  } catch {
+    return hit?.bars || [];
+  }
+}
+
+async function renderOpenTrades() {
+  const box = $('trade-open');
+  const open = state.trades.filter((t) => !t.exit);
+  box.innerHTML = '';
+  box.appendChild(el('h4', 'sec-sub', `الصفقات المفتوحة (${open.length})`));
+  if (!open.length) {
+    box.appendChild(el('div', 'muted small calc-empty', 'لا صفقات مفتوحة. احسب حجم صفقة ثم «سجّل الصفقة وتابعها».'));
+    return;
+  }
+  box.appendChild(el('div', 'calc-hint', 'المتابعة تجري وقت فتح هذا التبويب لا في الخلفية: التطبيق لا يراقب أسعارك وهو مغلق.'));
+  for (const t of open) {
+    const card = el('div', 'trade-card');
+    box.appendChild(card);
+    const bars = await barsForTrade(t.symbol);
+    const atrArr = bars.length > 20 ? Ind.atr(bars, 14) : null;
+    const typical = t.symbol === state.symbol && state.backtest?.ok ? state.backtest.targets?.[0]?.medianBars : null;
+    const tr = trackTrade(t, bars, { atr: atrArr ? atrArr[atrArr.length - 1] : null, typicalDays: typical });
+    renderTradeCard(card, t, tr);
+  }
+}
+
+function renderTradeCard(card, t, tr) {
+  card.innerHTML = '';
+  const d = describe(t.symbol);
+  const head = el('div', 'tc-head');
+  const nm = el('b', '', d ? d.ar : t.symbol);
+  nm.onclick = () => selectSymbol(t.symbol);
+  const x = el('button', 'x', '×');
+  x.title = 'حذف السجل';
+  x.onclick = () => {
+    if (!confirm('حذف هذه الصفقة من السجل؟')) return;
+    state.trades = state.trades.filter((z) => z.id !== t.id);
+    saveTrades();
+    renderOpenTrades();
+    renderTradeStats();
+  };
+  head.append(nm, x);
+  card.appendChild(head);
+
+  const sub = `${nf.format(t.shares)} سهم · دخول ${fmtPrice(t.entry)} · وقف ${fmtPrice(t.stop)}` +
+    (t.targets.length ? ` · أهداف ${t.targets.map(fmtPrice).join(' / ')}` : '');
+  card.appendChild(el('div', 'tc-sub', sub));
+  if (!tr.ok) {
+    card.appendChild(el('div', 'none', tr.reason));
+    return;
+  }
+
+  const STATUS = {
+    open: ['مفتوحة', ''],
+    partial: ['بلغت هدفًا', 'up'],
+    'target-hit': ['بلغت كل الأهداف', 'up'],
+    'stop-hit': ['لامست الوقف', 'down'],
+  };
+  const [stLabel, stCls] = STATUS[tr.status];
+  const line = el('div', 'tc-line');
+  line.append(
+    el('span', 'tc-pnl ' + (tr.pnl >= 0 ? 'up' : 'down'), `${fmtMoney(tr.pnl)} ج · ${fmtPct(tr.pnlPct)} · ${fmtR(tr.rNow)}`),
+    el('span', 'tc-st ' + stCls, stLabel)
+  );
+  card.appendChild(line);
+  card.appendChild(el('div', 'tc-sub',
+    `السعر ${fmtPrice(tr.price)} · يبعد عن الوقف ${tr.toStopPct.toFixed(1)}٪` +
+      (tr.toTargetPct != null ? ` · عن الهدف التالي ${tr.toTargetPct.toFixed(1)}٪` : '') +
+      ` · ${tr.sessions} جلسة`));
+  tr.notes.forEach((n) => card.appendChild(el('div', 'calc-warn', '⚠ ' + n)));
+
+  if (tr.trail) {
+    const row = el('div', 'tc-trail');
+    row.appendChild(el('span', '', `اقتراح: ارفع الوقف إلى ${fmtPrice(tr.trail.price)} — ${tr.trail.rule}`));
+    const ap = el('button', 'ghost sm', 'طبّق');
+    ap.onclick = () => {
+      t.stop = +roundPrice(tr.trail.price);
+      saveTrades();
+      renderOpenTrades();
+    };
+    row.appendChild(ap);
+    card.appendChild(row);
+  }
+
+  const act = el('div', 'tc-actions');
+  const close = el('button', 'ghost sm', 'أغلق الصفقة');
+  close.onclick = () => {
+    act.innerHTML = '';
+    const defPx = tr.status === 'stop-hit' ? t.stop : tr.price;
+    const inp = document.createElement('input');
+    inp.type = 'number';
+    inp.step = 'any';
+    inp.value = defPx;
+    const ok = el('button', 'primary sm', 'تأكيد سعر الخروج');
+    ok.onclick = () => {
+      const px = Number(inp.value);
+      if (!(px > 0)) return toast('أدخل سعر خروج صحيحًا.');
+      state.trades = state.trades.map((z) => (z.id === t.id ? closeTrade(z, px) : z));
+      saveTrades();
+      renderOpenTrades();
+      renderTradeStats();
+    };
+    act.append(el('span', 'muted small', 'سعر الخروج الفعلي:'), inp, ok);
+  };
+  act.appendChild(close);
+  card.appendChild(act);
+}
+
+function renderTradeStats() {
+  const box = $('trade-stats');
+  box.innerHTML = '';
+  const closed = state.trades.filter((t) => t.exit);
+  box.appendChild(el('h4', 'sec-sub', `سجلّ الصفقات المغلقة (${closed.length})`));
+  const s = journalStats(state.trades);
+  if (!s.ok) {
+    box.appendChild(el('div', 'muted small calc-empty', 'لا صفقات مغلقة بعد. نتائجك الحقيقية هنا هي أصدق تقييم لطريقتك.'));
+    return;
+  }
+  const kv = el('div', 'calc-kv');
+  const add = (l, v, cls) => {
+    const dd = el('div', cls || '');
+    dd.append(el('span', '', l), el('b', '', v));
+    kv.appendChild(dd);
+  };
+  add('نسبة النجاح', `${(s.winRate * 100).toFixed(0)}٪ (بين ${(s.winRateCI.lo * 100).toFixed(0)} و${(s.winRateCI.hi * 100).toFixed(0)}٪)`);
+  add('متوسط الصفقة', fmtR(s.avgR) + (s.avgRCI ? ` (بين ${fmtR(s.avgRCI.lo)} و${fmtR(s.avgRCI.hi)})` : ''), s.avgR >= 0 ? 'up' : 'down');
+  add('الصافي الكلي', `${fmtMoney(s.totalPnl)} ج`, s.totalPnl >= 0 ? 'up' : 'down');
+  if (s.profitFactor != null) add('عامل الربح', s.profitFactor.toFixed(2));
+  add('الأفضل / الأسوأ', `${fmtR(s.bestR)} / ${fmtR(s.worstR)}`);
+  box.appendChild(kv);
+  if (s.note) box.appendChild(el('div', 'calc-warn', '⚠ ' + s.note));
+
+  closed.slice(0, 8).forEach((t) => {
+    const d = describe(t.symbol);
+    const r = el('div', 'trade-row');
+    r.append(
+      el('span', '', d ? d.ar : t.symbol),
+      el('span', t.exit.pnl >= 0 ? 'up' : 'down', `${fmtMoney(t.exit.pnl)} ج · ${fmtR(t.exit.rMultiple)}`)
+    );
+    box.appendChild(r);
+  });
+}
+
+/* ------------------------------------------------------------------ */
 /* لوحة سلوك السهم                                                     */
 /* ------------------------------------------------------------------ */
 
@@ -2541,6 +2846,8 @@ function wireUI() {
   $('rp-speed').onchange = (e) => replay.setSpeed(Number(e.target.value));
 
   // التنبيهات
+  $('btn-calc').onclick = openCalculator;
+
   $('alert-add').onclick = async () => {
     const price = Number($('alert-price').value);
     if (!price) return toast('أدخل سعرًا صحيحًا للتنبيه.');

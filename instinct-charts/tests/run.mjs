@@ -18,5 +18,6 @@ await import('./moneyflow.test.mjs');
 await import('./financials.test.mjs');
 await import('./fairvalue.test.mjs');
 await import('./swing.test.mjs');
+await import('./trading.test.mjs');
 
 process.exit(report() === 0 ? 0 : 1);

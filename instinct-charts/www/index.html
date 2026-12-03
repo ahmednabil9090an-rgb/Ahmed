@@ -58,6 +58,7 @@
         <div class="tabs" id="side-tabs">
           <button class="tab active" data-tab="watch">المراقبة</button>
           <button class="tab" data-tab="scan">الفرص</button>
+          <button class="tab" data-tab="trades">صفقاتي</button>
           <button class="tab" data-tab="markets">الأسواق</button>
           <button class="tab" data-tab="alerts">التنبيهات <span id="alerts-count" class="pill"></span></button>
         </div>
@@ -92,6 +93,12 @@
             </div>
           </div>
           <div id="scan-list" class="list"></div>
+        </div>
+
+        <div class="tab-panel" data-panel="trades" hidden>
+          <div id="trade-calc" class="calc"></div>
+          <div id="trade-open" class="list"></div>
+          <div id="trade-stats" class="calc"></div>
         </div>
 
         <div class="tab-panel" data-panel="markets" hidden>
@@ -177,6 +184,7 @@
         <p id="an-summary" class="summary">اختر أداة لعرض التحليل.</p>
 
         <div class="levels" id="an-levels"></div>
+        <button id="btn-calc" class="ghost sm wide calc-open">🧮 احسب حجم الصفقة من هذه الخطة</button>
 
         <div class="htf" id="an-htf"></div>
 
