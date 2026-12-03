@@ -22,6 +22,7 @@
 import fs from 'node:fs';
 import { buildRow } from '../www/js/scanner.js';
 import { MARKETS, MARKET_INDEX } from '../www/js/symbols.js';
+import * as I from '../www/js/indicators.js';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };
@@ -74,6 +75,26 @@ async function main() {
     try { d = await (await fetch(`http://localhost:${PORT}/api/chart?symbol=${encodeURIComponent(sym)}&tf=1d`)).json(); } catch { continue; }
     const bars = d.bars;
     if (!bars || bars.length < MIN_BARS + FORWARD) continue;
+    /* المؤشرات سببية (قيمتها عند t لا تتأثر بما بعدها) فتُحسب مرة واحدة على السلسلة كلها */
+    const cl = bars.map((b) => b.close);
+    const e50 = I.ema(cl, 50), e200 = I.ema(cl, 200), rs = I.rsi(cl, 14), at = I.atr(bars, 14);
+    const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    const feats = (t) => {
+      const c = cl[t];
+      const ret = (n) => c / cl[t - n] - 1;
+      const hi60 = Math.max(...bars.slice(t - 59, t + 1).map((b) => b.high));
+      const hi250 = Math.max(...bars.slice(Math.max(0, t - 249), t + 1).map((b) => b.high));
+      const hi10 = Math.max(...cl.slice(t - 9, t + 1));
+      const v5 = mean(bars.slice(t - 4, t + 1).map((b) => b.volume || 0));
+      const v60 = mean(bars.slice(t - 59, t + 1).map((b) => b.volume || 0));
+      return {
+        r5: ret(5), r20: ret(20), r60: ret(60), r120: ret(120),
+        a50: c > e50[t], a200: c > e200[t], s50: e50[t] / e50[t - 20] - 1,
+        h60: c / hi60 - 1, h250: c / hi250 - 1, rsi: rs[t], atrp: at[t] / c,
+        adtv: mean(bars.slice(t - 19, t + 1).map((b) => b.close * (b.volume || 0))),
+        vr: v60 > 0 ? v5 / v60 : null, pull: at[t] > 0 ? (hi10 - c) / at[t] : null,
+      };
+    };
     for (let t = MIN_BARS; t < bars.length - FORWARD; t += STEP) {
       scanned++;
       const slice = bars.slice(0, t + 1);
@@ -81,7 +102,7 @@ async function main() {
       try { row = buildRow(sym, sym, { bars: slice, meta: d.meta }, { withBacktest: true, withConfluence: true }); } catch { row = null; }
       // خط الأساس: عائد السهم بعد HOLD جلسات من إغلاق اليوم، سواء وُجدت خطة أم لا
       const base = bars[t + HOLD].close / bars[t].close - 1;
-      const rec = { sym, t, time: bars[t].time, base };
+      const rec = { sym, t, time: bars[t].time, base, b5: bars[t + 5].close / bars[t].close - 1, b20: t + 20 < bars.length ? bars[t + 20].close / bars[t].close - 1 : null, f: feats(t) };
       if (row) {
         rec.row = {
           real: row.isReal, q: row.quality, str: row.zone?.strength ?? null, fac: row.zone?.factors ?? null,
