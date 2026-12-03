@@ -27,7 +27,10 @@ const ROOT = path.join(HERE, '..');
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const sign = (v, d = 1) => (v == null || !isFinite(v) ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(d)}٪`);
 const tone = (v) => (v == null ? '' : v >= 0 ? 'up' : 'down');
-const B = (s) => `<bdi>${s}</bdi>`;
+// dir="ltr" صريح: bdi بلا اتجاه يُحدَّد تلقائيًا، والأرقام لا حرف قوي فيها فيرث RTL وتنعكس النطاقات
+const B = (s) => `<bdi dir="ltr">${s}</bdi>`;
+// عزل داخل نصوص SVG: LRI … PDI
+const L = (s) => `\u2066${s}\u2069`;
 const date = (t) => new Date(t * 1000).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dshort = (t) => new Date(t * 1000).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
@@ -47,7 +50,7 @@ const pctDist = (p, ref) => (ref ? ((p - ref) / ref) * 100 : null);
 /* ------------------------------------------------------------------ */
 
 function verdictBox(m) {
-  const { plan, trends, mf, beh, liq, conf, last, stats } = m;
+  const { plan, trends, mf, beh, liq, conf, last, stats, bt } = m;
   const buyable = plan.direction === 'long';
   const t60 = trends[0];
   const t250 = trends[2];
@@ -77,6 +80,32 @@ function verdictBox(m) {
     );
   } else {
     bullets.push('<b>الدعم:</b> لا دعم موثوق قريب تحت السعر بمعايير البرنامج.');
+  }
+
+  // قرب الصفقة من السعر
+  const ed = plan.entryDistance;
+  const ideal0 = plan.entries?.ideal;
+  if (ed && ideal0) {
+    bullets.push(
+      ed.inside
+        ? '<b>قرب الصفقة:</b> السعر داخل منطقة الدخول المثالية الآن.'
+        : `<b>قرب الصفقة:</b> منطقة الدخول المثالية ${B(fmtP(Math.min(ideal0.bottom, ideal0.top)) + ' – ' + fmtP(Math.max(ideal0.bottom, ideal0.top)))} ` +
+          `${B(sign(ed.pct))} من السعر${ed.sessions != null ? ` (نحو ${Math.round(ed.sessions)} جلسة بوتيرة السهم)` : ''}.`
+    );
+  }
+
+  /* الاختبار التاريخي للخطة نفسها على هذا السهم: هو أصدق من درجة الجودة،
+   * فلا يُدفن في صفحة تالية بينما الملخص يقول «جيدة». */
+  if (bt?.ok) {
+    const t1 = bt.targets[0];
+    const ex = bt.expectancyR;
+    bullets.push(
+      `<b>الاختبار التاريخي:</b> وصل السعر إلى منطقة الدخول في ${B(Math.round(bt.entryReach.rate * 100) + '٪')} من ${bt.setups} خطة سابقة، ` +
+        (t1 ? `وبلغ الهدف الأول في ${B(Math.round(t1.rate * 100) + '٪')} من التي دخلت (${B(t1.hits + '/' + t1.sample)}) ` : '') +
+        (ex != null ? `بعائد متوقّع ${B((ex >= 0 ? '+' : '−') + Math.abs(ex).toFixed(2))} وحدة مخاطرة` : '') +
+        (ex != null && ex <= 0.1 ? ' — <b>لا ميزة إحصائية واضحة لهذه الخطة على هذا السهم</b>' : '') +
+        (bt.enough ? '.' : ' — <b>والعيّنة صغيرة</b>.')
+    );
   }
 
   if (mf?.ok) bullets.push(`<b>تدفّق الأموال:</b> ${esc(mf.verdict.label)} — ${esc(mf.verdict.text)}`);
@@ -135,8 +164,8 @@ function chartZones(m) {
       fill: z.reliable ? 'rgba(15,157,88,.13)' : 'rgba(15,157,88,.06)',
       stroke: z.reliable ? 'rgba(15,157,88,.45)' : 'rgba(15,157,88,.2)',
       color: '#0b7a45',
-      label: `دعم ${fmtP(z.low)}–${fmtP(z.high)} · ${z.catCount} عوامل · قوة ${z.strength}` +
-        (z.reaction.touches ? ` · ارتدّ ${z.reaction.bounces}/${z.reaction.touches}` : ''),
+      label: `دعم ${L(fmtP(z.low) + '–' + fmtP(z.high))} · ${z.catCount} عوامل · قوة ${z.strength}` +
+        (z.reaction.touches ? ` · ارتدّ ${L(z.reaction.bounces + '/' + z.reaction.touches)}` : ''),
     });
   }
   // المقاومات القريبة فوق السعر
@@ -147,7 +176,7 @@ function chartZones(m) {
   for (const z of res) {
     zones.push({
       low: z.low, high: z.high, fill: 'rgba(217,48,37,.08)', stroke: 'rgba(217,48,37,.3)', color: '#b3261e',
-      label: `مقاومة ${fmtP(z.low)}–${fmtP(z.high)} · قوة ${z.strength}`,
+      label: `مقاومة ${L(fmtP(z.low) + '–' + fmtP(z.high))} · قوة ${z.strength}`,
     });
   }
   // منطقة الدخول بعد تحسّن البنية
@@ -156,7 +185,7 @@ function chartZones(m) {
     zones.push({
       low: Math.min(ideal.bottom, ideal.top), high: Math.max(ideal.bottom, ideal.top),
       fill: 'rgba(37,99,235,.10)', stroke: 'rgba(37,99,235,.5)', color: '#1d4ed8',
-      label: `منطقة الدخول المثالية ${fmtP(ideal.bottom)}–${fmtP(ideal.top)}`,
+      label: `منطقة الدخول المثالية ${L(fmtP(Math.min(ideal.bottom, ideal.top)) + '–' + fmtP(Math.max(ideal.bottom, ideal.top)))}`,
     });
   }
   // فجوات القيمة العادلة الصاعدة القريبة
@@ -165,7 +194,7 @@ function chartZones(m) {
     .slice(-2)
     .forEach((f) => zones.push({
       low: f.bottom, high: f.top, fill: 'rgba(14,165,233,.12)', stroke: null, color: '#0369a1',
-      label: `فجوة قيمة عادلة ${fmtP(f.bottom)}–${fmtP(f.top)}`,
+      label: `فجوة قيمة عادلة ${L(fmtP(f.bottom) + '–' + fmtP(f.top))}`,
     }));
 
   if (plan.stop != null) lines.push({ price: plan.stop, color: '#d93025', dash: '6 4', label: `وقف ${fmtP(plan.stop)}`, width: 1.4 });
@@ -192,6 +221,13 @@ function entryPlan(m) {
     add(`هدف ${i + 1}`, B(fmtP(t.price)), `${esc(t.label || '')} · ${B(sign(pctDist(t.price, last.close)))} من السعر` +
       (t.sessions != null ? ` · نحو ${Math.round(t.sessions)} جلسة بوتيرة السهم` : '')));
 
+  let narrow = '';
+  if (e.ideal && m.stats.atr) {
+    const width = Math.abs(e.ideal.top - e.ideal.bottom);
+    if (width < m.stats.atr * 0.25) {
+      narrow = `<div class="banner warn"><b>منطقة الدخول ضيقة جدًا:</b> عرضها ${B(fmtP(width))} أقل من ربع الحركة اليومية المعتادة للسهم (${B(fmtP(m.stats.atr))}). عمليًا تُقرأ مستوىً لا نطاقًا، وأمر شراء عند سعر بعينه قد لا يُنفَّذ، فالأنسب التعامل معها كمنطقة حول المستوى.</div>`;
+    }
+  }
   const ed = plan.entryDistance;
   const dist = ed
     ? `<div class="note">${ed.inside ? 'السعر <b>داخل</b> منطقة الدخول الآن.' : `منطقة الدخول ${B(sign(ed.pct))} من السعر${ed.sessions != null ? ` — نحو ${Math.round(ed.sessions)} جلسة بوتيرة السهم` : ''}.`}</div>`
@@ -215,7 +251,7 @@ function entryPlan(m) {
   }
 
   return `<section><h3>خطة الدخول</h3>${watchBanner}
-    <table class="plan">${rows.join('')}</table>${dist}${scanner}</section>`;
+    <table class="plan">${rows.join('')}</table>${narrow}${dist}${scanner}</section>`;
 }
 
 function probabilities(m) {
@@ -226,7 +262,7 @@ function probabilities(m) {
   const bar = (k, n, label, sub) => {
     const [lo, hi] = wilson(k, n);
     const p = n ? k / n : 0;
-    return `<div class="pb"><div class="pt"><span>${label}</span><b>${B((p * 100).toFixed(0) + '٪')} <small>(${k}/${n})</small></b></div>
+    return `<div class="pb"><div class="pt"><span>${label}</span><b>${B((p * 100).toFixed(0) + '٪')} <small>${B('(' + k + '/' + n + ')')}</small></b></div>
       <div class="track"><i class="ci" style="right:${lo * 100}%;width:${(hi - lo) * 100}%"></i><i class="fill" style="width:${p * 100}%"></i></div>
       <div class="ps">المجال المعقول (95٪): ${B((lo * 100).toFixed(0) + '–' + (hi * 100).toFixed(0) + '٪')}${sub ? ' · ' + sub : ''}</div></div>`;
   };
@@ -480,8 +516,9 @@ h4 { font-size: 12px; margin: 10px 0 5px; color: #111827; }
 b { font-weight: 600; }
 bdi { direction: ltr; unicode-bidi: isolate; }
 small { color: #6b7280; font-size: 10px; }
-section { margin: 0 0 16px; break-inside: avoid-page; }
-section.wide { break-inside: auto; }
+section { margin: 0 0 16px; }
+.verdict, .card, .banner, .trait, .kpi, .sc, .pb, .chart, tr, .kv > div { break-inside: avoid; }
+h3, h4 { break-after: avoid; }
 .sub { color: #6b7280; font-size: 10.5px; margin: 4px 0 8px; }
 .up { color: #0f9d58; } .down { color: #d93025; }
 .head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #2563eb; padding-bottom: 10px; margin-bottom: 12px; }
@@ -540,12 +577,12 @@ function html(m, fontCss) {
   const dayCh = m.stats.dayChange;
   const main = candleChart({
     bars: m.bars, ema: m.ema.series, trend: m.trends[1].ok ? computeForChart(m) : null, zones: zl.zones, lines: zl.lines,
-    profile: m.profile, synthOpen: synth, title: `${m.name} — يومي، آخر ${Math.min(150, m.bars.length)} جلسة`, live: m.live, view: 150, height: 520,
+    profile: m.profile, synthOpen: synth, title: `${m.name} — يومي، آخر ${Math.min(150, m.bars.length)} جلسة`, live: m.live, view: 150, height: 470,
   });
   const weekly = m.weeklyBars
     ? candleChart({
         bars: m.weeklyBars, ema: { 20: ema(m.weeklyBars, 20), 50: ema(m.weeklyBars, 50) }, trend: m.trendWeekly?.ok ? withWeeklyTrend(m) : null,
-        volume: false, synthOpen: synth, title: 'الإطار الأسبوعي — آخر 80 أسبوعًا', view: 80, height: 330, zones: [], lines: [],
+        volume: false, synthOpen: synth, title: 'الإطار الأسبوعي — آخر 80 أسبوعًا', view: 80, height: 270, zones: [], lines: [],
       })
     : '';
   const rsi = rsiChart({ rsi: m.rsi.series, bars: m.bars });
