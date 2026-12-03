@@ -1,7 +1,7 @@
 /* اختبارات المؤشر المحسوب واتّساع السوق */
 
 import { suite, test, assert, equal, close, bar, rng } from './harness.mjs';
-import { buildEqualWeightIndex, marketBreadth, BASE } from '../www/js/marketindex.js';
+import { buildEqualWeightIndex, marketBreadth, BASE, ANCHOR_TIME } from '../www/js/marketindex.js';
 
 const DAY = 86400;
 const T0 = 1700000000;
@@ -119,6 +119,68 @@ suite('المؤشر المتساوي الأوزان', () => {
     const r = buildEqualWeightIndex(list);
     assert(r.ok, r.reason);
     equal(r.symbols, 10, 'عدد السلاسل المحتسبة');
+  });
+});
+
+suite('تثبيت أساس المؤشر', () => {
+  /* العيب الذي وقع فعلًا: الأساس على أول جلسة في النافذة، والنافذة تتحرّك
+   * مع كل لقطة، فتتحرّك القيمة كلها. نفس البيانات بنافذتين تبدآن بفارق
+   * جلسة أعطت قيمتين تختلفان بنحو ٢٪، فظهرت حركة لم تقع. */
+  const anchorIdx = 150;
+  const anchor = T0 + anchorIdx * DAY;
+  const wobbly = (n) =>
+    Array.from({ length: 10 }, (_, k) => {
+      const out = [];
+      let p = 20 + k * 3;
+      for (let i = 0; i < n; i++) {
+        p *= 1 + Math.sin(i * 0.37 + k) * 0.018 + 0.001; // عوائد متفاوتة كل يوم
+        out.push(bar(T0 + i * DAY, p, p * 1.01, p * 0.99, p, 1000));
+      }
+      return { symbol: 'S' + k, bars: out };
+    });
+
+  test('نافذتان تبدآن بفارق جلسة تعطيان القيمة نفسها', () => {
+    const list = wobbly(320);
+    const a = buildEqualWeightIndex(list.map((s) => ({ ...s, bars: s.bars.slice(-300) })), { anchorTime: anchor });
+    const b = buildEqualWeightIndex(list.map((s) => ({ ...s, bars: s.bars.slice(-301) })), { anchorTime: anchor });
+    assert(a.ok && b.ok, 'يجب أن يُبنى');
+    close(a.bars.at(-1).close, b.bars.at(-1).close, 0.02, 'آخر قيمة');
+    close(a.bars.at(-50).close, b.bars.at(-50).close, 0.02, 'قيمة قبل خمسين جلسة');
+  });
+
+  test('بلا تثبيت تختلف القيمتان — هذا هو العيب الذي أُصلح', () => {
+    const list = wobbly(320);
+    const a = buildEqualWeightIndex(list.map((s) => ({ ...s, bars: s.bars.slice(-300) })));
+    const b = buildEqualWeightIndex(list.map((s) => ({ ...s, bars: s.bars.slice(-301) })));
+    assert(Math.abs(a.bars.at(-1).close - b.bars.at(-1).close) > 1, 'كان يجب أن تختلف دون تثبيت');
+  });
+
+  test('جلسة التثبيت تساوي الأساس', () => {
+    const r = buildEqualWeightIndex(wobbly(320), { anchorTime: anchor });
+    const k = r.bars.find((b) => b.time >= anchor);
+    close(k.close, BASE, 0.01, 'قيمة جلسة التثبيت');
+    equal(r.anchored, true, 'عُلِّمت مثبّتة');
+  });
+
+  test('التثبيت لا يغيّر النِّسب بين الجلسات', () => {
+    const list = wobbly(320);
+    const plain = buildEqualWeightIndex(list);
+    const fixed = buildEqualWeightIndex(list, { anchorTime: anchor });
+    for (const i of [10, 100, 200, 250]) {
+      const rp = plain.bars[i].close / plain.bars[i - 1].close;
+      const rf = fixed.bars[i].close / fixed.bars[i - 1].close;
+      close(rp, rf, 0.001, `نسبة الجلسة ${i}`);
+    }
+  });
+
+  test('التاريخ خارج السلسلة: يبقى على الأساس الأول ويُعلَم ذلك', () => {
+    const r = buildEqualWeightIndex(wobbly(320), { anchorTime: T0 - 400 * DAY });
+    equal(r.anchored, false, 'لم يُثبَّت');
+    assert(r.ok, 'ويُبنى رغم ذلك');
+  });
+
+  test('الثابت المصدَّر هو أول 2023', () => {
+    equal(new Date(ANCHOR_TIME * 1000).toISOString().slice(0, 10), '2023-01-01', 'التاريخ');
   });
 });
 

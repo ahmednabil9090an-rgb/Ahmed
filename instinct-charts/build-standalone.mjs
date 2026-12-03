@@ -198,7 +198,7 @@ const bundled = MODULES.map(([n, src]) => bundleModule(n, src)).join('\n\n');
 
 const { MARKETS, MARKET_INDEX } = await import(path.join(WWW, 'js', 'symbols.js'));
 const { packBars, unpackBars, assertRoundTrip } = await import(path.join(WWW, 'js', 'packbars.js'));
-const { buildEqualWeightIndex } = await import(path.join(WWW, 'js', 'marketindex.js'));
+const { buildEqualWeightIndex, ANCHOR_TIME } = await import(path.join(WWW, 'js', 'marketindex.js'));
 // المؤشر محسوب لا مجلوب، فيُستثنى من دورة الجلب
 const symbols = MARKETS.flatMap((m) => m.items.map((i) => i.symbol))
   .filter((s) => s !== MARKET_INDEX);
@@ -276,7 +276,7 @@ console.log(`تم: ${fetched} سلسلة، فشل ${failed}`);
     })
     .filter(Boolean);
 
-  const idx = buildEqualWeightIndex(members);
+  const idx = buildEqualWeightIndex(members, { anchorTime: ANCHOR_TIME });
   if (idx.ok) {
     const bars = idx.bars.slice(-1100);
     assertRoundTrip(bars, MARKET_INDEX);
@@ -400,10 +400,25 @@ html = html.replace(
       window.__SNAPSHOT__ = JSON.parse(document.getElementById('snapshot-data').textContent);
       const __m = {};
 ${bundled}
-      document.getElementById('snap-date').textContent =
-        new Date(window.__SNAPSHOT__.builtAt).toLocaleDateString('ar-EG', {
-          year: 'numeric', month: 'long', day: 'numeric',
-        });
+      /* التاريخ وحده يوحي بأن آخر شمعة إغلاق نهائي. فإن بُنيت اللقطة أثناء
+         جلسة البورصة (الأحد–الخميس، ١٠:٠٠–١٤:٣٠ بتوقيت القاهرة) يُكتب الوقت
+         وأن الجلسة لم تُغلق، فتُقرأ شمعة اليوم على أنها جزئية. */
+      {
+        const at = new Date(window.__SNAPSHOT__.builtAt);
+        const cairo = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Africa/Cairo', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
+        }).formatToParts(at);
+        const part = (t) => cairo.find((x) => x.type === t)?.value;
+        const mins = +part('hour') * 60 + +part('minute');
+        const tradingDay = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'].includes(part('weekday'));
+        const open = tradingDay && mins >= 10 * 60 && mins < 14 * 60 + 30;
+        const el = document.getElementById('snap-date');
+        el.textContent =
+          at.toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }) +
+          ' الساعة ' + part('hour') + ':' + part('minute') +
+          (open ? ' — الجلسة لم تُغلق بعد، وشمعة اليوم جزئية' : '');
+        if (open) el.style.color = 'var(--gold)';
+      }
     </script>`
 );
 

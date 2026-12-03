@@ -22,6 +22,17 @@
 export const BASE = 1000;
 
 /**
+ * تاريخ التثبيت: أول جلسة في 2023 تساوي 1000 دائمًا.
+ *
+ * كان الأساس يُثبَّت على أول جلسة في النافذة المتاحة، والنافذة تتحرّك مع
+ * كل لقطة جديدة، فتتحرّك معها قيمة المؤشر كلها: نفس البيانات بنافذتين
+ * تبدآن بفارق جلسة واحدة أعطت قيمتين تختلفان بـ ٢٫١٢٪. فمقارنة قيمة
+ * اليوم بقيمة أمس من لقطتين كانت تُنتج حركةً لم تقع — وقد وقع هذا فعلًا.
+ * التثبيت على تاريخ ثابت داخل كل نافذة يجعل القيمة مرجعًا ثابتًا.
+ */
+export const ANCHOR_TIME = Date.UTC(2023, 0, 1) / 1000;
+
+/**
  * يبني مؤشرًا متساوي الأوزان من عدة سلاسل.
  *
  * الطريقة: لكل جلسة يُؤخذ متوسط عوائد الأسهم التي لها بيانات في تلك
@@ -32,7 +43,7 @@ export const BASE = 1000;
  * @param seriesList  مصفوفة من { symbol, bars }
  * @param minMembers  أقلّ عدد أسهم تُحتسب به الجلسة
  */
-export function buildEqualWeightIndex(seriesList, { minMembers = 5 } = {}) {
+export function buildEqualWeightIndex(seriesList, { minMembers = 5, anchorTime = null } = {}) {
   if (!seriesList || seriesList.length < minMembers) {
     return { ok: false, reason: 'عدد الأسهم غير كافٍ لبناء مؤشر' };
   }
@@ -94,8 +105,28 @@ export function buildEqualWeightIndex(seriesList, { minMembers = 5 } = {}) {
 
   if (out.length < 30) return { ok: false, reason: 'جلسات مشتركة غير كافية' };
 
+  /* إعادة التثبيت: تُضرب كل القيم بمعامل واحد يجعل جلسة التثبيت = 1000.
+   * النِّسب بين الجلسات لا تتغيّر، وإنما يتحدّد المستوى بتاريخ لا بحافة
+   * النافذة. إن لم تقع جلسة التثبيت داخل السلسلة بقي الأساس على أولها
+   * ويُعلَم ذلك في `anchored`. */
+  let anchored = false;
+  if (anchorTime != null) {
+    const k = out.findIndex((b) => b.time >= anchorTime);
+    if (k > 0 && out[k].close > 0) {
+      const f = BASE / out[k].close;
+      for (const b of out) {
+        b.open = +(b.open * f).toFixed(2);
+        b.high = +(b.high * f).toFixed(2);
+        b.low = +(b.low * f).toFixed(2);
+        b.close = +(b.close * f).toFixed(2);
+      }
+      anchored = true;
+    }
+  }
+
   return {
     ok: true,
+    anchored,
     bars: out,
     symbols: used,
     members: out[out.length - 1].members,

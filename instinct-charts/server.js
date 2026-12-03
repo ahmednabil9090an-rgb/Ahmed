@@ -29,7 +29,7 @@ import {
 } from './www/js/provider.js';
 import { fetchEgxSnapshot, appendTodayBar, isEgx, bareSymbol } from './www/js/egxlive.js';
 import { MARKETS, MARKET_INDEX } from './www/js/symbols.js';
-import { buildEqualWeightIndex } from './www/js/marketindex.js';
+import { buildEqualWeightIndex, ANCHOR_TIME } from './www/js/marketindex.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, 'www');
@@ -112,7 +112,7 @@ async function buildMarketIndex() {
       /* سهم تعذّر لا يُسقط المؤشر */
     }
   }
-  const idx = buildEqualWeightIndex(members);
+  const idx = buildEqualWeightIndex(members, { anchorTime: ANCHOR_TIME });
   if (!idx.ok) throw new Error(idx.reason);
   indexState = { bars: idx.bars, at: Date.now(), symbols: idx.symbols, building: false };
   return indexState;
