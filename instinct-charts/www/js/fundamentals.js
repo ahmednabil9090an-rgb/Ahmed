@@ -121,8 +121,23 @@ export function computeFundamentals(price, input = {}) {
 
   const estimates = [];
 
+  /* التقديرات المبنية على الأرباح لا تُعرض إذا كان معامل الربحية فوق 50.
+   * ربحية ضئيلة نسبةً للسعر (عائد أقل من 2٪) تُنتج «قيمة» تافهة — شركة
+   * سعرها 0.74 وربحيتها 0.006 تُعطي رسملةً عند معامل 15 بـ0.09، أي هبوطًا
+   * مزعومًا بـ88٪ — وهو لا يقول شيئًا عن الشركة وإنما عن أن أرباحها لا
+   * تصلح أساسًا لتقييمها (شركة قابضة، أو سنة ضعيفة، أو أرباح غير تشغيلية).
+   * يبقى الأساس الدفتري، ويُقال سبب الاستبعاد. */
+  const earningsUsable = out.pe == null || out.pe <= 50;
+  if (!earningsUsable) {
+    out.earningsBasedSkipped = true;
+    out.notes.push(
+      `معامل الربحية ${out.pe.toFixed(0)}× مرتفع جدًا (أكثر من 50): الأرباح ضئيلة نسبةً للسعر، ` +
+        'فاستُبعدت التقديرات المبنية عليها (رقم جراهام والرسملة) لأنها تُنتج قيمًا لا معنى لها. يبقى الأساس الدفتري.'
+    );
+  }
+
   // رقم جراهام: يفترض سهمًا يستحق معامل ربحية 15 ومضاعف دفترية 1.5
-  if (eps != null && eps > 0 && bvps != null && bvps > 0) {
+  if (earningsUsable && eps != null && eps > 0 && bvps != null && bvps > 0) {
     const g = Math.sqrt(GRAHAM.factor * eps * bvps);
     estimates.push({
       id: 'graham',
@@ -145,7 +160,7 @@ export function computeFundamentals(price, input = {}) {
   }
 
   // رسملة الأرباح عند معامل ربحية مرجعي
-  if (eps != null && eps > 0) {
+  if (earningsUsable && eps != null && eps > 0) {
     [10, 15].forEach((pe) =>
       estimates.push({
         id: 'pe' + pe,

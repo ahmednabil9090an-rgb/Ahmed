@@ -16,6 +16,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildModel, wilson } from './report-model.mjs';
 import { candleChart, rsiChart, adChart, fmtP } from './report-charts.mjs';
+import { fetchFinancials, deriveFinancials, crossCheck } from './report-financials.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
@@ -106,6 +107,17 @@ function verdictBox(m) {
         (ex != null && ex <= 0.1 ? ' — <b>لا ميزة إحصائية واضحة لهذه الخطة على هذا السهم</b>' : '') +
         (bt.enough ? '.' : ' — <b>والعيّنة صغيرة</b>.')
     );
+  }
+
+  if (m.fin?.ok) {
+    const v = m.fin.valuation;
+    const L2 = m.fin.latest;
+    const bits = [];
+    if (v.pb != null) bits.push(`مضاعف الدفترية ${B(v.pb.toFixed(2) + '×')}`);
+    if (v.pe != null) bits.push(`معامل الربحية ${B(v.pe.toFixed(0) + '×')}${v.pe > 50 ? ' (غير معبّر)' : ''}`);
+    if (v.netCash > 0) bits.push(`سيولة صافية ${B(v.netCashShare.toFixed(0) + '٪')} من القيمة السوقية`);
+    const opLoss = L2.operatingIncome < 0 && L2.netIncome > 0 ? ' — الربح من شركات شقيقة لا من التشغيل' : '';
+    bullets.push(`<b>المالي (${esc(arPeriod(L2.period))}):</b> ${bits.join('، ')}${opLoss}.`);
   }
 
   if (mf?.ok) bullets.push(`<b>تدفّق الأموال:</b> ${esc(mf.verdict.label)} — ${esc(mf.verdict.text)}`);
@@ -405,8 +417,123 @@ function flowAndLiquidity(m) {
   return `<section><h3>تدفّق الأموال</h3>${flow}</section><section><h3>السيولة</h3>${liquidity}</section>`;
 }
 
+const MON_AR = { Jan: 'يناير', Feb: 'فبراير', Mar: 'مارس', Apr: 'أبريل', May: 'مايو', Jun: 'يونيو', Jul: 'يوليو', Aug: 'أغسطس', Sep: 'سبتمبر', Oct: 'أكتوبر', Nov: 'نوفمبر', Dec: 'ديسمبر' };
+const arPeriod = (p) => String(p).replace(/^([A-Z][a-z]{2}) (\d{4})$/, (_, a, y) => `${MON_AR[a] || a} ${y}`);
+
+/** مبالغ كبيرة بالعربية: ‎−28.3 مليون */
+function mny(v) {
+  if (v == null || !isFinite(v)) return '—';
+  const a = Math.abs(v);
+  const sg = v < 0 ? '−' : '';
+  if (a >= 1e9) return sg + (a / 1e9).toFixed(2) + ' مليار';
+  if (a >= 1e6) return sg + (a / 1e6).toFixed(1) + ' مليون';
+  if (a >= 1e3) return sg + (a / 1e3).toFixed(0) + ' ألف';
+  return sg + a.toFixed(2);
+}
+
+function financialStatements(m) {
+  const f = m.fin;
+  const L = f.latest;
+  const v = f.valuation;
+  const S = f.series;
+  const P = f.periods;
+  const cell = (val, kind) => {
+    if (val == null || !isFinite(val)) return '<td>—</td>';
+    const txt = kind === 'x' ? val.toFixed(2) + '×' : kind === 'p3' ? val.toFixed(3) : kind === 'p4' ? val.toFixed(4) : mny(val);
+    return `<td class="${kind === 'x' || kind === 'p3' || kind === 'p4' ? '' : val < 0 ? 'down' : ''}">${B(txt)}</td>`;
+  };
+  // ربحية السهم تُحسب من صافي الدخل والأسهم (المصدر يقرّبها: يعرض 0.01 لما قيمته 0.0058)
+  const epsCalc = P.map((_, i) => (S.netIncome[i] != null && S.shares[i] ? S.netIncome[i] / S.shares[i] : null));
+  const spec = [
+    ['الإيرادات', S.revenue, 'm'],
+    ['الدخل التشغيلي', S.operatingIncome, 'm'],
+    ['حصة الأرباح من شركات شقيقة', S.equityIncome, 'm'],
+    ['صافي الدخل', S.netIncome, 'm', true],
+    ['ربحية السهم (محسوبة)', epsCalc, 'p4'],
+    ['إجمالي الأصول', S.assets, 'm'],
+    ['إجمالي الالتزامات', S.liabilities, 'm'],
+    ['حقوق الملكية', S.equity, 'm', true],
+    ['صافي الدين (السالب = سيولة صافية)', S.netDebt, 'm'],
+    ['التدفق التشغيلي', S.cfo, 'm'],
+    ['التدفق الاستثماري', S.cfi, 'm'],
+    ['التدفق التمويلي', S.cff, 'm'],
+    ['التدفق النقدي الحر', S.fcf, 'm'],
+    ['القيمة الدفترية للسهم', S.bvps, 'p3'],
+    ['مضاعف الدفترية عند نهاية السنة', S.pb, 'x'],
+    ['معامل الربحية عند نهاية السنة', S.pe, 'x'],
+  ].filter(([, arr]) => arr && arr.some((x) => x != null));
+
+  const table = `<table class="fin"><thead><tr><th>القوائم السنوية (جنيه)</th>${P.map((p) => `<th>${esc(arPeriod(p))}</th>`).join('')}</tr></thead><tbody>
+    ${spec.map(([label, arr, kind, bold]) => `<tr${bold ? ' class="b"' : ''}><td class="n">${label}</td>${arr.slice(0, P.length).map((x) => cell(x, kind)).join('')}</tr>`).join('')}</tbody></table>`;
+
+  const stat = (label, value, sub, cls = '') =>
+    `<div class="kpi ${cls}"><span class="l">${label}</span><b class="v">${value}</b>${sub ? `<span class="s">${sub}</span>` : ''}</div>`;
+  const cards = [
+    stat('القيمة السوقية (محسوبة)', B(mny(v.marketCap)), `${B(fmtP(v.price))} × ${B(mny(L.shares))} سهم`),
+    v.pb != null ? stat('مضاعف الدفترية', B(v.pb.toFixed(2) + '×'), `القيمة الدفترية ${B(fmtP(L.bvps))} للسهم · ${v.bookPremiumPct >= 0 ? 'علاوة' : 'خصم'} ${B(Math.abs(v.bookPremiumPct).toFixed(1) + '٪')}`, v.pb < 1 ? 'up' : '') : '',
+    v.pe != null ? stat('معامل الربحية', B(v.pe.toFixed(1) + '×'), `عائد الأرباح ${B(v.earningsYield.toFixed(2) + '٪')} · ربحية ${B(L.eps.toFixed(4))}`, v.pe > 50 ? 'down' : '') : stat('معامل الربحية', '—', 'لا أرباح موجبة'),
+    v.netCash != null ? stat('صافي السيولة', B(mny(v.netCash)), `${B(v.netCashPerShare.toFixed(3))} للسهم · ${B(v.netCashShare.toFixed(0) + '٪')} من القيمة السوقية`, v.netCash > 0 ? 'up' : 'down') : '',
+    v.ev != null ? stat('قيمة المنشأة (EV)', B(mny(v.ev)), 'القيمة السوقية − صافي السيولة') : '',
+    stat('التوزيعات', f.neverPaidDividends ? 'لم يوزّع قط' : f.dividendYield != null ? B(f.dividendYield.toFixed(2) + '٪') : '—', f.neverPaidDividends ? 'بحسب المصدر' : 'عائد توزيعي'),
+  ].filter(Boolean).join('');
+
+  // إعادة التسعير: السعر مقابل القيمة الدفترية منذ أول سنة متاحة
+  let rerate = '';
+  const chk = m.finCheck || [];
+  if (chk.length >= 2) {
+    const a = chk[0];
+    const z = chk[chk.length - 1];
+    const ia = P.indexOf(a.period);
+    const iz = P.indexOf(z.period);
+    const b0 = S.bvps[ia];
+    const b1 = S.bvps[iz];
+    if (b0 > 0 && b1 > 0 && a.actual > 0) {
+      const priceNow = v.price;
+      const gp = (priceNow / a.actual - 1) * 100;
+      const gb = (L.bvps / b0 - 1) * 100;
+      if (gp > gb * 1.5 && gp > 30) {
+        rerate = `<div class="banner info"><b>أغلب الصعود إعادة تسعير لا نموّ في الأصول.</b> منذ نهاية ${esc(arPeriod(a.period))} ارتفع السعر ${B(sign(gp, 0))} (من ${B(fmtP(a.actual))} إلى ${B(fmtP(priceNow))}) بينما ارتفعت القيمة الدفترية للسهم ${B(sign(gb, 0))} فقط (من ${B(fmtP(b0))} إلى ${B(fmtP(L.bvps))})؛ فمضاعف الدفترية انتقل من ${B(S.pb[ia]?.toFixed(2) + '×')} إلى ${B(v.pb?.toFixed(2) + '×')}.</div>`;
+      }
+    }
+  }
+
+  // تقدير القيمة: الأساس الدفتري أولًا، والأرباح فقط إن صلحت
+  const rows = [];
+  if (L.bvps > 0) {
+    rows.push(`<tr><td>القيمة الدفترية للسهم</td><td>${B(fmtP(L.bvps))}</td><td class="${v.price >= L.bvps ? 'down' : 'up'}">${B(sign((L.bvps / v.price - 1) * 100, 0))}</td><td class="f">حقوق الملكية ÷ عدد الأسهم. أرضية محاسبية لا تقدير قيمة، وقد تكون الأصول مسجّلة بتكلفة قديمة.</td></tr>`);
+  }
+  if (v.netCashPerShare > 0) {
+    rows.push(`<tr><td>صافي السيولة للسهم</td><td>${B(v.netCashPerShare.toFixed(3))}</td><td>${B(sign((v.netCashPerShare / v.price - 1) * 100, 0))}</td><td class="f">لو اعتُبرت السيولة وحدها: ${B(v.netCashShare.toFixed(0) + '٪')} من السعر. باقي السعر يقابل الأصول غير النقدية.</td></tr>`);
+    const nonCashBV = L.bvps - v.netCashPerShare;
+    const nonCashPx = v.price - v.netCashPerShare;
+    if (nonCashBV > 0) {
+      rows.push(`<tr><td>الأصول غير النقدية (بعد خصم السيولة)</td><td>${B(nonCashBV.toFixed(3))}</td><td>—</td><td class="f">دفتريًا ${B(nonCashBV.toFixed(3))} للسهم والسوق يسعّرها ${B(nonCashPx.toFixed(3))}، أي ${B((nonCashPx / nonCashBV).toFixed(2) + '×')} دفترية.</td></tr>`);
+    }
+  }
+  if (v.graham != null) {
+    const usable = v.pe == null || v.pe <= 50;
+    rows.push(`<tr class="${usable ? '' : 'na'}"><td>رقم جراهام</td><td>${B(v.graham.toFixed(3))}</td><td>${B(sign((v.graham / v.price - 1) * 100, 0))}</td><td class="f">${usable ? '√(22.5 × ربحية × دفترية). تقدير محافظ يبخس الشركات سريعة النمو.' : '<b>لا ينطبق هنا:</b> الربحية ضئيلة (معامل ' + v.pe.toFixed(0) + '×) فالرقم يقيس ضعف الأرباح لا قيمة الشركة.'}</td></tr>`);
+  }
+
+  const notes = f.notes.map((n) => `<div class="banner ${n.tone === 'warn' ? 'warn' : n.tone === 'good' ? 'ok' : 'info'}">${esc(n.text)}</div>`).join('');
+  const check = (m.finCheck || []).length
+    ? `<p class="sub"><b>اتساق المصدر مع أسعار مستقلة:</b> مضاعف الدفترية × القيمة الدفترية للسهم يجب أن يساوي سعر نهاية السنة في مصدر الأسعار. ${m.finCheck.map((c) => `${esc(arPeriod(c.period))}: ${B(c.implied.toFixed(3))} مقابل ${B(c.actual.toFixed(3))} (${B(sign(c.diffPct))})`).join(' · ')}.${m.finCheck.every((c) => Math.abs(c.diffPct) < 3) ? ' الأرقام متّسقة، ما يرجّح سلامتها وسلامة عدد الأسهم المستعمل.' : ' <b>فجوة تستدعي الحذر.</b>'}</p>`
+    : '';
+  const srcCap = f.sourceMarketCap && v.marketCap && Math.abs(f.sourceMarketCap / v.marketCap - 1) > 0.02
+    ? `<p class="sub">المصدر يعرض قيمة سوقية ${B(mny(f.sourceMarketCap))}؛ والمحسوبة هنا ${B(mny(v.marketCap))} (السعر × عدد الأسهم). الفرق ${B(sign((f.sourceMarketCap / v.marketCap - 1) * 100))}.</p>`
+    : '';
+
+  return `<h4>مؤشرات التقييم عند السعر الحالي</h4><div class="kpis fin3">${cards}</div>${srcCap}
+    ${notes}${rerate}
+    <h4>القوائم المالية السنوية</h4>${table}
+    <h4>تقدير القيمة — على أساس الأصول أولًا</h4>
+    <table class="est"><thead><tr><th>التقدير</th><th>القيمة</th><th>عن السعر</th><th>ملاحظة</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+    ${check}
+    <p class="sub">المصدر: ${esc(f.source)}. أحدث قوائم: ${esc(arPeriod(L.period))}. مصدر غير مرخّص لإعادة النشر ولا أُراجعه مقابل إفصاحات الشركة، فللتحقق من أي رقم تُراجَع القوائم المنشورة.</p>`;
+}
+
 function financial(m) {
-  const { fund, vsMarket, liq, stats, currency, manual } = m;
+  const { fund, vsMarket, stats, manual, fin } = m;
   let market = '';
   if (vsMarket) {
     const rel = vsMarket.rel;
@@ -418,18 +545,20 @@ function financial(m) {
       <p class="sub">مؤشر السوق هنا متساوي الأوزان محسوب من أسهم البرنامج، وليس EGX 30 الرسمي.</p>`;
   }
 
-  let fundamentals;
-  if (fund?.ok) {
-    fundamentals = `<h4>المؤشرات الأساسية (من أرقام أُدخلت يدويًا${manual.asOf ? ' — ' + esc(manual.asOf) : ''})</h4>
+  let body;
+  if (fin?.ok) {
+    body = financialStatements(m);
+  } else if (fund?.ok) {
+    body = `<h4>المؤشرات الأساسية (من أرقام أُدخلت يدويًا${manual.asOf ? ' — ' + esc(manual.asOf) : ''})</h4>
       <div class="kv">${fund.items.map((i) => `<div><span>${esc(i.label)}</span><b>${B(esc(i.value))}${i.verdict ? ` <small>(${esc(i.verdict)})</small>` : ''}</b></div>`).join('')}</div>
       ${fund.verdict ? `<div class="banner ${fund.verdict.tone === 'good' ? 'ok' : fund.verdict.tone === 'bad' ? 'warn' : ''}"><b>${esc(fund.verdict.label)}</b> — ${esc(fund.verdict.text)}</div>` : ''}
       ${fund.estimates.length ? `<h4>تقديرات القيمة — لا قيمة عادلة واحدة</h4><table class="est"><thead><tr><th>التقدير</th><th>القيمة</th><th>عن السعر</th><th>افتراضه وتحفّظه</th></tr></thead><tbody>${fund.estimates.map((e) => `<tr><td>${esc(e.label)}</td><td>${B(fmtP(e.value))}</td><td class="${tone(e.gapPct)}">${B(sign(e.gapPct, 0))}</td><td class="f">${esc(e.assumption)}<br><small>${esc(e.caveat)}</small></td></tr>`).join('')}</tbody></table>` : ''}
       ${fund.notes.map((n) => `<p class="sub">${esc(n)}</p>`).join('')}`;
   } else {
-    fundamentals = `<div class="banner warn"><b>لا بيانات أساسية متاحة آليًا.</b> مزوّد البيانات لا يملك أي بيانات أساسية للأسهم المصرية — جُرّب على ستة أسهم وردّ على كلٍّ منها بأنه لا يملك لها بيانات، بينما يوفّرها كاملةً لأسهم أمريكية. ولهذا لا يحمل هذا التقرير <b>قيمة عادلة ولا معامل ربحية ولا قيمة دفترية</b>: اختراعها أسوأ من غيابها.</div>
-      <div class="note">لإضافتها أعِد توليد التقرير بأرقام آخر قائمة مالية: <code dir="ltr">node tools/report.mjs ${esc(m.symbol)} --eps 8.4 --bvps 52 --dps 2 --asof "Q3 2026"</code><br>فيُحسب منها معامل الربحية ومضاعف القيمة الدفترية والعائد التوزيعي وتقديرات القيمة، وتبقى صحّتها من صحّة ما تُدخله.</div>`;
+    body = `<div class="banner warn"><b>لا بيانات مالية متاحة لهذا السهم.</b> ${esc(fin?.reason || 'المصدر لا يملك قوائم له')}. ولهذا لا يحمل هذا التقرير قيمة عادلة ولا معامل ربحية ولا قيمة دفترية: اختراعها أسوأ من غيابها.</div>
+      <div class="note">لإضافتها يدويًا من آخر قائمة مالية: <code dir="ltr">node tools/report.mjs ${esc(m.symbol)} --eps 8.4 --bvps 52 --dps 2 --asof "Q3 2026"</code></div>`;
   }
-  return `<section><h3>الجانب المالي</h3>${market}${fundamentals}</section>`;
+  return `<section class="wide"><h3>الجانب المالي</h3>${market}${body}</section>`;
 }
 
 function sizing(m) {
@@ -516,7 +645,7 @@ h4 { font-size: 12px; margin: 10px 0 5px; color: #111827; }
 b { font-weight: 600; }
 bdi { direction: ltr; unicode-bidi: isolate; }
 small { color: #6b7280; font-size: 10px; }
-section { margin: 0 0 16px; }
+section { margin: 0 0 13px; }
 .verdict, .card, .banner, .trait, .kpi, .sc, .pb, .chart, tr, .kv > div { break-inside: avoid; }
 h3, h4 { break-after: avoid; }
 .sub { color: #6b7280; font-size: 10.5px; margin: 4px 0 8px; }
@@ -565,9 +694,14 @@ td.f { font-size: 10px; color: #4b5563; }
 ul.check { list-style: none; padding: 0; margin: 4px 0; columns: 2; } ul.check li { font-size: 10.8px; } ul.check li.ok { color: #166534; } ul.check li.no { color: #9ca3af; }
 ul.extra { margin: 6px 0; padding-inline-start: 18px; font-size: 10.8px; }
 .sc { border-radius: 8px; padding: 6px 12px; border: 1px solid #e5e7eb; } .sc.up { background: #f0fdf4; } .sc.down { background: #fef2f2; } .sc h4 { margin-top: 0; } .sc ul { margin: 0; padding-inline-start: 16px; }
-.disc ul { margin: 0; padding-inline-start: 18px; font-size: 10.3px; color: #4b5563; }
+.disc ul { margin: 0; padding-inline-start: 16px; font-size: 9.6px; line-height: 1.6; color: #4b5563; columns: 2; column-gap: 20px; }
+.disc li { break-inside: avoid; margin-bottom: 3px; }
+.disc { break-inside: avoid; }
 code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 10px; }
 .pagebreak { break-before: page; }
+.kpis.fin3 { grid-template-columns: repeat(3, 1fr); margin: 6px 0; }
+table.fin td.n { width: 34%; } table.fin tr.b td { font-weight: 700; background: #fafafa; } table.fin td { text-align: right; }
+table.est tr.na td { color: #9ca3af; } table.est tr.na td.f { color: #b45309; }
 `;
 
 function html(m, fontCss) {
@@ -679,6 +813,8 @@ async function main() {
   };
   const port = opt('port', '8099');
   const outDir = path.resolve(opt('out', path.join(ROOT, 'reports')));
+  const noFin = args.includes('--no-fin');
+  if (noFin) args.splice(args.indexOf('--no-fin'), 1);
   const manual = { eps: opt('eps'), bvps: opt('bvps'), dps: opt('dps'), asOf: opt('asof') };
   const symbols = args.filter((a) => !a.startsWith('--'));
   if (!symbols.length) {
@@ -687,6 +823,18 @@ async function main() {
   }
   for (const sym of symbols) {
     const model = await buildModel(`http://localhost:${port}`, sym.toUpperCase(), manual);
+    if (!noFin) {
+      const chromium = await loadPlaywright();
+      const raw = await fetchFinancials(sym.toUpperCase(), chromium);
+      model.fin = deriveFinancials(raw, model.priceNow);
+      const closeAt = (d) => {
+        const x = model.bars.filter((b) => new Date(b.time * 1000).toISOString().slice(0, 10) <= d).pop();
+        return x?.close;
+      };
+      model.finCheck = crossCheck(model.fin, closeAt);
+      if (model.fin?.ok) console.log('  مالي:', model.fin.latest.period, '— مضاعف الدفترية', model.fin.valuation.pb?.toFixed(2));
+      else console.log('  مالي: غير متاح —', model.fin?.reason);
+    }
     const pdf = await renderPdf(model, outDir);
     console.log('✓', model.name, '→', pdf);
   }

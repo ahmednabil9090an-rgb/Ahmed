@@ -123,4 +123,28 @@ suite('المؤشرات الأساسية', () => {
     const b = computeFundamentals(120, { eps: 5 });
     close(b.pe / a.pe, 1.2, 1e-9, 'المعامل يرتفع بنسبة ارتفاع السعر');
   });
+
+  test('ربحية ضئيلة (معامل فوق 50) تستبعد التقديرات المبنية على الأرباح', () => {
+    // الحالة الفعلية لأحد الأسهم: سعر 0.74 وربحية 0.0058 ودفترية 0.67 → معامل 128
+    const r = computeFundamentals(0.74, { eps: 0.0058, bvps: 0.67 });
+    assert(r.ok, r.reason);
+    assert(r.pe > 100, 'معامل الربحية');
+    assert(!est(r, 'graham'), 'لا رقم جراهام');
+    assert(!est(r, 'pe10') && !est(r, 'pe15'), 'لا رسملة أرباح');
+    assert(est(r, 'book'), 'يبقى الأساس الدفتري');
+    assert(r.earningsBasedSkipped === true, 'يُعلَّم الاستبعاد');
+    assert(r.notes.some((n) => n.includes('استُبعدت')), 'يُقال السبب');
+  });
+
+  test('بلا الاستبعاد لكانت الرسملة هبوطًا مزعومًا بنحو 88٪', () => {
+    // الدليل على أن الاستبعاد في محلّه: القيمة المحسوبة بلا حارس تافهة
+    const capitalised = 0.0058 * 15;
+    assert((capitalised / 0.74 - 1) * 100 < -85, 'القيمة تافهة فعلًا');
+  });
+
+  test('معامل 50 بالضبط ما زال صالحًا', () => {
+    const r = computeFundamentals(50, { eps: 1, bvps: 25 });
+    assert(!r.earningsBasedSkipped, 'عند الحدّ لا استبعاد');
+    assert(est(r, 'graham'), 'رقم جراهام موجود');
+  });
 });
