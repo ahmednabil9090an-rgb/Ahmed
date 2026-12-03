@@ -15,6 +15,33 @@ const healthy = () => ({
 });
 const market = { medianPE: 9, peN: 60, medianPB: 1.4, pbRoe: { a: 0.8, b: 4, n: 80, rho: 0.55 } };
 
+import { bookValue } from '../www/js/fairvalue.js';
+
+suite('القيمة الدفترية على حقوق المساهمين', () => {
+  test('تُفضَّل قيمة المصدر على إجمالي الملكية', () => {
+    const b = bookValue({ eq: 157.7e9, sh: 2.06e9, bv: 39.33 });
+    close(b.bvps, 39.33, 1e-9, 'bvps'); close(b.ceq, 39.33 * 2.06e9, 1, 'ceq'); equal(b.source, 'reported', 'مصدر');
+  });
+  test('بلا قيمة المصدر يُرجع إلى الإجمالي', () => {
+    const b = bookValue({ eq: 100, sh: 10 });
+    close(b.bvps, 10, 1e-9, 'bvps'); equal(b.source, 'total', 'مصدر');
+  });
+  test('شركة قابضة: العائد على الملكية والتقدير يُبنيان على حصة المساهمين', () => {
+    const mk = (withBv) => ({
+      asOf: 'Dec 2025',
+      fy: [2021, 2022, 2023, 2024, 2025].map((y) => ({ p: `Dec ${y}`, ni: 8e9, eq: 160e9, sh: 2e9, opInc: 9e9, cfo: 9e9, pe: null, pb: null, ...(withBv ? { bv: 40 } : {}) })),
+    });
+    const market = { medianPE: 12, pbRoe: { a: 1, b: 5, n: 80, rho: 0.4 } };
+    const a = estimateFairValue(mk(true), 60, market, { now: Date.UTC(2026, 5, 1) });
+    const b = estimateFairValue(mk(false), 60, market, { now: Date.UTC(2026, 5, 1) });
+    close(a.inputs.bvps, 40, 1e-9, 'دفترية المساهمين');
+    close(b.inputs.bvps, 80, 1e-9, 'دفترية الإجمالي');
+    close(a.inputs.roeLatest, 8e9 / 80e9, 1e-9, 'ROE على حصة المساهمين');
+    assert(a.methods[0].value !== b.methods[0].value, 'القيمتان تختلفان');
+    assert(b.caveats.some((c) => c.includes('الأقلية')), 'تنبيه عند الرجوع للإجمالي');
+  });
+});
+
 suite('أدوات إحصائية', () => {
   test('ثايل–سين يستعيد خطًا مستقيمًا ولا يجرّه شاذّ', () => {
     const xs = Array.from({ length: 30 }, (_, i) => i / 10);

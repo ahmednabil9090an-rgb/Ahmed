@@ -220,7 +220,11 @@ export function deriveFinancials(raw, price) {
     shares: sh,
     eps: sh ? at(ni) / sh : null, // الربحية الفعلية بلا تقريب المصدر (يعرض 0.01 لما قيمته 0.0058)
     equity: at(eq),
-    bvps: sh && at(eq) != null ? at(eq) / sh : null,
+    /* القيمة الدفترية للسهم من المصدر نفسه: هي على حقوق المساهمين فقط. حسابها من
+     * «إجمالي حقوق الملكية» يُدخل حقوق الأقلية فيها فتتضخّم عند الشركات القابضة
+     * (TMGH مثلًا: الضعف تقريبًا) ويتضخّم معها مضاعف الدفترية المحسوب. */
+    bvps: at(series.bvps) > 0 ? at(series.bvps) : sh && at(eq) != null ? at(eq) / sh : null,
+    bvSource: at(series.bvps) > 0 ? 'reported' : 'total',
     netDebt: at(series.netDebt),
     revenue: at(series.revenue),
     operatingIncome: at(series.operatingIncome),
@@ -252,6 +256,18 @@ export function deriveFinancials(raw, price) {
 
   /* ما يلفت: كل ملاحظة مشروطة بدليلها في الأرقام */
   const notes = [];
+  if (latest.bvSource === 'reported' && sh && latest.equity > 0) {
+    const minorityPct = (1 - (latest.bvps * sh) / latest.equity) * 100;
+    latest.minorityPct = minorityPct;
+    if (minorityPct > 10) {
+      notes.push({
+        tone: '',
+        text: `حقوق الأقلية والبنود غير المنسوبة للمساهمين نحو ${minorityPct.toFixed(0)}٪ من إجمالي حقوق الملكية؛ لذلك القيمة الدفترية للسهم ${latest.bvps.toFixed(2)} محسوبة على حصة المساهمين فقط لا على الإجمالي.`,
+      });
+    }
+  } else if (latest.bvSource === 'total') {
+    notes.push({ tone: 'warn', text: 'المصدر لا يوفّر القيمة الدفترية للسهم، فحُسبت من إجمالي حقوق الملكية وقد تشمل حقوق الأقلية فتبدو أعلى من حقيقتها.' });
+  }
   const M = (v) => (v == null ? '—' : (Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' مليار' : (v / 1e6).toFixed(1) + ' مليون'));
   if (latest.operatingIncome != null && latest.operatingIncome < 0 && latest.netIncome > 0) {
     notes.push({

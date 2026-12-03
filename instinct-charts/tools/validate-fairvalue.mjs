@@ -20,7 +20,7 @@
 
 import { readCache } from './scrape-financials.mjs';
 import { compactRecord } from './build-fundamentals.mjs';
-import { estimateFairValue, buildMarketModel, spearman } from '../www/js/fairvalue.js';
+import { estimateFairValue, buildMarketModel, spearman, bookValue } from '../www/js/fairvalue.js';
 import { MARKETS, MARKET_INDEX } from '../www/js/symbols.js';
 
 const port = process.argv.includes('--port') ? process.argv[process.argv.indexOf('--port') + 1] : '8099';
@@ -65,7 +65,7 @@ for (let Y = first + 1; Y <= 2024; Y++) {
     const cut = rec.fy.filter((f) => +f.p.slice(-4) <= Y);
     const L = cut.find((f) => f.p === `Dec ${Y}`);
     if (!L || L.ni == null || !(L.eq > 0) || !(L.sh > 0) || !(L.pb > 0)) continue;
-    const bvps = L.eq / L.sh;
+    const bvps = bookValue(L).bvps;
     const implied = L.pb * bvps; // سعر نهاية السنة بوحدة أسهم ذلك الوقت
     const adjEnd = closeAt(s, fyEnd);
     const adjEval = closeAt(s, evalDate);

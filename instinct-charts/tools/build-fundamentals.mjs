@@ -54,6 +54,7 @@ export function compactRecord(raw, { keep = 10 } = {}) {
   const cfo = byLabel(cashflow, 'Cash flow from operating activities');
   const pe = byLabel(stats, 'Price to earnings ratio');
   const pb = byLabel(stats, 'Price to book ratio');
+  const bv = byLabel(stats, 'Book value per share');
 
   const r = (v, d = 4) => (v == null || !isFinite(v) ? null : +v.toFixed(d));
   const fy = periods.map((p) => ({
@@ -65,6 +66,8 @@ export function compactRecord(raw, { keep = 10 } = {}) {
     cfo: cfo[p] ?? null,
     pe: r(pe[p], 2),
     pb: r(pb[p], 3),
+    // القيمة الدفترية للسهم على حقوق المساهمين (لا إجمالي الملكية بأقليتها)
+    bv: r(bv[p], 4),
   }));
   // آخر عشر سنوات تكفي؛ الأقدم لا يضيف للنموذج ويضخّم الملف
   const trimmed = keep === Infinity ? fy : fy.slice(-keep);

@@ -52,6 +52,19 @@ export function earningsQuality(fy) {
   return { ok: true };
 }
 
+/**
+ * القيمة الدفترية على حقوق المساهمين.
+ * «إجمالي حقوق الملكية» يشمل حقوق الأقلية، فيضخّم القيمة الدفترية عند الشركات
+ * القابضة ويُنزل العائد على الملكية (وجد أن 31 من 102 سهمًا يختلف حسابها عن
+ * رقم المصدر بأكثر من 5٪، و17 بأكثر من 20٪، وTMGH بالضعف). فتُفضَّل القيمة
+ * الدفترية للسهم كما يعلنها المصدر (bv)، وإلا فإجمالي الملكية مع التنبيه.
+ */
+export function bookValue(f) {
+  if (f.bv > 0 && f.sh > 0) return { bvps: f.bv, ceq: f.bv * f.sh, source: 'reported' };
+  if (f.eq > 0 && f.sh > 0) return { bvps: f.eq / f.sh, ceq: f.eq, source: 'total' };
+  return { bvps: null, ceq: null, source: null };
+}
+
 /** آخر سنة مالية صالحة للتقدير */
 function latestFy(rec) {
   const fys = rec?.fy || [];
@@ -83,17 +96,18 @@ export function estimateFairValue(rec, price, market, { now = Date.now() } = {})
   if (!L) return { ok: false, reason: 'لا سنة مالية صالحة (ربح وحقوق ملكية وعدد أسهم)' };
 
   const eps = L.ni / L.sh;
-  const bvps = L.eq / L.sh;
+  const BV = bookValue(L);
+  const bvps = BV.bvps;
   const q = earningsQuality(L);
 
-  // ROE المطبَّع: وسيط آخر خمس سنوات صالحة
+  // ROE المطبَّع: وسيط آخر خمس سنوات صالحة (على حقوق المساهمين)
   const roes = rec.fy
     .slice(0, L.index + 1)
     .slice(-5)
-    .filter((f) => f.ni != null && f.eq > 0)
-    .map((f) => f.ni / f.eq);
-  const roeN = roes.length >= 3 ? med(roes) : L.ni / L.eq;
-  const roeLatest = L.ni / L.eq;
+    .filter((f) => f.ni != null && bookValue(f).ceq > 0)
+    .map((f) => f.ni / bookValue(f).ceq);
+  const roeN = roes.length >= 3 ? med(roes) : L.ni / BV.ceq;
+  const roeLatest = L.ni / BV.ceq;
 
   const methods = [];
   const add = (id, label, formula, value, reason) =>
@@ -191,6 +205,7 @@ export function estimateFairValue(rec, price, market, { now = Date.now() } = {})
     'تقدير نسبي: يقيس السهم بمقياس السوق وبتاريخه هو، وقد يكون السوق كله غاليًا أو رخيصًا.',
     'مبني على قوائم سنوية ولا يرى ما بعد آخر قائمة ولا توقعات النمو.',
   ];
+  if (BV.source === 'total') caveats.push('المصدر لا يوفّر القيمة الدفترية للسهم، فحُسبت من إجمالي حقوق الملكية وقد تشمل حقوق الأقلية فتبدو أعلى من حقيقتها.');
   if (L.index < (rec.fy.length - 1)) caveats.push('آخر سنة في المصدر بلا صافي دخل، فاستُعملت السنة التي قبلها.');
 
   return {
@@ -199,7 +214,7 @@ export function estimateFairValue(rec, price, market, { now = Date.now() } = {})
     fair, low, high, gapPct, verdict,
     confidence: { level, reasons },
     methods,
-    inputs: { period: L.p, eps, bvps, roeN, roeLatest, ageMonths: age, quality: q },
+    inputs: { period: L.p, eps, bvps, bvSource: BV.source, roeN, roeLatest, ageMonths: age, quality: q },
     caveats,
   };
 }
@@ -265,10 +280,11 @@ export function buildMarketModel(stocks, prices, { now = Date.now() } = {}) {
     if (!L || !(price > 0)) continue;
     const age = ageMonths(L.p, now);
     if (age != null && age > 24) continue; // قوائم قديمة لا تمثّل السوق الآن
-    const bvps = L.eq / L.sh;
+    const BV = bookValue(L);
+    const bvps = BV.bvps;
     const eps = L.ni / L.sh;
-    const roes = rec.fy.slice(0, L.index + 1).slice(-5).filter((f) => f.ni != null && f.eq > 0).map((f) => f.ni / f.eq);
-    const roeN = roes.length >= 3 ? med(roes) : L.ni / L.eq;
+    const roes = rec.fy.slice(0, L.index + 1).slice(-5).filter((f) => f.ni != null && bookValue(f).ceq > 0).map((f) => f.ni / bookValue(f).ceq);
+    const roeN = roes.length >= 3 ? med(roes) : L.ni / BV.ceq;
     const pb = price / bvps;
     if (bvps > 0 && pb > 0.1 && pb < 12 && isFinite(roeN)) pts.push([clamp(roeN, -0.1, 0.6), pb]);
     const q = earningsQuality(L);

@@ -67,12 +67,35 @@ suite('اشتقاق المؤشرات المالية', () => {
     close(f.latest.eps, 26.84e6 / 4.63e9, 1e-9, 'الربحية');
     assert(f.latest.eps < 0.006, 'ليست 0.01');
   });
-  test('القيمة الدفترية للسهم = حقوق الملكية ÷ الأسهم', () => {
-    close(deriveFinancials(raw(), 0.74).latest.bvps, 3.1e9 / 4.63e9, 1e-9, 'الدفترية');
+  test('القيمة الدفترية للسهم هي رقم المصدر (حقوق المساهمين) لا إجمالي الملكية', () => {
+    const f = deriveFinancials(raw(), 0.74);
+    close(f.latest.bvps, 0.67, 1e-9, 'الدفترية');
+    equal(f.latest.bvSource, 'reported', 'المصدر');
+  });
+  test('حقوق الأقلية لا تُحسب في القيمة الدفترية (حالة شركة قابضة)', () => {
+    // إجمالي الملكية 157.7 مليار على 2.06 مليار سهم = 76.6، والمصدر يعلن 39.33 للمساهمين
+    const r = raw();
+    r.balance.rows['Total equity'][2] = 157.71e9;
+    r.income.rows['Average basic shares outstanding'][2] = 2.06e9;
+    r.stats.rows['Book value per share'][2] = 39.33;
+    const f = deriveFinancials(r, 80);
+    close(f.latest.bvps, 39.33, 1e-9, 'دفترية المساهمين');
+    assert(f.latest.bvps < (157.71e9 / 2.06e9) * 0.6, 'ليست دفترية الإجمالي');
+    close(f.valuation.pb, 80 / 39.33, 1e-9, 'المضاعف على حصة المساهمين');
+    assert(f.latest.minorityPct > 40, 'نسبة الأقلية محسوبة');
+    assert(f.notes.some((n) => n.text.includes('حقوق الأقلية')), 'ملاحظة عن الأقلية');
+  });
+  test('بلا قيمة دفترية من المصدر: تُحسب من الإجمالي مع تنبيه', () => {
+    const r = raw();
+    r.stats.rows['Book value per share'] = [null, null, null, null];
+    const f = deriveFinancials(r, 0.74);
+    close(f.latest.bvps, 3.1e9 / 4.63e9, 1e-9, 'الدفترية');
+    equal(f.latest.bvSource, 'total', 'المصدر');
+    assert(f.notes.some((n) => n.text.includes('تشمل حقوق الأقلية') || n.text.includes('قد تشمل حقوق الأقلية')), 'تنبيه');
   });
   test('المضاعفات عند السعر الحالي', () => {
     const v = deriveFinancials(raw(), 0.74).valuation;
-    close(v.pb, 0.74 / (3.1e9 / 4.63e9), 1e-9, 'مضاعف الدفترية');
+    close(v.pb, 0.74 / 0.67, 1e-9, 'مضاعف الدفترية');
     close(v.pe, 0.74 / (26.84e6 / 4.63e9), 1e-6, 'معامل الربحية');
     close(v.marketCap, 0.74 * 4.63e9, 1, 'القيمة السوقية');
   });
