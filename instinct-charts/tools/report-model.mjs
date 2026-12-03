@@ -24,6 +24,10 @@ import { fixedRangeProfile, profileNodes } from '../www/js/vprofile.js';
 import { buildRow } from '../www/js/scanner.js';
 import { computeFundamentals, hasInput } from '../www/js/fundamentals.js';
 import { MARKETS } from '../www/js/symbols.js';
+import { estimateFairValue } from '../www/js/fairvalue.js';
+import { assessSwing, withPattern } from '../www/js/swing.js';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import * as I from '../www/js/indicators.js';
 
 const CAIRO = new Intl.DateTimeFormat('en-GB', {
@@ -214,6 +218,20 @@ export async function buildModel(base, symbol, manual = {}) {
   const priceNow = live ? live.close : last.close;
   const fund = hasInput(manual) ? computeFundamentals(priceNow, manual) : null;
 
+  /* ---------------- القيمة العادلة والسوينج: نفس وحدتَي التطبيق بلا نسخة ثانية ---------------- */
+  let fair = { ok: false, reason: 'لا قوائم مالية لهذا الرمز' };
+  let fundaAt = null;
+  try {
+    const f = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../www/data/fundamentals.json', import.meta.url)), 'utf8'));
+    fundaAt = f.generatedAt;
+    const rec = f.stocks?.[symbol];
+    if (rec) fair = estimateFairValue(rec, priceNow, f.market);
+    else if (isEgx) fair = { ok: false, reason: 'المصدر لا يغطّي هذا السهم، فلا قوائم يُبنى عليها تقدير' };
+  } catch {
+    fair = { ok: false, reason: 'ملف القوائم المالية غير موجود — شغّل tools/build-fundamentals.mjs' };
+  }
+  const swing = withPattern(assessSwing({ bars, symbol, plan, bt, row }), beh);
+
   return {
     symbol,
     name: nameOf(symbol),
@@ -261,6 +279,9 @@ export async function buildModel(base, symbol, manual = {}) {
     nodes,
     adSeries: adLine(bars),
     fund,
+    fair,
+    fundaAt,
+    swing,
     manual,
   };
 }

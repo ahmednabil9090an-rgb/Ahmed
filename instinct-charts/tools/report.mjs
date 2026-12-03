@@ -17,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildModel, wilson } from './report-model.mjs';
 import { candleChart, rsiChart, adChart, fmtP } from './report-charts.mjs';
 import { fetchFinancials, deriveFinancials, crossCheck } from './report-financials.mjs';
+import { readCache } from './scrape-financials.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
@@ -362,6 +363,40 @@ function technical(m) {
       <div class="card"><h4>البنية</h4><p>الإطار اليومي: ${bias(A)} · الأسبوعي: ${bias(WA)}</p><p>${A.zone === 'discount' ? 'السعر في منطقة مخفّضة (تحت التوازن)' : A.zone === 'premium' ? 'السعر في منطقة مرتفعة (فوق التوازن)' : 'السعر قرب التوازن'}</p>${ev ? `<p>آخر حدث بنيوي: ${esc(ev.type || ev.kind || '')} ${ev.dir === 'bull' ? 'صاعد' : 'هابط'} عند ${B(fmtP(ev.level))}</p>` : ''}</div>
     </div>
     ${checklist ? `<h4>قائمة التحقق</h4><ul class="check">${checklist}</ul>` : ''}</section>`;
+}
+
+const CONF_AR = { high: 'مرتفعة', medium: 'متوسطة', low: 'منخفضة' };
+
+function fairValue(m) {
+  const r = m.fair;
+  if (!r?.ok) return `<section><h3>القيمة العادلة التقديرية</h3><div class="note">${esc(r?.reason || 'غير متاحة')}</div></section>`;
+  const weak = r.confidence.level === 'low';
+  const head = r.fair == null
+    ? '<div class="banner warn"><b>لا تكفي الطرق لتقدير قيمة.</b> الطرق أدناه توضّح السبب.</div>'
+    : `<div class="banner ${weak ? '' : r.verdict.tone === 'good' ? 'ok' : r.verdict.tone === 'bad' ? 'warn' : 'info'}">
+        <b>${weak ? 'تقدير ضعيف الثقة (مؤشّر فقط): ' : ''}${B(fmtP(r.fair))} ج</b> — ${esc(r.verdict.label)}.
+        السعر ${B(fmtP(r.price))}، والمسافة إلى القيمة ${B(sign(r.gapPct, 0))}. المجال بين أدنى تقدير ${B(fmtP(r.low))} وأعلاه ${B(fmtP(r.high))}.
+        <br>الثقة: <b>${CONF_AR[r.confidence.level]}</b>${r.confidence.reasons.length ? ' — ' + esc(r.confidence.reasons.join(' · ')) : ''}.</div>`;
+  const rows = r.methods.map((x) => `<tr><td>${esc(x.label)}</td><td>${x.value != null ? B(fmtP(x.value)) : 'مستبعدة'}</td><td class="f">${esc(x.value != null ? x.formula : x.reason)}</td></tr>`).join('');
+  return `<section><h3>القيمة العادلة التقديرية</h3>${head}
+    <table class="est"><thead><tr><th>الطريقة</th><th>القيمة</th><th>الحساب / سبب الاستبعاد</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="sub">مبنية على قوائم ${esc(r.inputs.period)} (ربحية السهم ${B(r.inputs.eps.toFixed(2))}، قيمته الدفترية ${B(r.inputs.bvps.toFixed(2))})${r.inputs.ageMonths != null ? ` وعمرها ${r.inputs.ageMonths} شهرًا` : ''}. الرقم وسيط ما صلح من الطرق الأربع.</p>
+    <div class="note"><b>ما يقوله الاختبار التاريخي:</b> على الأسهم المصرية 2021–2024 بلا نظر للمستقبل، تفوّق الأرخص بمعيار هذه الطرق على الأغلى بنحو 32٪ خلال 12 شهرًا، وتكاد الإشارة تختفي عند 6 أشهر. فهي مؤشر تقييم بطيء لا أداة توقيت للسوينج. عيّنة أربع سنوات فقط وفيها تحيّز بقاء وتعويم الجنيه.</div>
+    ${r.caveats.map((c) => `<p class="sub">• ${esc(c)}</p>`).join('')}</section>`;
+}
+
+function swingSuitability(m) {
+  const s = m.swing;
+  if (!s?.ok) return `<section><h3>هل يناسب السوينج؟</h3><div class="note">${esc(s?.reason || 'غير متاح')}</div></section>`;
+  const cls = s.verdict.tone === 'good' ? 'ok' : s.verdict.tone === 'bad' ? 'warn' : 'info';
+  const ic = { pass: '✔', warn: '▲', fail: '✖', unknown: '؟' };
+  const items = s.items.map((i) => `<tr><td>${ic[i.status]}</td><td><b>${esc(i.label)}</b></td><td class="f">${esc(i.text)}</td></tr>`).join('');
+  return `<section class="wide"><h3>هل يناسب السوينج؟</h3>
+    <div class="banner ${cls}"><b>${esc(s.verdict.label)}</b> — درجة الملاءمة ${B(s.score)} من 100. ${esc(s.summary)}
+      ${s.verdict.note ? '<br>' + esc(s.verdict.note) : ''}${s.blockers.length ? '<br><b>سبب الرفض:</b> ' + esc(s.blockers.join(' · ')) : ''}</div>
+    <div class="banner ${s.timing.tone === 'good' ? 'ok' : s.timing.tone === 'bad' ? 'warn' : 'info'}"><b>هل فيه صفقة الآن؟ ${esc(s.timing.label)}</b> — ${esc(s.timing.text)}</div>
+    <table class="est"><tbody>${items}</tbody></table>
+    ${s.caveats.map((c) => `<p class="sub">• ${esc(c)}</p>`).join('')}</section>`;
 }
 
 function behavior(m) {
@@ -738,6 +773,8 @@ function html(m, fontCss) {
   ${entryPlan(m)}
   ${probabilities(m)}
   ${entryZonesTable(m)}
+  ${fairValue(m)}
+  ${swingSuitability(m)}
   ${technical(m)}
   ${weekly ? `<section><h3>الإطار الأكبر</h3><div class="chart">${weekly}</div></section>` : ''}
   ${behavior(m)}
@@ -824,8 +861,13 @@ async function main() {
   for (const sym of symbols) {
     const model = await buildModel(`http://localhost:${port}`, sym.toUpperCase(), manual);
     if (!noFin) {
-      const chromium = await loadPlaywright();
-      const raw = await fetchFinancials(sym.toUpperCase(), chromium);
+      /* القراءة المخزَّنة أولًا (نفس مصدر القيمة العادلة)، والحيّة عند غيابها:
+       * المصدر قد يتعثّر في نداء بعينه فلا يصح أن يضيع الجانب المالي به */
+      let raw = readCache(sym.toUpperCase());
+      if (!raw?.ok) {
+        const chromium = await loadPlaywright();
+        raw = await fetchFinancials(sym.toUpperCase(), chromium);
+      }
       model.fin = deriveFinancials(raw, model.priceNow);
       const closeAt = (d) => {
         const x = model.bars.filter((b) => new Date(b.time * 1000).toISOString().slice(0, 10) <= d).pop();
