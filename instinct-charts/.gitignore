@@ -36,3 +36,4 @@ standalone.html
 
 # تقارير PDF المولَّدة بـ tools/report.mjs
 reports/
+tools/.cache/

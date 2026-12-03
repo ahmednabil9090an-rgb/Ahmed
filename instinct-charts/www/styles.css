@@ -2031,3 +2031,149 @@ body.chart-max .chart-area {
     font-size: 15px;
   }
 }
+
+/* ---- القيمة العادلة وملاءمة السوينج ---- */
+.fair,
+.swing {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fair .none,
+.swing .none {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.8;
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.fv-head {
+  background: var(--panel-2);
+  border-radius: 10px;
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--line);
+  text-align: center;
+}
+.fv-head.good { border-inline-start-color: var(--up); }
+.fv-head.bad { border-inline-start-color: var(--down); }
+.fv-label { font-size: 10.5px; color: var(--muted); }
+.fv-num { font-size: 26px; font-weight: 700; line-height: 1.3; direction: ltr; }
+.fv-gap { font-size: 11.5px; font-weight: 600; line-height: 1.6; }
+.fv-head.good .fv-gap { color: var(--up); }
+.fv-head.bad .fv-gap { color: var(--down); }
+.fv-range {
+  position: relative;
+  height: 14px;
+  margin: 6px 4px 2px;
+  direction: ltr;
+}
+.fv-range::before {
+  content: '';
+  position: absolute;
+  inset: 6px 0;
+  background: var(--line);
+  border-radius: 2px;
+}
+.fv-span {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  background: color-mix(in srgb, var(--up) 40%, transparent);
+  border-radius: 3px;
+}
+.fv-fair, .fv-px {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+}
+.fv-fair { background: var(--up); }
+.fv-px { background: var(--gold); width: 4px; }
+.fv-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 9.5px;
+  color: var(--muted);
+  direction: ltr;
+}
+.fv-conf {
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.fv-conf b { display: block; }
+.fv-conf.high b { color: var(--up); }
+.fv-conf.low b { color: var(--down); }
+.fv-conf span { color: var(--muted); font-size: 10.5px; }
+.fv-method {
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 6px 9px;
+}
+.fv-method.off { opacity: 0.7; }
+.fv-method .top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+.fv-method .nm { font-weight: 600; }
+.fv-method .val { font-weight: 700; }
+.fv-method .as { font-size: 9.5px; color: var(--muted); line-height: 1.6; margin-top: 2px; }
+.fv-evidence {
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 10.5px;
+  line-height: 1.8;
+}
+.fv-evidence b { display: block; margin-bottom: 2px; }
+.fv-evidence span { color: var(--muted); }
+
+.sw-head {
+  background: var(--panel-2);
+  border-radius: 10px;
+  padding: 9px 12px;
+  border-inline-start: 3px solid var(--line);
+}
+.sw-head.good { border-inline-start-color: var(--up); }
+.sw-head.warn { border-inline-start-color: var(--gold); }
+.sw-head.bad { border-inline-start-color: var(--down); }
+.sw-head b { display: block; font-size: 14px; }
+.sw-head span { font-size: 11px; color: var(--muted); }
+.sw-note, .sw-block { font-size: 10.5px; line-height: 1.7; color: var(--muted); }
+.sw-block { color: var(--down); }
+.sw-sum { font-size: 11px; line-height: 1.8; margin: 0; }
+.sw-timing {
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 11px;
+  line-height: 1.7;
+  border-inline-start: 3px solid var(--line);
+}
+.sw-timing.good { border-inline-start-color: var(--up); }
+.sw-timing.warn { border-inline-start-color: var(--gold); }
+.sw-timing.bad { border-inline-start-color: var(--down); }
+.sw-timing b { display: block; }
+.sw-timing span { color: var(--muted); font-size: 10.5px; }
+.sw-items { display: flex; flex-direction: column; gap: 4px; }
+.sw-item {
+  display: flex;
+  gap: 8px;
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 6px 9px;
+}
+.sw-item .ic { font-weight: 700; width: 14px; text-align: center; flex: none; }
+.sw-item.pass .ic { color: var(--up); }
+.sw-item.warn .ic { color: var(--gold); }
+.sw-item.fail .ic { color: var(--down); }
+.sw-item.unknown .ic { color: var(--muted); }
+.sw-item .bd b { display: block; font-size: 11.5px; }
+.sw-item .bd span { font-size: 10px; color: var(--muted); line-height: 1.7; }
+.fv-head.weak { border-inline-start-color: var(--muted); }
+.fv-head.weak .fv-num { color: var(--muted); font-size: 22px; }
+.fv-head.weak .fv-gap { color: var(--muted); }
+.fv-sub { font-size: 10.5px; color: var(--muted); direction: rtl; }

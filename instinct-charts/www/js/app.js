@@ -8,14 +8,18 @@ import {
   DEFAULT_WATCHLIST,
   isAllowed,
   normalizeAr,
+  MARKET_INDEX,
 } from './symbols.js';
 import { analyze } from './ict.js';
 import { findConfluence } from './confluence.js';
 import { analyzeLiquidity, formatActivity, compactNumber } from './liquidity.js';
 import { backtestPlan, proximityLabel, MIN_SAMPLE } from './backtest.js';
-import { scanAll, SORTS } from './scanner.js';
+import { scanAll, SORTS, buildRow } from './scanner.js';
 import { studyBehavior } from './behavior.js';
 import { computeFundamentals, hasInput } from './fundamentals.js';
+import { estimateFairValue } from './fairvalue.js';
+import { assessSwing, withPattern } from './swing.js';
+import { loadFundamentalsData } from './fundadata.js';
 import { analyzeMoneyFlow, officialFlow } from './moneyflow.js';
 import { buildPlan, roundPrice, labelBias } from './strategy.js';
 import { ChartManager, renderSubPanes, renderPriceOverlays } from './chart.js';
@@ -117,6 +121,9 @@ const state = {
   liquidity: { ok: false },
   backtest: { ok: false },
   behavior: { ok: false },
+  fundData: null,
+  swing: null,
+  swingKey: '',
   scanRows: [],
   scanMode: 'real',
   theme: load('theme', 'dark'),
@@ -633,9 +640,35 @@ function recompute(bars, { light = false } = {}) {
       }
     }
   }
+  if (!light) computeSwing();
   drawAnalysisLayers();
   renderAnalysisPanel();
   if (!light) drawIndicators();
+}
+
+/** السوينج يُقاس على الإطار اليومي دائمًا، أيًّا كان الفريم المعروض */
+function computeSwing() {
+  const daily = state.tf === '1d' ? state.bars : state.htf['1d']?.bars;
+  if (!daily || daily.length < 120) {
+    state.swing = null;
+    state.swingKey = '';
+    return;
+  }
+  const key = `${state.symbol}|${daily.length}|${daily[daily.length - 1].time}`;
+  if (state.swingKey === key && state.swing) return;
+  state.swingKey = key;
+  try {
+    const onDaily = state.tf === '1d';
+    const A = onDaily ? state.analysis : state.htf['1d'];
+    const conf = onDaily ? state.confluence : findConfluence(daily, A, {});
+    const plan = onDaily ? state.plan : buildPlan(daily, A, {}, conf);
+    const bt = onDaily ? state.backtest : backtestPlan(daily);
+    const beh = onDaily ? state.behavior : studyBehavior(daily);
+    const row = buildRow(state.symbol, displayName(state.symbol), { bars: daily, meta: state.meta }, { withBacktest: false, withConfluence: true });
+    state.swing = withPattern(assessSwing({ bars: daily, symbol: state.symbol, plan, bt, row }), beh);
+  } catch (err) {
+    state.swing = { ok: false, reason: 'تعذّر تقييم السوينج' };
+  }
 }
 
 /** يحوّل وقتًا إلى رقم الشمعة الأقرب في الفريم الحالي */
@@ -1045,6 +1078,8 @@ function renderAnalysisPanel() {
   }
 
   renderExpectationPanel();
+  renderFairPanel();
+  renderSwingPanel();
   renderLiquidityPanel();
   renderMoneyFlowPanel();
   renderFundaPanel();
@@ -1792,6 +1827,157 @@ function renderFundaPanel() {
 }
 
 /* ------------------------------------------------------------------ */
+/* القيمة العادلة وملاءمة السوينج                                      */
+/* ------------------------------------------------------------------ */
+
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const CONF_AR = { high: 'مرتفعة', medium: 'متوسطة', low: 'منخفضة' };
+
+function renderFairPanel() {
+  const box = $('an-fair');
+  box.innerHTML = '';
+  const sym = state.symbol;
+  if (/=F$/.test(sym) || sym === 'COPA.L' || !/\.CA$/i.test(sym)) {
+    box.appendChild(el('div', 'none', 'القيمة العادلة تخصّ أسهم الشركات المصرية التي لها قوائم مالية؛ المعادن والمؤشر لا قوائم لها.'));
+    return;
+  }
+  if (!state.fundData) {
+    box.appendChild(el('div', 'none', 'جارٍ تحميل القوائم المالية…'));
+    return;
+  }
+  const rec = state.fundData.stocks?.[sym];
+  const price = state.lastPrice ?? state.meta?.price ?? state.bars[state.bars.length - 1]?.close ?? null;
+  if (!rec) {
+    box.appendChild(el('div', 'none', 'لا قوائم مالية لهذا السهم في بيانات التطبيق (المصدر لا يغطّيه)، فلا يُقدَّر له قيمة عادلة.'));
+    return;
+  }
+  const r = estimateFairValue(rec, price, state.fundData.market, { now: Date.now() });
+  if (!r.ok) {
+    box.appendChild(el('div', 'none', r.reason));
+    return;
+  }
+
+  if (r.fair == null) {
+    box.appendChild(el('div', 'none', 'لا تكفي الطرق المتاحة لتقدير قيمة لهذا السهم (الأرباح أو القيمة الدفترية غير صالحة). الطرق أدناه توضّح السبب.'));
+  } else {
+    /* ثقة منخفضة (طريقة واحدة غالبًا): الرقم يُعرض لكن بلا لون ولا لهجة حسم */
+    const weak = r.confidence.level === 'low';
+    const head = el('div', 'fv-head ' + (weak ? 'weak' : r.verdict?.tone || ''));
+    head.appendChild(el('div', 'fv-label', weak ? 'تقدير ضعيف الثقة — لا يُعتمد عليه وحده' : 'القيمة العادلة التقديرية'));
+    head.appendChild(el('div', 'fv-num', fmtPrice(r.fair) + ' ج'));
+    head.appendChild(el('div', 'fv-gap', `${weak ? 'مؤشّر فقط: ' : ''}${r.verdict.label}`));
+    head.appendChild(el('div', 'fv-sub', `السعر الحالي ${fmtPrice(r.price)} · المسافة إلى القيمة العادلة ${r.gapPct >= 0 ? '+' : '−'}${Math.abs(r.gapPct).toFixed(0)}٪`));
+    box.appendChild(head);
+
+    /* شريط المجال: أين السعر بين أدنى تقدير وأعلاه */
+    if (r.low != null && r.high != null && r.high > r.low) {
+      const lo = Math.min(r.low, r.price);
+      const hi = Math.max(r.high, r.price);
+      const pos = (v) => ((v - lo) / (hi - lo)) * 100;
+      const bar = el('div', 'fv-range');
+      const span = el('div', 'fv-span');
+      span.style.left = pos(r.low) + '%';
+      span.style.width = pos(r.high) - pos(r.low) + '%';
+      const fm = el('i', 'fv-fair');
+      fm.style.left = pos(r.fair) + '%';
+      const pm = el('i', 'fv-px');
+      pm.style.left = pos(r.price) + '%';
+      bar.append(span, fm, pm);
+      box.appendChild(bar);
+      const lg = el('div', 'fv-legend');
+      lg.append(el('span', '', `أدنى تقدير ${fmtPrice(r.low)}`), el('span', '', `السعر ▲ ${fmtPrice(r.price)}`), el('span', '', `أعلى تقدير ${fmtPrice(r.high)}`));
+      box.appendChild(lg);
+    }
+
+    const cf = el('div', 'fv-conf ' + r.confidence.level);
+    cf.appendChild(el('b', '', `الثقة في التقدير: ${CONF_AR[r.confidence.level]}`));
+    if (r.confidence.reasons.length) cf.appendChild(el('span', '', r.confidence.reasons.join(' · ')));
+    box.appendChild(cf);
+  }
+
+  /* الطرق: القيمة أو سبب الاستبعاد */
+  box.appendChild(el('div', 'fd-est-title', 'الطرق الأربع (الرقم أعلاه وسيط ما صلح منها):'));
+  r.methods.forEach((m) => {
+    const row = el('div', 'fv-method' + (m.value == null ? ' off' : ''));
+    const top = el('div', 'top');
+    top.append(el('span', 'nm', m.label), el('span', 'val', m.value != null ? fmtPrice(m.value) : 'مستبعدة'));
+    row.appendChild(top);
+    row.appendChild(el('div', 'as', m.value != null ? m.formula : m.reason));
+    box.appendChild(row);
+  });
+
+  const i = r.inputs;
+  box.appendChild(el('div', 'fd-note',
+    `مبنية على قوائم ${i.period} (ربحية السهم ${i.eps.toFixed(2)}، قيمته الدفترية ${i.bvps.toFixed(2)})` +
+      (i.ageMonths != null ? ` — عمرها ${i.ageMonths} شهرًا` : '') + '.'));
+
+  const ev = el('div', 'fv-evidence');
+  ev.appendChild(el('b', '', 'ما الذي يقوله الاختبار التاريخي؟'));
+  ev.appendChild(el('span', '',
+    'عند قياس الإشارة على الأسهم المصرية 2021–2024 بلا نظر للمستقبل: السهم الأرخص بمعيار هذه الطرق تفوّق على الأغلى بنحو 32٪ خلال 12 شهرًا، ' +
+    'لكن الإشارة تكاد تختفي عند 6 أشهر. فهي مؤشر تقييم بطيء يُقاس بالسنة، وليست أداة توقيت للسوينج. ' +
+    'العيّنة أربع سنوات فقط وفيها تحيّز بقاء وتعويم الجنيه، فلا تُؤخذ حجّة قاطعة.'));
+  box.appendChild(ev);
+  r.caveats.forEach((c) => box.appendChild(el('div', 'fd-note', '• ' + c)));
+  if (state.fundData.generatedAt) {
+    box.appendChild(el('div', 'fd-note', 'مصدر القوائم: TradingView (FactSet) — بيانات محدّثة في ' + new Date(state.fundData.generatedAt).toLocaleDateString('ar-EG') + '.'));
+  }
+}
+
+const STATUS_ICON = { pass: '✔', warn: '▲', fail: '✖', unknown: '؟' };
+
+function renderSwingPanel() {
+  const box = $('an-swing');
+  box.innerHTML = '';
+  const sym = state.symbol;
+  if (sym === (MARKET_INDEX)) {
+    box.appendChild(el('div', 'none', 'المؤشر المحسوب لا يُتداول؛ التقييم للأسهم والمعادن.'));
+    return;
+  }
+  const s = state.swing;
+  if (!s) {
+    box.appendChild(el('div', 'none', 'يلزم الإطار اليومي بتاريخ كافٍ (نحو 120 جلسة) لتقييم السوينج.'));
+    return;
+  }
+  if (!s.ok) {
+    box.appendChild(el('div', 'none', s.reason));
+    return;
+  }
+
+  const head = el('div', 'sw-head ' + s.verdict.tone);
+  head.appendChild(el('b', '', s.verdict.label));
+  head.appendChild(el('span', '', `درجة الملاءمة ${s.score} من 100`));
+  box.appendChild(head);
+  if (s.verdict.note) box.appendChild(el('div', 'sw-note', s.verdict.note));
+  box.appendChild(el('p', 'sw-sum', s.summary));
+  if (s.blockers?.length) box.appendChild(el('div', 'sw-block', 'سبب الرفض: ' + s.blockers.join(' · ')));
+
+  /* التوقيت سؤال منفصل: ملاءمة السهم صفة، والصفقة الآن حدث */
+  const tm = el('div', 'sw-timing ' + s.timing.tone);
+  tm.appendChild(el('b', '', 'هل فيه صفقة الآن؟ ' + s.timing.label));
+  tm.appendChild(el('span', '', s.timing.text));
+  box.appendChild(tm);
+
+  const list = el('div', 'sw-items');
+  s.items.forEach((it) => {
+    const row = el('div', 'sw-item ' + it.status);
+    row.appendChild(el('span', 'ic', STATUS_ICON[it.status]));
+    const body = el('div', 'bd');
+    body.appendChild(el('b', '', it.label));
+    body.appendChild(el('span', '', it.text));
+    row.appendChild(body);
+    list.appendChild(row);
+  });
+  box.appendChild(list);
+  s.caveats.forEach((c) => box.appendChild(el('div', 'fd-note', '• ' + c)));
+}
+
+/* ------------------------------------------------------------------ */
 /* لوحة سلوك السهم                                                     */
 /* ------------------------------------------------------------------ */
 
@@ -2485,6 +2671,10 @@ async function init() {
   wireResize();
   loadSymbol();
   refreshQuotes();
+  loadFundamentalsData().then((d) => {
+    state.fundData = d;
+    renderFairPanel();
+  });
 
   // تحديث دوري
   setInterval(() => {

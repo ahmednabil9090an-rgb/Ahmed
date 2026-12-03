@@ -61,16 +61,24 @@ function cleanTable(t) {
   return { periods, rows };
 }
 
+/* ينتظر ظهور الصفوف نفسها لا زمنًا ثابتًا: القراءة الجماعية لمئة وثمانية
+ * وعشرين سهمًا تتضاعف كلفتها بكل ثانية ثابتة تُنتظر بلا حاجة. */
+async function settleRows(page) {
+  await page.waitForSelector('[data-name]', { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(700);
+}
+
 async function scrapePage(page, url) {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
-  await page.waitForTimeout(4500);
+  await settleRows(page);
   return cleanTable(await scrapeTable(page));
 }
 
 /** مفاتيح الصفحة الرئيسية: القيمة السوقية والعائد وغيرها */
 async function scrapeKeyStats(page, url) {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
-  await page.waitForTimeout(4500);
+  await page.waitForFunction(() => document.body.innerText.includes('Market capitalization'), null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(700);
   const text = await page.evaluate(() =>
     document.body.innerText.replace(/[‪-‮⁦-⁩‎‏]/g, '').replace(/[ \t]+/g, ' ')
   );
@@ -89,17 +97,16 @@ async function scrapeKeyStats(page, url) {
   };
 }
 
-/** يقرأ كل ما يلزم لسهم مصري. يُرجع { ok:false, reason } لا استثناءً */
-export async function fetchFinancials(symbol, chromium) {
+/** قراءة سهم واحد بمتصفّح موجود (يُغلَق سياقه فقط) */
+export async function fetchFinancialsWith(browser, symbol) {
   if (!/\.CA$/i.test(symbol)) return { ok: false, reason: 'ليست ورقة مصرية — لا قوائم مالية لها في هذا المصدر' };
   const bare = symbol.replace(/\.CA$/i, '').toUpperCase();
   const base = `https://www.tradingview.com/symbols/EGX-${bare}`;
-  const browser = await chromium.launch();
+  const ctx = await browser.newContext({
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
+    locale: 'en-US',
+  });
   try {
-    const ctx = await browser.newContext({
-      userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
-      locale: 'en-US',
-    });
     const page = await ctx.newPage();
     const keyStats = await scrapeKeyStats(page, `${base}/financials-overview/`);
     const stats = await scrapePage(page, `${base}/financials-statistics-and-ratios/`);
@@ -112,8 +119,44 @@ export async function fetchFinancials(symbol, chromium) {
   } catch (e) {
     return { ok: false, reason: 'تعذّرت قراءة الصفحات المالية: ' + String(e.message).slice(0, 80) };
   } finally {
+    await ctx.close().catch(() => {});
+  }
+}
+
+/** يقرأ كل ما يلزم لسهم مصري. يُرجع { ok:false, reason } لا استثناءً */
+export async function fetchFinancials(symbol, chromium) {
+  const browser = await chromium.launch();
+  try {
+    return await fetchFinancialsWith(browser, symbol);
+  } finally {
     await browser.close();
   }
+}
+
+/**
+ * قراءة جماعية بمتصفّح واحد وعدد محدود من العمّال المتوازيين.
+ * العدد المحدود مقصود: الإغراق بطلبات متزامنة يستدعي حجب المصدر، وهو
+ * ما لا يُعالَج بإعادة المحاولة.
+ */
+export async function fetchFinancialsMany(symbols, chromium, { concurrency = 4, onDone } = {}) {
+  const browser = await chromium.launch();
+  const out = {};
+  let next = 0;
+  async function worker() {
+    for (;;) {
+      const i = next++;
+      if (i >= symbols.length) return;
+      const sym = symbols[i];
+      out[sym] = await fetchFinancialsWith(browser, sym);
+      onDone?.(sym, out[sym], i + 1, symbols.length);
+    }
+  }
+  try {
+    await Promise.all(Array.from({ length: concurrency }, worker));
+  } finally {
+    await browser.close();
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ */
