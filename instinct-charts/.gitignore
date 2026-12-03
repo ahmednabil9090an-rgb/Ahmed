@@ -33,3 +33,6 @@ ios/App/App/GoogleService-Info.plist
 
 # نسخة الملف الواحد — مولّدة بـ build-standalone.mjs وتحمل لقطة بيانات تَقدُم
 standalone.html
+
+# تقارير PDF المولَّدة بـ tools/report.mjs
+reports/
