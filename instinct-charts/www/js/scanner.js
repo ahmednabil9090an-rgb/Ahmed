@@ -14,6 +14,7 @@ import { buildPlan } from './strategy.js';
 import { backtestPlan } from './backtest.js';
 import { analyzeLiquidity } from './liquidity.js';
 import { findConfluence } from './confluence.js';
+import { assessSwing } from './swing.js';
 
 /*
  * شروط «الفرصة الحقيقية»: ليست خطة نظرية على الورق، بل سهم واقف الآن
@@ -30,6 +31,50 @@ export const REAL = {
   minAdtv: 1e6, // سيولة تسمح بالدخول والخروج
   nearAtr: 0.5, // «واقف عندها» = داخلها أو على بعد نصف مدى يومي
 };
+
+/**
+ * مدة الاحتفاظ المعتادة بلغة الأسابيع. الأسبوع في البورصة المصرية خمس جلسات (الأحد–الخميس).
+ * المدة = وسيط الجلسات التي احتاجتها خطط هذا السهم السابقة لبلوغ هدفها الأول، فهي ما حدث
+ * تاريخيًا لا وعد بما سيحدث.
+ */
+/** «جلسة واحدة»، «جلستان»، «3 جلسات»… «11 جلسة»: الجمع العربي الصحيح للعدد */
+export function sessionsAr(n) {
+  if (n === 1) return 'جلسة واحدة';
+  if (n === 2) return 'جلستان';
+  return n <= 10 ? `${n} جلسات` : `${n} جلسة`;
+}
+
+export function holdWindow(sessions) {
+  if (sessions == null || !isFinite(sessions)) return null;
+  const n = Math.round(sessions);
+  const at = `نحو ${sessionsAr(n)}`;
+  if (n < 5) return { sessions: n, band: 'under-week', label: `أقل من أسبوع (${at})`, fitsTwoWeeks: true };
+  if (n <= 10) return { sessions: n, band: 'one-two-weeks', label: `أسبوع إلى أسبوعين (${at})`, fitsTwoWeeks: true };
+  if (n <= 20) return { sessions: n, band: 'two-four-weeks', label: `أسبوعان إلى أربعة (${at})`, fitsTwoWeeks: false };
+  return { sessions: n, band: 'long', label: `أكثر من شهر (${at})`, fitsTwoWeeks: false };
+}
+
+/** ملخّص السوينج لسطر الفرصة: الحكم + المدة المعتادة + هل تقع في أسبوع–أسبوعين */
+export function swingSummary(res, medianBars) {
+  if (!res?.ok) return null;
+  const hold = holdWindow(medianBars);
+  const level = res.verdict.level;
+  const label =
+    level === 'yes' ? 'تنفع سوينج'
+    : level === 'caution' ? 'تنفع سوينج بحذر'
+    : res.verdict.kind === 'method' ? 'لا تناسب خطة التطبيق'
+    : 'لا تنفع سوينج';
+  return {
+    level,
+    label,
+    tone: res.verdict.tone,
+    blockers: res.blockers,
+    caution: res.items.filter((i) => i.status === 'warn' || i.status === 'fail').map((i) => i.label),
+    hold,
+    // «أسبوع–أسبوعين» تحتاج مدة معروفة ضمن عشر جلسات وحكمًا غير سلبي
+    fit: level !== 'no' && !!hold?.fitsTwoWeeks,
+  };
+}
 
 /** يبني سطر الفرصة لأداة واحدة */
 function roundSmart(p) {
@@ -144,7 +189,7 @@ export function buildRow(symbol, name, data, { withBacktest = true, withConfluen
 
   // الماسح شراء فقط: الخطة تُرجع direction = 'none' لكل بنية غير صاعدة،
   // والصف يُهمَل أعلاه، فلا تصل إلى هنا إلا فرص الشراء.
-  return {
+  const out = {
     zone: zone
       ? {
           low: zone.low,
@@ -183,6 +228,17 @@ export function buildRow(symbol, name, data, { withBacktest = true, withConfluen
     liquidityTrend: liq.ok ? liq.trend.direction : null,
     adtv: liq.ok ? liq.avg20 : null,
   };
+
+  /* السوينج يُقاس على الشموع اليومية وبخطة هذا السهم التاريخية، فلا معنى له بلا اختبار تاريخي */
+  if (bt) {
+    try {
+      const sw = assessSwing({ bars, symbol, plan, bt, row: out });
+      out.swing = swingSummary(sw, bt.ok ? bt.targets?.[0]?.medianBars : null);
+    } catch {
+      out.swing = null;
+    }
+  }
+  return out;
 }
 
 /**
@@ -212,6 +268,13 @@ export async function scanAll(items, getSeries, { tf = '1d', withBacktest = true
 }
 
 export const SORTS = {
+  swing: {
+    label: 'الأنسب للسوينج',
+    fn: (a, b) => {
+      const rank = (r) => (r.swing?.fit ? (r.swing.level === 'yes' ? 0 : 1) : 2);
+      return rank(a) - rank(b) || (b.quality ?? 0) - (a.quality ?? 0);
+    },
+  },
   quality: {
     label: 'الأقوى تأكيدًا',
     fn: (a, b) => (b.quality ?? 0) - (a.quality ?? 0),

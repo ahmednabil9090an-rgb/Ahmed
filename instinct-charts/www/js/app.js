@@ -1185,6 +1185,30 @@ function opportunityRow(r) {
     el.appendChild(f);
   }
 
+  if (r.swing) {
+    const sw = document.createElement('div');
+    sw.className = 'swingline ' + (r.swing.fit ? 'fit' : r.swing.level === 'no' ? 'no' : 'out');
+    const head = document.createElement('b');
+    head.textContent = (r.swing.level === 'no' ? '✖ ' : r.swing.level === 'yes' ? '✅ ' : '⚠ ') + r.swing.label;
+    const dur = document.createElement('span');
+    dur.textContent = r.swing.hold
+      ? `المدة المعتادة لبلوغ الهدف: ${r.swing.hold.label}`
+      : 'مدة الاحتفاظ المعتادة غير معروفة (اختبار تاريخي غير كافٍ)';
+    sw.append(head, dur);
+    if (r.swing.level === 'no' && r.swing.blockers?.length) {
+      const why = document.createElement('span');
+      why.className = 'why';
+      why.textContent = r.swing.blockers.join(' · ');
+      sw.appendChild(why);
+    } else if (r.swing.level === 'caution' && r.swing.caution?.length) {
+      const why = document.createElement('span');
+      why.className = 'why';
+      why.textContent = 'تحفّظات: ' + r.swing.caution.slice(0, 3).join(' · ');
+      sw.appendChild(why);
+    }
+    el.appendChild(sw);
+  }
+
   const r3 = document.createElement('div');
   r3.className = 'r3';
   const bits = [];
@@ -1208,9 +1232,11 @@ function renderScanList() {
   const wantBuy = $('scan-buy').checked;
   const wantSell = $('scan-sell').checked;
   const nearOnly = $('scan-near').checked;
+  const swingOnly = $('scan-swing').checked;
 
-  const filtered = rows
-    .filter((r) => (mode === 'real' ? r.isReal : true))
+  const afterMode = rows.filter((r) => (mode === 'real' ? r.isReal : true));
+  const filtered = afterMode
+    .filter((r) => !swingOnly || r.swing?.fit)
     .filter((r) => (r.direction === 'long' ? wantBuy : wantSell))
     .filter((r) => !nearOnly || r.inside || (r.sessions != null && r.sessions <= 4))
     .sort(SORTS[$('scan-sort').value || 'quality'].fn);
@@ -1220,6 +1246,12 @@ function renderScanList() {
     p.className = 'scan-empty';
     if (!rows.length) {
       p.innerHTML = '<b>اضغط «افحص كل الأسهم»</b>يعرض صفقة كل أداة في سطر واحد.';
+    } else if (swingOnly && afterMode.length) {
+      const hidden = afterMode.filter((r) => !r.swing?.fit).length;
+      p.innerHTML =
+        `<b>لا فرصة تنفع سوينج أسبوع–أسبوعين الآن.</b>` +
+        `${hidden} ${mode === 'real' ? 'فرصة حقيقية' : 'خطة'} خارج هذه النافذة: مدتها المعتادة أطول، أو الحكم سلبي، أو لا اختبار تاريخي يكفي. ` +
+        'ألغِ «سوينج أسبوع–أسبوعين فقط» لرؤيتها مع سبب كل منها.';
     } else if (mode === 'real') {
       p.innerHTML =
         '<b>لا توجد فرص مكتملة الشروط الآن.</b>' +
@@ -1250,12 +1282,13 @@ async function runScan() {
   btn.textContent = 'جارٍ الفحص…';
   prog.hidden = false;
 
-  const items = MARKETS.flatMap((m) => m.items);
+  // المؤشر المحسوب ليس أداة تُشترى: لا يُعرض «فرصة»
+  const items = MARKETS.flatMap((m) => m.items).filter((i) => i.symbol !== MARKET_INDEX);
   state.scanRows = [];
 
   try {
     const rows = await scanAll(items, (sym, tf) => api.chart(sym, tf), {
-      tf: state.tf,
+      tf: '1d', // السوينج يُقاس بالأيام، فالفحص يوميًا أيًّا كان الفريم المعروض
       signal: ctrl.signal,
       onProgress: (done, total, found) => {
         bar.style.width = (done / total) * 100 + '%';
@@ -1285,7 +1318,7 @@ function setupScanner() {
     o.textContent = v.label;
     sel.appendChild(o);
   });
-  sel.value = 'quality';
+  sel.value = 'swing';
   sel.onchange = renderScanList;
   $('scan-mode').addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -1294,7 +1327,7 @@ function setupScanner() {
     document.querySelectorAll('#scan-mode button').forEach((x) => x.classList.toggle('active', x === b));
     renderScanList();
   });
-  ['scan-buy', 'scan-sell', 'scan-near'].forEach((id) => ($(id).onchange = renderScanList));
+  ['scan-buy', 'scan-sell', 'scan-near', 'scan-swing'].forEach((id) => ($(id).onchange = renderScanList));
   $('scan-run').onclick = runScan;
   renderScanList();
 }

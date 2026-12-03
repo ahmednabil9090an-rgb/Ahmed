@@ -180,6 +180,7 @@ const MODULES = [
   ['fundamentals.js', read('fundamentals.js')],
   ['chart.js', read('chart.js')],
   ['backtest.js', read('backtest.js')],
+  ['swing.js', read('swing.js')],
   ['scanner.js', read('scanner.js')],
   ['replay.js', read('replay.js')],
   ['alerts.js', read('alerts.js')],
@@ -187,7 +188,6 @@ const MODULES = [
   ['packbars.js', read('packbars.js')],
   ['marketindex.js', read('marketindex.js')],
   ['fairvalue.js', read('fairvalue.js')],
-  ['swing.js', read('swing.js')],
   ['fundadata.js', read('fundadata.js')],
   ['trading.js', read('trading.js')],
   ['api.js', DATA_API],
@@ -197,10 +197,12 @@ const MODULES = [
 /* كل وحدة يستوردها أي ملف يجب أن تكون في القائمة. نسيان واحدة يكسر الصفحة المنشورة كلها
  * عند الإقلاع (حدث مع trading.js)، فيُرفض البناء هنا بدل أن يُنشر ملف معطوب. */
 {
-  const have = new Set(MODULES.map(([n]) => n));
+  const order = new Map(MODULES.map(([n], i) => [n, i]));
   for (const [name, src] of MODULES) {
     for (const m of src.matchAll(/from\s+['"]\.\/([\w.-]+)['"]/g)) {
-      if (!have.has(m[1])) throw new Error(`${name} يستورد ${m[1]} وهو غير مدرج في MODULES`);
+      if (!order.has(m[1])) throw new Error(`${name} يستورد ${m[1]} وهو غير مدرج في MODULES`);
+      // الوحدة تفكّ استيرادها عند تشغيلها، فيجب أن تسبقها وحدتها المستوردة في القائمة
+      if (order.get(m[1]) > order.get(name)) throw new Error(`${name} يستورد ${m[1]} وهو مُدرج بعده في MODULES`);
     }
   }
 }

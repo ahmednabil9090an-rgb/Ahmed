@@ -2215,3 +2215,15 @@ body.chart-max .chart-area {
 .trade-row { display: flex; justify-content: space-between; font-size: 11.5px; padding: 3px 2px; }
 .trade-row .up { color: var(--up); } .trade-row .down { color: var(--down); }
 .calc-open { margin: 6px 0; }
+
+/* ---- حكم السوينج في الفرص ---- */
+.swingline { display: flex; flex-direction: column; gap: 1px; margin-top: 5px; padding: 5px 8px; border-radius: 7px; font-size: 10.5px; line-height: 1.6; border-inline-start: 3px solid var(--line); background: var(--panel-2); }
+.swingline b { font-size: 11.5px; }
+.swingline span { color: var(--muted); }
+.swingline .why { font-size: 9.5px; }
+.swingline.fit { border-inline-start-color: var(--up); }
+.swingline.fit b { color: var(--up); }
+.swingline.out { border-inline-start-color: var(--gold); }
+.swingline.no { border-inline-start-color: var(--down); }
+.swingline.no b { color: var(--down); }
+.swing-chk { font-weight: 600; }
