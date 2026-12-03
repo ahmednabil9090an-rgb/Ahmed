@@ -239,11 +239,11 @@ export function assessSwing({ bars, symbol, plan, bt, row }) {
   {
     const t1 = bt?.ok ? bt.targets?.[0] : null;
     const bars1 = t1?.medianBars;
-    const st = bars1 == null ? 'unknown' : bars1 >= T.holdLo && bars1 <= T.holdPassHi ? 'pass' : bars1 <= T.holdWarnHi ? 'warn' : 'fail';
+    const st = bars1 == null ? 'unknown' : bars1 <= T.holdPassHi ? 'pass' : bars1 <= T.holdWarnHi ? 'warn' : 'fail';
     add('holding', 'مدّة الاحتفاظ المعتادة', st, bars1,
       bars1 == null ? 'لا بيانات كافية عن الوقت لبلوغ الهدف.'
         : `وسيط ${bars1} جلسة لبلوغ الهدف الأول بعد الدخول. ` +
-          (st === 'pass' ? 'داخل نافذة السوينج (3–20 جلسة).' : st === 'warn' ? 'أطول من السوينج المعتاد (20–40 جلسة).' : 'فوق 40 جلسة: استثمار متوسط الأجل لا سوينج.'));
+          (st === 'pass' ? (bars1 < T.holdLo ? 'أسرع من نافذة السوينج المعتادة (أقل من 3 جلسات): الهدف قريب جدًا من الدخول، فتأكد أنه يغطّي العمولة.' : 'داخل نافذة السوينج (3–20 جلسة).') : st === 'warn' ? 'أطول من السوينج المعتاد (20–40 جلسة).' : 'فوق 40 جلسة: استثمار متوسط الأجل لا سوينج.'));
   }
 
   /* 6) مخاطر الفجوات */

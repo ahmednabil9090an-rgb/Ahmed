@@ -99,6 +99,7 @@ async function main() {
   const args = process.argv.slice(2);
   const pi = args.indexOf('--port');
   const port = pi >= 0 ? args[pi + 1] : '8099';
+  if (!/^\d+$/.test(String(port))) throw new Error('--port يحتاج رقم منفذ');
   const symbols = MARKETS.flatMap((m) => m.items.map((i) => i.symbol)).filter((s) => /\.CA$/i.test(s) && s !== MARKET_INDEX);
 
   const stocks = {};
@@ -111,6 +112,12 @@ async function main() {
     prices[sym] = await lastPrice(port, sym);
   }
 
+  /* بلا أسعار لا يُبنى نموذج السوق، وكتابة الملف حينها تُسقط طريقتَي نموذج السوق من كل تقدير
+   * في التطبيق بصمت: فيُرفض الحفظ بدل أن يُكتب ملف أعرج ويُعلَن النجاح. */
+  const priced = Object.values(prices).filter((v) => v > 0).length;
+  if (priced < Math.max(15, Math.ceil(Object.keys(stocks).length / 2))) {
+    throw new Error(`أسعار صالحة لـ ${priced} سهمًا فقط من ${Object.keys(stocks).length}: هل الخادم المحلي يعمل على المنفذ ${port}؟ لم يُكتب شيء.`);
+  }
   const market = buildMarketModel(stocks, prices);
   const out = {
     generatedAt: new Date().toISOString(),

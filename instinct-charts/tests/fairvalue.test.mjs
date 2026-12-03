@@ -214,3 +214,13 @@ suite('نموذج السوق', () => {
     assert(m.medianPE > 0 && m.medianPE < 50, 'معقول');
   });
 });
+
+suite('صيغة المضاعف المبرَّر تعكس الحساب الفعلي', () => {
+  test('عائد خارج حدّ النموذج: يُعلَن القصّ ولا تُطبع صيغة لا تُنتج رقمها', () => {
+    const rec = { asOf: 'Dec 2025', fy: [2021, 2022, 2023, 2024, 2025].map((y) => ({ p: `Dec ${y}`, ni: 85, eq: 100, sh: 10, opInc: 90, cfo: 90, pe: null, pb: null })) };
+    const r = estimateFairValue(rec, 10, { medianPE: 10, pbRoe: { a: 1.7, b: 5.6, n: 80, rho: 0.4 } }, { now: Date.UTC(2026, 5, 1) });
+    const m = r.methods.find((x) => x.id === 'pbRoe');
+    assert(m.formula.includes('قُصّ'), 'ذُكر القصّ: ' + m.formula);
+    assert(m.formula.includes('60.0'), 'الرقم المطبوع هو المستعمل');
+  });
+});

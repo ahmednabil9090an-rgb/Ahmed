@@ -66,6 +66,9 @@ export function sizePosition(p) {
   const byLiq = adtv > 0 ? floorLot((adtv * (liqPct / 100)) / entry) : Infinity;
 
   const shares = Math.max(0, Math.min(byRisk, byCapital, byLiq));
+  if (!(shares > 0) && byLiq === 0 && byRisk > 0 && byCapital > 0) {
+    return { ok: false, reason: 'سيولة هذا السهم أقل من أن تسمح بمركز واحد بحجم اللوت (1٪ من متوسط التداول اليومي لا تشتري سهمًا)' };
+  }
   if (!(shares > 0)) {
     return { ok: false, reason: 'رأس المال أو نسبة المخاطرة لا تكفي لشراء سهم واحد بهذا الوقف' };
   }
@@ -132,7 +135,7 @@ export function openTrade({ symbol, entry, stop, targets, feePct, openedAt = Dat
     stop: +stop,
     targets: (targets || []).map(Number).filter((t) => t > entry),
     shares: size.shares,
-    feePct: +feePct,
+    feePct: num(feePct) ?? DEFAULT_SETTINGS.feePct, // نفس التطبيع الذي استُعمل في الحساب
     riskAmount: size.actualRisk, // المخاطرة الأولية: مقام كل R لاحقًا
     openedAt,
     exit: null,
@@ -150,7 +153,7 @@ const dayStart = (ms) => Math.floor(ms / 86400e3) * 86400e3;
  */
 export function trackTrade(trade, bars, { atr = null, typicalDays = null, price = null } = {}) {
   if (!bars?.length) return { ok: false, reason: 'لا بيانات سعرية' };
-  const fee = (trade.feePct ?? DEFAULT_SETTINGS.feePct) / 100;
+  const fee = (num(trade.feePct) ?? DEFAULT_SETTINGS.feePct) / 100;
   const last = bars[bars.length - 1];
   const px = price ?? last.close;
   const R = trade.entry - trade.stop; // مخاطرة السهم بالسعر الصافي من العمولة
@@ -174,8 +177,11 @@ export function trackTrade(trade, bars, { atr = null, typicalDays = null, price 
   }
   const sessions = after.length;
 
-  const gross = (px - trade.entry) * trade.shares;
-  const cost = trade.shares * (trade.entry * fee + px * fee);
+  /* بعد لمس الوقف تُحسب النتيجة عند الوقف لا عند السعر الحالي: ارتداد السعر بعده
+   * لا يُنقذ صفقة كان يجب أن تكون قد أُغلقت */
+  const pxEff = stopHit ? trade.stop : px;
+  const gross = (pxEff - trade.entry) * trade.shares;
+  const cost = trade.shares * (trade.entry * fee + pxEff * fee);
   const pnl = gross - cost;
   const rNow = trade.riskAmount > 0 ? pnl / trade.riskAmount : null;
 
@@ -221,7 +227,8 @@ export function trackTrade(trade, bars, { atr = null, typicalDays = null, price 
     status,
     price: px,
     pnl,
-    pnlPct: (px / trade.entry - 1) * 100,
+    pnlPct: (pxEff / trade.entry - 1) * 100,
+    pnlAtStop: !!stopHit,
     rNow,
     sessions,
     reached,
@@ -237,7 +244,7 @@ export function trackTrade(trade, bars, { atr = null, typicalDays = null, price 
 
 /** يغلق الصفقة بسعر خروج، ويحسب ناتجها الصافي بوحدة R */
 export function closeTrade(trade, exitPrice, time = Date.now()) {
-  const fee = (trade.feePct ?? DEFAULT_SETTINGS.feePct) / 100;
+  const fee = (num(trade.feePct) ?? DEFAULT_SETTINGS.feePct) / 100;
   const gross = (exitPrice - trade.entry) * trade.shares;
   const cost = trade.shares * (trade.entry * fee + exitPrice * fee);
   const pnl = gross - cost;

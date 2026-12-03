@@ -106,6 +106,10 @@ suite('حكم السوينج', () => {
   test('مدة الاحتفاظ: ضمن النافذة وخارجها', () => {
     const mk = (bars1) => assessSwing({ bars: series(400, { volume: 3_000_000 }), symbol: 'X.CA', plan: plan(), bt: bt({ targets: [{ medianBars: bars1 }] }) });
     equal(idOf(mk(10), 'holding').status, 'pass', '10 جلسات');
+    const fast = idOf(mk(2), 'holding');
+    equal(fast.status, 'pass', 'هدف سريع (جلستان) لا يُعاقَب');
+    assert(!fast.text.includes('20–40'), 'ولا يُوصف بأنه أبطأ من السوينج: ' + fast.text);
+    assert(fast.text.includes('أسرع'), 'يُنبَّه إلى قرب الهدف');
     equal(idOf(mk(30), 'holding').status, 'warn', '30 جلسة');
     equal(idOf(mk(60), 'holding').status, 'fail', '60 جلسة استثمار لا سوينج');
   });

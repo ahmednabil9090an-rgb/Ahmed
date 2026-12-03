@@ -189,9 +189,21 @@ const MODULES = [
   ['fairvalue.js', read('fairvalue.js')],
   ['swing.js', read('swing.js')],
   ['fundadata.js', read('fundadata.js')],
+  ['trading.js', read('trading.js')],
   ['api.js', DATA_API],
   ['app.js', read('app.js')],
 ];
+
+/* كل وحدة يستوردها أي ملف يجب أن تكون في القائمة. نسيان واحدة يكسر الصفحة المنشورة كلها
+ * عند الإقلاع (حدث مع trading.js)، فيُرفض البناء هنا بدل أن يُنشر ملف معطوب. */
+{
+  const have = new Set(MODULES.map(([n]) => n));
+  for (const [name, src] of MODULES) {
+    for (const m of src.matchAll(/from\s+['"]\.\/([\w.-]+)['"]/g)) {
+      if (!have.has(m[1])) throw new Error(`${name} يستورد ${m[1]} وهو غير مدرج في MODULES`);
+    }
+  }
+}
 
 const bundled = MODULES.map(([n, src]) => bundleModule(n, src)).join('\n\n');
 

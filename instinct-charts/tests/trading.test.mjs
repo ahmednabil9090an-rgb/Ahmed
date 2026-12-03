@@ -133,6 +133,35 @@ suite('متابعة الصفقة', () => {
   test('لا شموع: لا حالة', () => equal(trackTrade(mkTrade(), []).ok, false, 'فارغ'));
 });
 
+suite('انحدارات رصدتها المراجعة', () => {
+  test('عمولة فارغة تُطبَّع إلى الافتراضي في تسجيل الصفقة كما في الحساب', () => {
+    const size = sizePosition({ ...base, feePct: '' });
+    const t = openTrade({ symbol: 'X.CA', entry: 100, stop: 95, targets: [110], feePct: '', openedAt: T0 }, size);
+    equal(t.feePct, 0.2, 'الافتراضي لا صفر');
+    assert(Number.isFinite(trackTrade(t, mkBars([[101, 99, 100], [103, 99.5, 102]])).pnl), 'لا NaN');
+    const u = openTrade({ symbol: 'X.CA', entry: 100, stop: 95, targets: [110], openedAt: T0 }, size);
+    assert(Number.isFinite(closeTrade(u, 105).exit.rMultiple), 'بلا عمولة مُمرَّرة: لا NaN');
+  });
+  test('بعد لمس الوقف تُحسب النتيجة عند الوقف حتى لو ارتدّ السعر', () => {
+    const t = mkTrade();
+    const r = trackTrade(t, mkBars([[101, 99, 100], [101, 94, 96], [108, 100, 107]]));
+    equal(r.status, 'stop-hit', 'حالة');
+    assert(r.pnl < 0 && r.pnlAtStop, 'خسارة عند الوقف لا ربح من الارتداد');
+    close(r.rNow, -1, 1e-9, '−1R');
+  });
+  test('بلوغ هدف ثم لمس الوقف: الحالة وقف وتبقى الأهداف المبلوغة ظاهرة', () => {
+    const t = mkTrade();
+    const r = trackTrade(t, mkBars([[101, 99, 100], [111, 100, 110], [105, 94, 96]]));
+    equal(r.status, 'stop-hit', 'حالة');
+    assert(r.reached[0] != null, 'الهدف الأول مبلوغ');
+  });
+  test('سيولة لا تسمح بلوت واحد: سبب خاص بالسيولة لا «زد رأس مالك»', () => {
+    const r = sizePosition({ ...base, adtv: 50000, lot: 100 });
+    equal(r.ok, false, 'مرفوض');
+    assert(r.reason.includes('سيولة'), r.reason);
+  });
+});
+
 suite('سجلّ النتائج', () => {
   test('إغلاق الصفقة يحسب R صافيًا', () => {
     const c = closeTrade(mkTrade({ feePct: 0 }), 110);

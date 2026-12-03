@@ -1852,7 +1852,14 @@ function renderFairPanel() {
     return;
   }
   if (!state.fundData) {
-    box.appendChild(el('div', 'none', 'جارٍ تحميل القوائم المالية…'));
+    if (state.fundFailed) {
+      box.appendChild(el('div', 'none', 'تعذّر تحميل ملف القوائم المالية، فلا تُحسب القيمة العادلة الآن.'));
+      const retry = el('button', 'ghost sm', 'أعد المحاولة');
+      retry.onclick = () => loadFunda();
+      box.appendChild(retry);
+    } else {
+      box.appendChild(el('div', 'none', 'جارٍ تحميل القوائم المالية…'));
+    }
     return;
   }
   const rec = state.fundData.stocks?.[sym];
@@ -2197,7 +2204,8 @@ function renderTradeCard(card, t, tr) {
     'target-hit': ['بلغت كل الأهداف', 'up'],
     'stop-hit': ['لامست الوقف', 'down'],
   };
-  const [stLabel, stCls] = STATUS[tr.status];
+  const [stLabelBase, stCls] = STATUS[tr.status];
+  const stLabel = tr.status === 'stop-hit' && tr.reached?.some((x) => x != null) ? 'لامست الوقف بعد أن بلغت هدفًا' : stLabelBase;
   const line = el('div', 'tc-line');
   line.append(
     el('span', 'tc-pnl ' + (tr.pnl >= 0 ? 'up' : 'down'), `${fmtMoney(tr.pnl)} ج · ${fmtPct(tr.pnlPct)} · ${fmtR(tr.rNow)}`),
@@ -2948,6 +2956,18 @@ function wireNative() {
   setTimeout(() => Native.hideSplash(), 400);
 }
 
+function loadFunda() {
+  state.fundFailed = false;
+  renderFairPanel(); // «جارٍ التحميل» فورًا: الضغط على إعادة المحاولة يُرى أثره
+  return loadFundamentalsData()
+    .catch(() => null)
+    .then((d) => {
+      state.fundData = d;
+      state.fundFailed = !d;
+      renderFairPanel();
+    });
+}
+
 async function init() {
   // منفذ تشخيص: يسهّل فحص حالة الرسم من أدوات المطوّر
   window.bolbol = { cm, state, focusBars };
@@ -2978,10 +2998,7 @@ async function init() {
   wireResize();
   loadSymbol();
   refreshQuotes();
-  loadFundamentalsData().then((d) => {
-    state.fundData = d;
-    renderFairPanel();
-  });
+  loadFunda();
 
   // تحديث دوري
   setInterval(() => {

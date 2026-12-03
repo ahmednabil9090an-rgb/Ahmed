@@ -116,9 +116,10 @@ export function estimateFairValue(rec, price, market, { now = Date.now() } = {})
   /* أ) المضاعف الدفتري المبرَّر بالعائد */
   if (market?.pbRoe && bvps > 0) {
     const { a, b } = market.pbRoe;
-    const fairPb = clamp(a + b * clamp(roeN, -0.1, 0.6), 0.25, 5);
+    const roeUsed = clamp(roeN, -0.1, 0.6);
+    const fairPb = clamp(a + b * roeUsed, 0.25, 5);
     add('pbRoe', 'مضاعف دفتري مبرَّر بالعائد على الملكية',
-      `(${a.toFixed(2)} + ${b.toFixed(2)} × ${(roeN * 100).toFixed(1)}٪) = ${fairPb.toFixed(2)}× × ${bvps.toFixed(3)}`, fairPb * bvps);
+      `(${a.toFixed(2)} + ${b.toFixed(2)} × ${(roeUsed * 100).toFixed(1)}٪${roeUsed !== roeN ? ` [العائد الفعلي ${(roeN * 100).toFixed(1)}٪ قُصّ إلى حدّ النموذج]` : ''}) = ${fairPb.toFixed(2)}×${fairPb === 5 || fairPb === 0.25 ? ' (حدّ المضاعف)' : ''} × ${bvps.toFixed(3)}`, fairPb * bvps);
     methods[methods.length - 1].meta = { fairPb, roeN };
   } else {
     add('pbRoe', 'مضاعف دفتري مبرَّر بالعائد على الملكية', '', null, 'نموذج السوق غير متاح أو قيمة دفترية غير موجبة');

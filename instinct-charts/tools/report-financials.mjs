@@ -301,11 +301,13 @@ export function deriveFinancials(raw, price) {
   if (gaps.length) {
     notes.push({ tone: 'info', text: `بيانات سنوات ${gaps.join(' و')} غير متاحة في المصدر، فنسب «النمو» بين الأعمدة هي تغيّر على أكثر من سنة.` });
   }
+  /* العمر من شهر الفترة نفسه لا من 31 ديسمبر: بعض الشركات سنتها المالية تنتهي في يونيو أو غيره */
   const lastYear = years[li];
-  const fyEnd = lastYear ? Date.UTC(lastYear, 11, 31) : null;
+  const lastMon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(periods[li]?.slice(0, 3));
+  const fyEnd = lastYear && lastMon >= 0 ? Date.UTC(lastYear, lastMon + 1, 0) : null;
   const ageMonths = fyEnd ? Math.round((Date.now() - fyEnd) / (30.44 * 86400e3)) : null;
   if (ageMonths != null && ageMonths > 6) {
-    notes.push({ tone: 'info', text: `أحدث قوائم متاحة لسنة ${lastYear}؛ لا أرباع 2026 في المصدر، فالأرقام عمرها نحو ${ageMonths} شهرًا.` });
+    notes.push({ tone: 'info', text: `أحدث قوائم سنوية متاحة هي ${periods[li]}؛ لا قوائم أحدث منها في المصدر، فالأرقام عمرها نحو ${ageMonths} شهرًا.` });
   }
 
   return {

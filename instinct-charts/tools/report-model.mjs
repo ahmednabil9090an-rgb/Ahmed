@@ -193,7 +193,8 @@ export async function buildModel(base, symbol, manual = {}) {
           beta: cxy / vx,
           corr: cxy / Math.sqrt(vx * vy),
           sample: pairs.length,
-          rel: { 21: ret(21) - idxRet(21), 63: ret(63) - idxRet(63), 126: ret(126) - idxRet(126) },
+          // نقص أحد الطرفين يعني «غير متاح» لا صفرًا
+          rel: Object.fromEntries([21, 63, 126].map((n) => [n, ret(n) == null || idxRet(n) == null ? null : ret(n) - idxRet(n)])),
           marketRet: { 21: idxRet(21), 63: idxRet(63), 126: idxRet(126) },
         };
       }
@@ -221,14 +222,23 @@ export async function buildModel(base, symbol, manual = {}) {
   /* ---------------- القيمة العادلة والسوينج: نفس وحدتَي التطبيق بلا نسخة ثانية ---------------- */
   let fair = { ok: false, reason: 'لا قوائم مالية لهذا الرمز' };
   let fundaAt = null;
+  let funda = null;
   try {
-    const f = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../www/data/fundamentals.json', import.meta.url)), 'utf8'));
-    fundaAt = f.generatedAt;
-    const rec = f.stocks?.[symbol];
-    if (rec) fair = estimateFairValue(rec, priceNow, f.market);
-    else if (isEgx) fair = { ok: false, reason: 'المصدر لا يغطّي هذا السهم، فلا قوائم يُبنى عليها تقدير' };
+    funda = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../www/data/fundamentals.json', import.meta.url)), 'utf8'));
   } catch {
     fair = { ok: false, reason: 'ملف القوائم المالية غير موجود — شغّل tools/build-fundamentals.mjs' };
+  }
+  if (funda) {
+    fundaAt = funda.generatedAt;
+    const rec = funda.stocks?.[symbol];
+    // خطأ المقدِّر نفسه يظهر باسمه: لا يُنسب إلى ملف مفقود
+    if (rec) {
+      try {
+        fair = estimateFairValue(rec, priceNow, funda.market);
+      } catch (e) {
+        fair = { ok: false, reason: 'تعذّر حساب القيمة العادلة: ' + e.message };
+      }
+    } else if (isEgx) fair = { ok: false, reason: 'المصدر لا يغطّي هذا السهم، فلا قوائم يُبنى عليها تقدير' };
   }
   const swing = withPattern(assessSwing({ bars, symbol, plan, bt, row }), beh);
 
