@@ -109,3 +109,27 @@ export function pickMetrics(pick, rec, price, market, bars = null) {
   }
   return m;
 }
+
+/**
+ * سيناريوهات سنة قادمة. افتراضات مكتوبة لا تنبؤات:
+ *   أساسي:  الأرباح تنمو g والمضاعف ثابت، فعائد السعر = g، ويضاف عائد التوزيعات.
+ *   متحفظ:  الأرباح −15٪ والمضاعف −15٪.
+ *   متفائل: الأرباح تنمو ضعف g (15٪ على الأقل) والمضاعف +15٪.
+ * @param pick  عنصر من picks.json وفيه fwd: { g (٪), div (٪ اختياري) }
+ * @param m     ناتج pickMetrics (للعائد التوزيعي المُعلَن)
+ * @param conf  إعدادات السيناريو (picks.scenario) — افتراضياتها هنا إن غابت
+ */
+export function scenarios(pick, m, conf = {}) {
+  const g = num(pick?.fwd?.g);
+  if (g == null) return null;
+  const bearEarn = (conf.bear?.earn ?? -15) / 100;
+  const bearMult = (conf.bear?.mult ?? -15) / 100;
+  const bullMin = (conf.bullMinG ?? 15) / 100;
+  const bullMult = (conf.bullMult ?? 15) / 100;
+  const div = (num(pick.fwd.div) ?? num(m?.div) ?? 0) / 100;
+  const base = g / 100;
+  const bull = (1 + Math.max(2 * base, bullMin)) * (1 + bullMult) - 1;
+  const bear = (1 + bearEarn) * (1 + bearMult) - 1;
+  const r = (priceRet) => priceRet + div;
+  return { g: base, div, bear: r(bear), base: r(base), bull: r(bull) };
+}

@@ -20,7 +20,7 @@ import { computeFundamentals, hasInput } from './fundamentals.js';
 import { estimateFairValue } from './fairvalue.js';
 import { assessSwing, withPattern } from './swing.js';
 import { loadFundamentalsData } from './fundadata.js';
-import { loadPicksData, pickMetrics, picksAgeDays } from './picks.js';
+import { loadPicksData, pickMetrics, picksAgeDays, scenarios } from './picks.js';
 import { DEFAULT_SETTINGS, sizePosition, openTrade, trackTrade, closeTrade, journalStats } from './trading.js';
 import { analyzeMoneyFlow, officialFlow } from './moneyflow.js';
 import { buildPlan, roundPrice, labelBias } from './strategy.js';
@@ -3098,6 +3098,22 @@ function investCard(r) {
     cell('تغيّر 12 شهرًا', m.ret12 == null ? '—' : fmtPct(m.ret12 * 100, 0), m.fromHigh == null ? null : `${fmtPct(m.fromHigh * 100, 0)} عن قمة السنة`);
     cell('سيولة يومية', m.adtv == null ? '—' : `${compactNumber(m.adtv)} ج`, 'متوسط 60 جلسة');
     card.appendChild(g);
+
+    const sc = scenarios(pick, m, investState.data?.scenario);
+    if (sc) {
+      const box = el('div', 'inv-scn');
+      box.appendChild(el('div', 'inv-scn-h', 'العائد المتوقع بعد سنة (سيناريوهات، سعر + توزيعات)'));
+      const row = el('div', 'inv-scn-row');
+      [['متحفظ', sc.bear, 'down'], ['أساسي', sc.base, sc.base >= 0 ? 'up' : 'down'], ['متفائل', sc.bull, 'up']].forEach(([k, v, tone]) => {
+        const c = el('div', 'inv-scn-c ' + tone);
+        c.appendChild(el('span', 'k', k));
+        c.appendChild(el('bdi', 'v', fmtPct(v * 100, 0)));
+        row.appendChild(c);
+      });
+      box.appendChild(row);
+      box.appendChild(el('div', 'inv-scn-why', `افتراض النمو ${sc.g * 100}٪: ${pick.fwd.why}`));
+      card.appendChild(box);
+    }
   }
 
   card.appendChild(el('p', 'inv-thesis', pick.thesis));
@@ -3167,7 +3183,26 @@ function renderInvestPanel() {
   refresh.onclick = () => loadInvest(true);
   box.appendChild(refresh);
 
+  if (P.scenarioNote) box.appendChild(el('p', 'inv-scn-note', P.scenarioNote));
+
   investState.rows.forEach((r) => box.appendChild(investCard(r)));
+
+  if (P.reviewed?.length) {
+    box.appendChild(el('h4', 'inv-sub', 'أسهم سألت عنها'));
+    P.reviewed.forEach((rv) => {
+      const it = MARKETS.flatMap((x) => x.items).find((i) => i.symbol === rv.symbol);
+      const c = el('div', 'inv-rev');
+      const h = el('div', 'inv-rev-h');
+      h.appendChild(el('b', '', it ? it.ar : rv.symbol));
+      h.appendChild(el('span', 'inv-verdict', rv.verdict));
+      c.appendChild(h);
+      c.appendChild(el('p', '', rv.why));
+      const open = el('button', 'ghost sm', 'افتح الشارت');
+      open.onclick = () => selectSymbol(rv.symbol);
+      c.appendChild(open);
+      box.appendChild(c);
+    });
+  }
 
   if (P.dropped?.length) {
     box.appendChild(el('h4', 'inv-sub', 'اتشالوا بعد التحقق'));

@@ -76,3 +76,37 @@ suite('حساب مقاييس السهم المرشَّح', () => {
     equal(picksAgeDays('نص', Date.now()), null, 'تاريخ غير صالح');
   });
 });
+
+import { scenarios } from '../www/js/picks.js';
+
+suite('سيناريوهات السنة', () => {
+  test('الأساسي = نمو + توزيعات، والمتحفظ أقل منه والمتفائل أعلى منه', () => {
+    const s = scenarios({ fwd: { g: 10 } }, { div: 4 });
+    close(s.base, 0.14, 1e-9, 'أساسي');
+    close(s.bear, 0.85 * 0.85 - 1 + 0.04, 1e-9, 'متحفظ');
+    close(s.bull, 1.2 * 1.15 - 1 + 0.04, 1e-9, 'متفائل');
+    assert(s.bear < s.base && s.base < s.bull, 'الترتيب');
+  });
+  test('توزيعات مخصّصة تتغلّب على المعلنة، ونمو صفر يبقى متفائله 15٪ على الأقل', () => {
+    const s = scenarios({ fwd: { g: 0, div: 8 } }, { div: 14 });
+    close(s.div, 0.08, 1e-9, 'التوزيع المخصّص');
+    close(s.bull, 1.15 * 1.15 - 1 + 0.08, 1e-9, 'متفائل بحدّ أدنى');
+  });
+  test('بلا افتراض نمو: لا سيناريوهات', () => {
+    equal(scenarios({}, {}), null, 'null');
+  });
+  test('كل ترشيح له افتراض نمو وسبب مكتوب، وسيناريوهاته مرتّبة', () => {
+    for (const p of P.picks) {
+      assert(p.fwd && typeof p.fwd.g === 'number' && p.fwd.why?.length > 15, p.symbol + ' بلا افتراض');
+      const s = scenarios(p, { div: null }, P.scenario);
+      assert(s.bear < s.base && s.base < s.bull, p.symbol + ' ترتيب السيناريوهات');
+    }
+  });
+  test('الأسهم التي سأل عنها المستخدم لها رأي مكتوب وليست بين المرشَّحين', () => {
+    const top = new Set(P.picks.map((p) => p.symbol));
+    for (const r of P.reviewed) {
+      assert(known.has(r.symbol) && r.verdict && r.why.length > 40, r.symbol);
+      assert(!top.has(r.symbol), r.symbol + ' مرشَّح ومراجَع معًا');
+    }
+  });
+});
