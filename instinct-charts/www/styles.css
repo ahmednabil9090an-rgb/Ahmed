@@ -1854,7 +1854,7 @@ button.wide {
 
   .bottom-nav {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(7, 1fr);
     flex: none;
     z-index: 85;
     background: var(--panel);
@@ -1871,7 +1871,7 @@ button.wide {
     justify-content: center;
     gap: 2px;
     height: var(--nav);
-    font-size: 10px;
+    font-size: 9.5px;
     color: var(--muted);
     cursor: pointer;
   }
@@ -2288,3 +2288,19 @@ body.chart-max .chart-area {
 .inv-rev-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .inv-rev p { margin: 0; font-size: 11.5px; line-height: 1.9; }
 .inv-verdict { font-size: 10.5px; color: var(--down); font-weight: 600; }
+
+.swp { border: 1px solid var(--line); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--panel); }
+.swp.clean { border-inline-start: 3px solid var(--up); }
+.swp-head { display: flex; align-items: center; gap: 8px; }
+.swp-tier { font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
+.swp-tier.clean { color: var(--up); background: color-mix(in srgb, var(--up) 14%, transparent); }
+.swp-tier.plain { color: var(--muted); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.swp .op { margin: 0; }
+.swp-why { display: flex; flex-wrap: wrap; gap: 4px; }
+.swp-why .chip { font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 10px; padding: 1px 7px; }
+.swp-act { font-size: 11.5px; line-height: 1.8; }
+.swp-risk { font-size: 11px; line-height: 1.8; color: var(--muted); }
+.swp-risk .dn { color: var(--down); }
+.swp-risk .up { color: var(--up); }
+.swp-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.swp-prog-txt { font-size: 10.5px; color: var(--muted); }

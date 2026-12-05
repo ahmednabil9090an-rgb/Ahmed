@@ -14,7 +14,7 @@ import { analyze } from './ict.js';
 import { findConfluence } from './confluence.js';
 import { analyzeLiquidity, formatActivity, compactNumber } from './liquidity.js';
 import { backtestPlan, proximityLabel, MIN_SAMPLE } from './backtest.js';
-import { scanAll, SORTS, buildRow } from './scanner.js';
+import { scanAll, SORTS, buildRow, pickSwingOpportunities, HISTORY } from './scanner.js';
 import { studyBehavior } from './behavior.js';
 import { computeFundamentals, hasInput } from './fundamentals.js';
 import { estimateFairValue } from './fairvalue.js';
@@ -225,6 +225,7 @@ function selectSideTab(tab) {
   document.querySelectorAll('.tab-panel').forEach((p) => (p.hidden = p.dataset.panel !== tab));
   if (tab === 'trades') renderTradesPanel();
   if (tab === 'invest') loadInvest();
+  if (tab === 'swing') loadSwingTab();
 }
 
 function buildIndicatorMenu() {
@@ -1304,7 +1305,9 @@ async function runScan() {
     });
     if (ctrl.signal.aborted) return;
     state.scanRows = rows;
+    state.scanAt = Date.now();
     renderScanList();
+    if (swingTab.rendered) renderSwingTab();
     const cleanCount = rows.filter((r) => r.isClean).length;
     toast(`اكتمل الفحص: ${cleanCount} خطة نظيفة · ${rows.length} خطة من ${items.length} أداة`);
   } catch (err) {
@@ -3214,6 +3217,158 @@ function renderInvestPanel() {
     box.appendChild(ul);
   }
   box.appendChild(el('p', 'inv-foot-note', 'مستبعد بطلبك: البنك التجاري الدولي (COMI).'));
+}
+
+
+/* ------------------------------------------------------------------ */
+/* سوينج: أفضل 10 فرص قريبة من الشراء                                    */
+/* ------------------------------------------------------------------ */
+
+const swingTab = { loading: false, rendered: false, progress: null, error: null };
+const SWING_FRESH_MS = 30 * 60e3;
+
+/** يستعمل نتيجة آخر فحص إن كانت حديثة، وإلا يفحص السوق كله (اليومي دائمًا) */
+async function loadSwingTab(force = false) {
+  if (swingTab.loading) return renderSwingTab();
+  const fresh = state.scanRows?.length && Date.now() - (state.scanAt || 0) < SWING_FRESH_MS;
+  if (fresh && !force) return renderSwingTab();
+  swingTab.loading = true;
+  swingTab.error = null;
+  swingTab.progress = { done: 0, total: 1 };
+  renderSwingTab();
+  try {
+    const items = MARKETS.flatMap((m) => m.items).filter((i) => i.symbol !== MARKET_INDEX);
+    const rows = await scanAll(items, (sym, tf) => api.chart(sym, tf), {
+      tf: '1d',
+      onProgress: (done, total) => {
+        swingTab.progress = { done, total };
+        const i = document.querySelector('#swing-box .bar i');
+        const t = document.querySelector('#swing-box .swp-prog-txt');
+        if (i) i.style.width = (done / total) * 100 + '%';
+        if (t) t.textContent = `${done} من ${total}`;
+      },
+    });
+    state.scanRows = rows;
+    state.scanAt = Date.now();
+    if (document.querySelector('#scan-list')) renderScanList();
+  } catch (e) {
+    swingTab.error = e.message || String(e);
+  } finally {
+    swingTab.loading = false;
+    renderSwingTab();
+  }
+}
+
+function swingCard(x) {
+  const r = x.row;
+  const wrap = el('div', 'swp ' + x.tier);
+  const head = el('div', 'swp-head');
+  head.appendChild(el('span', 'inv-rank', String(x.rank)));
+  head.appendChild(
+    el('span', 'swp-tier ' + x.tier, x.tier === 'clean' ? '✓ نظيفة تاريخيًا' : 'عادية — الأضعف تاريخيًا')
+  );
+  wrap.appendChild(head);
+
+  wrap.appendChild(opportunityRow(r));
+
+  const why = el('div', 'swp-why');
+  x.reasons.forEach((t) => why.appendChild(el('span', 'chip', t)));
+  wrap.appendChild(why);
+
+  const fmtP = (v) => (v == null ? '—' : fmtPrice(v));
+  const act = el('div', 'swp-act');
+  if (x.action.kind === 'inside') {
+    act.innerHTML =
+      `<b>السعر داخل منطقة الدخول.</b> الاختبار التاريخي وجد الشراء بسعر السوق بعد الوصول أضعف من أمر معلّق، ` +
+      `فالأفضل أمر معلّق حول <bdi>${fmtP(x.action.price)}</bdi> بدل الشراء الفوري.`;
+  } else {
+    act.innerHTML =
+      `<b>أمر شراء معلّق عند <bdi>${fmtP(x.action.price)}</bdi></b> (أعلى المنطقة) — ` +
+      `يُلغى إن لم يتنفّذ خلال 5 جلسات.`;
+  }
+  wrap.appendChild(act);
+
+  const risk = el('div', 'swp-risk');
+  const rk = x.riskPct == null ? '—' : x.riskPct.toFixed(1) + '٪';
+  const rw = x.rewardPct == null ? '—' : x.rewardPct.toFixed(1) + '٪';
+  risk.innerHTML =
+    `الوقف <bdi>${fmtP(r.stop)}</bdi> يعني خسارة <b class="dn">${rk}</b> ` +
+    `مقابل مكسب <b class="up">${rw}</b> عند الهدف. الوقف إلزامي — لا تدخل بدونه.`;
+  wrap.appendChild(risk);
+  return wrap;
+}
+
+function renderSwingTab() {
+  const box = $('swing-box');
+  if (!box) return;
+  swingTab.rendered = true;
+  box.innerHTML = '';
+  box.appendChild(el('h4', 'inv-title', '🎯 أفضل 10 فرص سوينج قريبة من الشراء'));
+
+  const note = el('div', 'inv-note');
+  note.appendChild(
+    el(
+      'p',
+      '',
+      'فرص تنفع سوينج أسبوع–أسبوعين، والسعر فيها داخل منطقة الدخول أو على بُعد أربع جلسات منها. الفحص على الإطار اليومي ويُحسب من أحدث سعر محفوظ عندك.'
+    )
+  );
+  note.appendChild(
+    el(
+      'p',
+      '',
+      `صراحةً: اختبرنا الماسح رجعيًا على نحو ${HISTORY.trades.toLocaleString('en')} صفقة محاكاة فكان متوسط كل الخطط خاسرًا قليلًا ` +
+        `(${HISTORY.all.r} من المخاطرة للصفقة)، وفئة «النظيفة» فقط وصلت إلى التعادل تقريبًا. فالترتيب هنا يقدّم الأقل سوءًا تاريخيًا، وليس إشارة ربح مضمون.`
+    )
+  );
+  box.appendChild(note);
+
+  if (swingTab.loading) {
+    const p = swingTab.progress || { done: 0, total: 1 };
+    box.appendChild(el('div', 'none', 'جارٍ فحص السوق على الإطار اليومي… (قد يستغرق دقيقة)'));
+    const prog = el('div', 'scan-progress');
+    const bar = el('div', 'bar');
+    const i = document.createElement('i');
+    i.style.width = (p.done / p.total) * 100 + '%';
+    bar.appendChild(i);
+    prog.append(bar, el('span', 'swp-prog-txt', `${p.done} من ${p.total}`));
+    box.appendChild(prog);
+    return;
+  }
+  if (swingTab.error) {
+    box.appendChild(el('div', 'none', 'تعذّر الفحص: ' + swingTab.error));
+  }
+
+  const rows = state.scanRows || [];
+  if (!rows.length) {
+    const go = el('button', 'primary sm', 'افحص السوق الآن');
+    go.onclick = () => loadSwingTab(true);
+    box.appendChild(go);
+    return;
+  }
+
+  const age = Math.max(0, Math.round((Date.now() - (state.scanAt || Date.now())) / 60000));
+  const bar = el('div', 'swp-bar');
+  bar.appendChild(el('span', 'inv-foot-note', `آخر فحص قبل ${age} دقيقة · ${rows.length} خطة`));
+  const refresh = el('button', 'ghost sm', 'أعد الفحص');
+  refresh.onclick = () => loadSwingTab(true);
+  bar.appendChild(refresh);
+  box.appendChild(bar);
+
+  const picks = pickSwingOpportunities(rows);
+  if (!picks.length) {
+    box.appendChild(
+      el('div', 'none', 'لا توجد فرصة تنفع سوينج وقريبة من الدخول الآن. هذه إجابة صحيحة لا خلل — انتظر أو افتح تبويب «الفرص» لرؤية الخطط الأبعد.')
+    );
+    return;
+  }
+  if (picks.length < 10) {
+    box.appendChild(el('p', 'inv-foot-note', `لا يوجد إلا ${picks.length} فرصة تستوفي الشروط الآن (لم أملأ القائمة بفرص أضعف).`));
+  }
+  picks.forEach((x) => box.appendChild(swingCard(x)));
+  box.appendChild(
+    el('p', 'inv-foot-note', 'لا تضع في كل الفرص معًا: كل صفقة بمخاطرة محسوبة من «صفقاتي»، ولا تتجاوز خسارتك الإجمالية المتفق عليها.')
+  );
 }
 
 async function init() {

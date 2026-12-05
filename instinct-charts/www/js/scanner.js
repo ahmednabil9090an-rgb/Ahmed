@@ -300,6 +300,56 @@ export async function scanAll(items, getSeries, { tf = '1d', withBacktest = true
   return rows;
 }
 
+/**
+ * أفضل فرص السوينج القريبة من الشراء.
+ *
+ * المرشَّحة: شراء، وتنفع سوينج (أسبوع–أسبوعان)، والسعر داخل منطقة الدخول أو على بُعد
+ * maxSessions جلسات من أعلاها، وسيولة تسمح بالدخول والخروج (للأسهم).
+ *
+ * الترتيب يتّبع ما أظهره الاختبار الرجعي لا الحدس (tools/validate-scanner.mjs):
+ *   • «الأنظف» (فوق متوسط 200 وعائد/مخاطرة ≥ 2) الأقل سوءًا بفارق، فتتقدّم بدرجة كبيرة.
+ *   • عائد/مخاطرة أعلى أفضل تاريخيًا، والاتجاه الصاعد أفضل من الهابط.
+ *   • الشراء بسعر السوق بعد وصول السعر للمنطقة أضعف من أمر معلّق، فالقرب يُكافَأ قليلًا
+ *     والسعر داخل المنطقة لا يُكافأ أكثر من القريب منها.
+ * لا شيء من هذا يثبت ربحًا: هو ترتيب لما كان أقلّ سوءًا في التاريخ.
+ */
+export function pickSwingOpportunities(rows, { limit = 10, maxSessions = 4, minAdtv = 5e6 } = {}) {
+  const near = (r) => r.inside || (r.sessions != null && r.sessions <= maxSessions);
+  const liquid = (r) => r.currency !== 'EGP' || r.adtv == null || r.adtv >= minAdtv;
+  const out = [];
+  for (const r of rows || []) {
+    if (r.direction !== 'long' || !r.swing?.fit || !near(r) || !liquid(r)) continue;
+    const rr = r.rr ?? 0;
+    const nearBonus = r.inside ? 6 : r.sessions <= 2 ? 8 : 5;
+    const score =
+      (r.isClean ? 100 : 0) +
+      (r.swing.level === 'yes' ? 20 : 0) +
+      Math.min(rr, 3) * 8 +
+      (r.aboveTrend === true ? 10 : 0) +
+      nearBonus +
+      (r.quality ?? 0) * 0.1;
+
+    const reasons = [];
+    reasons.push(r.aboveTrend === true ? 'فوق متوسط 200 يوم' : r.aboveTrend === false ? 'تحت متوسط 200 يوم' : 'الاتجاه الطويل غير معروف');
+    reasons.push(`عائد/مخاطرة ${rr.toFixed(2)}`);
+    reasons.push(r.swing.level === 'yes' ? 'تنفع سوينج' : 'تنفع سوينج بحذر');
+    if (r.swing.hold?.label) reasons.push(`المدة المعتادة: ${r.swing.hold.label}`);
+
+    const entryTop = Math.max(r.entryLow, r.entryHigh);
+    const entryMid = (r.entryLow + r.entryHigh) / 2;
+    const ref = r.inside ? r.price : entryTop;
+    const riskPct = ref > 0 ? ((ref - r.stop) / ref) * 100 : null;
+    const rewardPct = ref > 0 ? (((r.targetLow + r.targetHigh) / 2 - ref) / ref) * 100 : null;
+    const action = r.inside
+      ? { kind: 'inside', price: roundSmart(entryMid) }
+      : { kind: 'limit', price: roundSmart(entryTop) };
+
+    out.push({ row: r, tier: r.isClean ? 'clean' : 'plain', score, reasons, action, riskPct, rewardPct });
+  }
+  out.sort((a, b) => b.score - a.score || (b.row.quality ?? 0) - (a.row.quality ?? 0));
+  return out.slice(0, limit).map((x, i) => ({ ...x, rank: i + 1 }));
+}
+
 export const SORTS = {
   swing: {
     label: 'الأنسب للسوينج',

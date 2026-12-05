@@ -1,6 +1,6 @@
 /* اختبارات حكم السوينج داخل الماسح: المدة بالأسابيع والتصفية */
 
-import { suite, test, assert, equal } from './harness.mjs';
+import { suite, test, assert, equal, close } from './harness.mjs';
 import { holdWindow, sessionsAr, swingSummary, SORTS } from '../www/js/scanner.js';
 
 suite('مدة الاحتفاظ بلغة الأسابيع', () => {
@@ -124,5 +124,65 @@ suite('«الخطة الأنظف»: فوق متوسط 200 وعائد/مخاطر�
       const r = buildRow('S' + seed, 'اختبار', series(150, 0.003, seed), { withBacktest: false });
       if (r) { equal(r.aboveTrend, null, 'null'); equal(r.isClean, false, 'ليست نظيفة'); }
     }
+  });
+});
+
+import { pickSwingOpportunities } from '../www/js/scanner.js';
+
+const mk = (o) => ({
+  symbol: 'S', name: 'اختبار', currency: 'EGP', direction: 'long', price: 100, entryLow: 94, entryHigh: 96, targetLow: 108, targetHigh: 112,
+  stop: 90, rr: 2.2, inside: false, sessions: 1.5, adtv: 20e6, aboveTrend: true, isClean: true, quality: 70,
+  swing: { fit: true, level: 'yes', label: 'تنفع سوينج', hold: { label: 'أسبوع' } }, ...o,
+});
+
+suite('أفضل فرص السوينج القريبة', () => {
+  test('تستبعد: غير الشراء، وما لا ينفع سوينج، والبعيد، وضعيف السيولة', () => {
+    const rows = [
+      mk({ symbol: 'OK' }),
+      mk({ symbol: 'SELL', direction: 'short' }),
+      mk({ symbol: 'NOFIT', swing: { fit: false, level: 'no' } }),
+      mk({ symbol: 'FAR', sessions: 7 }),
+      mk({ symbol: 'ILLIQ', adtv: 1e6 }),
+    ];
+    equal(pickSwingOpportunities(rows).map((x) => x.row.symbol).join(), 'OK', 'الباقي');
+  });
+  test('«النظيفة» تتقدّم على غيرها مهما كان القرب والحكم', () => {
+    const rows = [
+      mk({ symbol: 'PLAIN', isClean: false, rr: 1.0, inside: true, sessions: 0, quality: 100 }),
+      mk({ symbol: 'CLEAN', sessions: 3.5, swing: { fit: true, level: 'caution', label: 'بحذر', hold: { label: 'أسبوعان' } } }),
+    ];
+    const r = pickSwingOpportunities(rows);
+    equal(r[0].row.symbol, 'CLEAN', 'الأولى');
+    equal(r[0].tier, 'clean', 'فئة');
+    equal(r[1].tier, 'plain', 'فئة الثانية');
+  });
+  test('الحدّ الأقصى عشرة، والترتيب يبدأ من 1', () => {
+    const rows = Array.from({ length: 14 }, (_, i) => mk({ symbol: 'S' + i, quality: i }));
+    const r = pickSwingOpportunities(rows);
+    equal(r.length, 10, 'عشرة');
+    equal(r[0].rank, 1, 'أول');
+    equal(r[9].rank, 10, 'عاشر');
+    assert(r.every((x, i) => i === 0 || r[i - 1].score >= x.score), 'مرتّبة تنازليًا');
+  });
+  test('لا تُملأ القائمة بفرص لا تستوفي الشروط', () => {
+    equal(pickSwingOpportunities([mk({}), mk({ swing: { fit: false, level: 'caution' } })]).length, 1, 'واحدة فقط');
+    equal(pickSwingOpportunities([]).length, 0, 'فارغة');
+  });
+  test('السعر داخل المنطقة: أمر معلّق حول منتصفها، وخارجها: أمر عند أعلاها', () => {
+    const a = pickSwingOpportunities([mk({ inside: true, price: 95, sessions: 0 })])[0];
+    equal(a.action.kind, 'inside', 'داخل');
+    close(a.action.price, 95, 0.01, 'منتصف 94–96');
+    const b = pickSwingOpportunities([mk({})])[0];
+    equal(b.action.kind, 'limit', 'معلّق');
+    close(b.action.price, 96, 0.01, 'أعلى المنطقة');
+  });
+  test('المخاطرة والمكسب بالنسبة من نقطة الدخول', () => {
+    const x = pickSwingOpportunities([mk({})])[0];
+    close(x.riskPct, ((96 - 90) / 96) * 100, 1e-6, 'مخاطرة حتى الوقف');
+    close(x.rewardPct, ((110 - 96) / 96) * 100, 1e-6, 'مكسب حتى منتصف الهدف');
+  });
+  test('المعادن (غير الجنيه) لا يُطبَّق عليها حدّ السيولة النقدي', () => {
+    const m = mk({ symbol: 'GC=F', currency: 'USD', adtv: 5 });
+    equal(pickSwingOpportunities([m]).length, 1, 'تبقى');
   });
 });
