@@ -16,6 +16,7 @@ import { analyzeLiquidity, formatActivity, compactNumber } from './liquidity.js'
 import { backtestPlan, proximityLabel, MIN_SAMPLE } from './backtest.js';
 import { scanAll, SORTS, buildRow, pickSwingOpportunities, HISTORY } from './scanner.js';
 import { studyBehavior } from './behavior.js';
+import { liquidityWaves, WAVE_READ, shortAmount } from './waves.js';
 import { computeFundamentals, hasInput } from './fundamentals.js';
 import { estimateFairValue } from './fairvalue.js';
 import { assessSwing, withPattern } from './swing.js';
@@ -90,7 +91,7 @@ function loadSet(key, allIds, defaults) {
 
 const INDICATOR_IDS = [
   'trend', 'ema20', 'ema50', 'ema200', 'bb', 'vwap',
-  'liquidity', 'obv', 'mfi', 'volume', 'rsi', 'macd', 'wt',
+  'liquidity', 'waves', 'obv', 'mfi', 'volume', 'rsi', 'macd', 'wt',
 ];
 
 const state = {
@@ -108,6 +109,7 @@ const state = {
     'ema50',
     'ema200',
     'liquidity',
+    'waves',
     'rsi',
   ]),
   // المناطق المعروضة افتراضيًا — الباقي يُفعّل من لوحة «طبقات الرسم»
@@ -121,6 +123,7 @@ const state = {
   profileMode: load('profileMode', 'off'),
   confluence: { supports: [], resistances: [], all: [] },
   liquidity: { ok: false },
+  waves: { ok: false },
   backtest: { ok: false },
   behavior: { ok: false },
   fundData: null,
@@ -238,6 +241,7 @@ function buildIndicatorMenu() {
     { id: 'bb', label: 'بولينجر باند' },
     { id: 'vwap', label: 'VWAP' },
     { id: 'liquidity', label: 'السيولة — قيمة التداول' },
+    { id: 'waves', label: '🌊 سيولة كل قمة (▲ صعود / ▼ نزول)' },
     { id: 'obv', label: 'تدفّق السيولة التراكمي (OBV)' },
     { id: 'mfi', label: 'مؤشر تدفّق الأموال (MFI)' },
     { id: 'volume', label: 'الأحجام — أسفل الشارت' },
@@ -284,6 +288,8 @@ function buildIndicatorMenu() {
       cb.checked ? state.indicators.add(d.id) : state.indicators.delete(d.id);
       save('indicators', [...state.indicators]);
       drawIndicators();
+      // تسميات القمم تُرسم على طبقة التحليل لا على سلاسل المؤشرات
+      if (d.id === 'waves') drawAnalysisLayers();
       renderHiddenPaneNote();
     };
     lab.appendChild(cb);
@@ -622,6 +628,7 @@ function recompute(bars, { light = false } = {}) {
     symbol: state.symbol,
     currency: state.meta?.currency,
   });
+  state.waves = liquidityWaves(bars, { symbol: state.symbol, maxHighs: 12 });
 
   // الفريم الحالي يُحتسب ضمن أطر التأكيد إن كان يوميًا أو أسبوعيًا
   const htfForPlan = { ...state.htf };
@@ -931,6 +938,29 @@ function drawAnalysisLayers() {
     });
   }
 
+  /* --- سيولة كل موجة: ▲ ما صاحب الصعود إلى القمة، ▼ ما صاحب النزول منها --- */
+  if (state.indicators.has('waves') && state.waves && state.waves.ok) {
+    const W = state.waves;
+    const shown = W.waves.slice(compact ? -4 : -8);
+    shown.forEach((w) => {
+      const down = w.down ? shortAmount(w.down.total) + (w.down.complete ? '' : '…') : '؟';
+      const tone =
+        w.read === 'weaker'
+          ? 'rgba(23,138,86,.92)'
+          : w.read === 'stronger'
+            ? 'rgba(200,52,60,.92)'
+            : 'rgba(86,100,122,.92)';
+      labels.push({
+        index: w.high.index,
+        price: w.high.price,
+        dy: -17,
+        text: `▲${shortAmount(w.up.total)}  ▼${down}`,
+        color: '#fff',
+        bg: tone,
+      });
+    });
+  }
+
   /* --- مستويات خطة التداول كخطوط سعرية على المحور --- */
   cm.clearPriceLines();
   if (state.layers.has('plan') && plan && plan.ok && plan.direction !== 'none') {
@@ -1089,6 +1119,7 @@ function renderAnalysisPanel() {
   renderFairPanel();
   renderSwingPanel();
   renderLiquidityPanel();
+  renderWavesPanel();
   renderMoneyFlowPanel();
   renderFundaPanel();
   renderBehaviorPanel();
@@ -2599,6 +2630,107 @@ function renderLiquidityPanel() {
       el.appendChild(row);
     });
   }
+}
+
+/** جدول موجات السيولة: لكل قمة، ما صاحب الصعود إليها وما صاحب النزول منها */
+function renderWavesPanel() {
+  const el = $('an-waves');
+  if (!el) return;
+  el.innerHTML = '';
+  const W = state.waves;
+  if (!W || !W.ok) {
+    const p = document.createElement('div');
+    p.className = 'none';
+    p.textContent = (W && W.reason) || 'موجات السيولة غير متاحة.';
+    el.appendChild(p);
+    return;
+  }
+  if (!W.waves.length) {
+    const p = document.createElement('div');
+    p.className = 'none';
+    p.textContent = 'لا توجد قمم بحركة كافية على هذا الفريم.';
+    el.appendChild(p);
+    return;
+  }
+  const unit = W.unit;
+  const cur = state.meta?.currency;
+  const fmt = (v) => formatActivity(v, unit, cur);
+  const dateOf = (t) => new Date(t * 1000).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: '2-digit' });
+  const pct = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(0)}٪`;
+
+  /* خلاصة: كم مرة نزلت القمة بسيولة أضعف أو أقوى من صعودها */
+  const done = W.waves.filter((w) => w.read);
+  if (done.length >= 3) {
+    const n = (k) => done.filter((w) => w.read === k).length;
+    const sum = document.createElement('div');
+    sum.className = 'wv-sum';
+    sum.textContent =
+      `من آخر ${done.length} قمة: النزول جاء بسيولة أضعف من الصعود في ${n('weaker')}، ` +
+      `وأقوى في ${n('stronger')}، ومتقاربة في ${n('similar')}.`;
+    el.appendChild(sum);
+  }
+
+  const tf = state.tf;
+  // [مفرد، مثنى، جمع]: «جلسة، جلستان، 3 جلسات، 11 جلسة»
+  const forms = { '1d': ['جلسة', 'جلستان', 'جلسات'], '1wk': ['أسبوع', 'أسبوعان', 'أسابيع'], '1mo': ['شهر', 'شهران', 'أشهر'] }[tf] || ['شمعة', 'شمعتان', 'شموع'];
+  const count = (n) => (n === 1 ? forms[0] : n === 2 ? forms[1] : n <= 10 ? `${n} ${forms[2]}` : `${n} ${forms[0]}`);
+  const per = forms[0];
+  [...W.waves].reverse().forEach((w) => {
+    const card = document.createElement('div');
+    card.className = 'wv ' + (w.read || '');
+
+    const head = document.createElement('div');
+    head.className = 'wv-head';
+    const h1 = document.createElement('b');
+    h1.textContent = `قمة ${roundPrice(w.high.price)}`;
+    const h2 = document.createElement('span');
+    h2.textContent = dateOf(w.high.time);
+    head.append(h1, h2);
+    card.appendChild(head);
+
+    const row = (cls, sign, leg, extra) => {
+      const r = document.createElement('div');
+      r.className = 'wv-row ' + cls;
+      const a = document.createElement('span');
+      a.className = 'wv-k';
+      a.textContent = `${sign} ${extra}`;
+      const b = document.createElement('span');
+      b.className = 'wv-v';
+      b.textContent = fmt(leg.total);
+      const c = document.createElement('span');
+      c.className = 'wv-avg';
+      c.textContent = `${fmt(leg.avg)} / ${per}`;
+      r.append(a, b, c);
+      card.appendChild(r);
+    };
+    row('up', '▲ صعود', w.up, `${pct(w.up.movePct)} في ${count(w.up.bars)}`);
+    if (w.down) {
+      row('down', '▼ نزول', w.down, `${pct(w.down.movePct)} في ${count(w.down.bars)}${w.down.complete ? '' : ' (لم يكتمل)'}`);
+    } else {
+      const r = document.createElement('div');
+      r.className = 'wv-row muted';
+      r.textContent = '▼ لم يبدأ النزول بعد';
+      card.appendChild(r);
+    }
+
+    if (w.read) {
+      const f = document.createElement('div');
+      f.className = 'wv-read';
+      f.textContent = `${WAVE_READ[w.read]} (متوسط النزول ${w.ratio.toFixed(1)}× متوسط الصعود لكل ${per})`;
+      card.appendChild(f);
+    }
+    el.appendChild(card);
+  });
+
+  const note = document.createElement('p');
+  note.className = 'hint';
+  note.textContent =
+    '▲ سيولة الصعود من القاع السابق إلى القمة، و▼ سيولة النزول من القمة إلى القاع التالي. ' +
+    'السيولة = قيمة التداول (الحجم × السعر) في كل ساق، والمقارنة العادلة بالمتوسط في الجلسة الواحدة لأن الساقين يختلفان في الطول. ' +
+    'القمم تُرصد بحدّ أدنى للحركة يتناسب مع تذبذب السهم، وهي قراءة وصفية لما حدث وليست إشارة بحد ذاتها: ' +
+    'نزول بسيولة هادئة لا يضمن أن القمة لن تتكرر، ونزول بسيولة عالية لا يؤكد تصريفًا.' +
+    (unit === 'contracts' ? ' الأرقام هنا بعدد العقود لأن الخام والمعادن لا تُقاس بمبلغ.' : '');
+  el.appendChild(note);
 }
 
 function renderConfluencePanel() {

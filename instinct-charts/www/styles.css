@@ -1095,6 +1095,25 @@ button.wide {
   padding: 9px 10px;
 }
 
+/* ============ موجات السيولة ============ */
+.waves { display: flex; flex-direction: column; gap: 7px; }
+.waves .none { font-size: 11.5px; color: var(--muted); line-height: 1.7; background: var(--panel-2); border-radius: 8px; padding: 9px 10px; }
+.wv-sum { font-size: 11.5px; line-height: 1.7; background: var(--panel-2); border-radius: 8px; padding: 8px 10px; }
+.wv { border: 1px solid var(--line); border-inline-start-width: 3px; border-radius: 8px; padding: 7px 9px; background: var(--panel-2); }
+.wv.weaker { border-inline-start-color: #178a56; }
+.wv.stronger { border-inline-start-color: #c8343c; }
+.wv.similar { border-inline-start-color: #56647a; }
+.wv-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 4px; }
+.wv-head span { color: var(--muted); font-size: 11px; }
+.wv-row { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; font-size: 11.5px; padding: 2px 0; }
+.wv-row .wv-k { grid-column: 1; }
+.wv-row .wv-v { grid-column: 2; grid-row: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wv-row .wv-avg { grid-column: 1 / -1; color: var(--muted); font-size: 10.5px; }
+.wv-row.up .wv-k, .wv-row.up .wv-v { color: #17b26a; }
+.wv-row.down .wv-k, .wv-row.down .wv-v { color: #e5484d; }
+.wv-row.muted { color: var(--muted); }
+.wv-read { font-size: 10.5px; color: var(--muted); margin-top: 3px; line-height: 1.6; }
+
 .hint {
   font-size: 10.5px;
   color: var(--muted);

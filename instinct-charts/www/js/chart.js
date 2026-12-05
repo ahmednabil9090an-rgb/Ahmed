@@ -519,15 +519,22 @@ export class ChartManager {
     // تسميات حرة عند شمعة/سعر محدد
     for (const t of this.overlays.labels) {
       const x = this._x(t.index);
-      const y = this._y(t.price);
-      if (x == null || y == null) continue;
+      const y0 = this._y(t.price);
+      if (x == null || y0 == null) continue;
+      const y = y0 + (t.dy || 0);
+      ctx.save();
       ctx.font = '600 10px "IBM Plex Sans Arabic", sans-serif';
+      // الصفحة RTL فيرث الكانفس اتجاهها، وعندها «start» تعني اليمين ويختلط ترتيب الأرقام والرموز.
+      // التسمية أرقام ورموز فنرسمها يسار→يمين من حافتها اليسرى.
+      ctx.direction = 'ltr';
+      ctx.textAlign = 'left';
       const tw = ctx.measureText(t.text).width;
       ctx.fillStyle = t.bg || 'rgba(37,99,235,.9)';
       ctx.fillRect(x - tw / 2 - 5, y - 8, tw + 10, 16);
       ctx.fillStyle = t.color || '#fff';
       ctx.textBaseline = 'middle';
       ctx.fillText(t.text, x - tw / 2, y);
+      ctx.restore();
     }
   }
 

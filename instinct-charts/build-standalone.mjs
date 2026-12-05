@@ -177,6 +177,7 @@ const MODULES = [
   ['trend.js', read('trend.js')],
   ['vprofile.js', read('vprofile.js')],
   ['behavior.js', read('behavior.js')],
+  ['waves.js', read('waves.js')],
   ['fundamentals.js', read('fundamentals.js')],
   ['chart.js', read('chart.js')],
   ['backtest.js', read('backtest.js')],

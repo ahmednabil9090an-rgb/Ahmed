@@ -1,0 +1,140 @@
+/* اختبارات موجات السيولة: قمم ZigZag وسيولة ساقَي الصعود والنزول */
+
+import { suite, test, assert, equal, close } from './harness.mjs';
+import { liquidityWaves, zigzag, shortAmount } from '../www/js/waves.js';
+import { turnoverSeries } from '../www/js/liquidity.js';
+
+/** مسار سعري متعرّج: كل مقطع [إلى سعر، عدد الشموع، حجم الشمعة] */
+function path(start, segs, volDefault = 100) {
+  const bars = [];
+  let p = start;
+  let t = 1_700_000_000;
+  const push = (price, vol) => {
+    bars.push({ time: (t += 86400), open: price, high: price * 1.003, low: price * 0.997, close: price, volume: vol });
+  };
+  push(p, volDefault);
+  for (const [to, n, vol] of segs) {
+    for (let i = 1; i <= n; i++) push(p + ((to - p) * i) / n, vol);
+    p = to;
+  }
+  return bars;
+}
+
+// صعود 10→20 بحجم 1000، نزول →12 بحجم 400، صعود →22 بحجم 800، نزول →14 بحجم 1600، صعود →21 بحجم 500
+// يسبقها هبوط قصير حتى يكون للقمة الأولى قاعٌ مؤكَّد قبلها (أول شمعة لا تُعدّ قاعًا)
+const SEGS = [
+  [10, 8, 100],
+  [20, 10, 1000],
+  [12, 8, 400],
+  [22, 10, 800],
+  [14, 8, 1600],
+  [21, 8, 500],
+];
+
+suite('ZigZag', () => {
+  test('يُنتج قممًا وقيعانًا متناوبة بلا تكرار نوع متتالٍ', () => {
+    const z = zigzag(path(14, SEGS), 0.1);
+    for (let i = 1; i < z.length; i++) assert(z[i].type !== z[i - 1].type, 'نوعان متتاليان عند ' + i);
+    assert(z.filter((p) => p.type === 'high').length >= 2, 'قمتان على الأقل');
+  });
+  test('حركة أصغر من الحدّ الأدنى لا تُحسب قمة', () => {
+    // تذبذب 1٪ فوق مسار صاعد: لا يجب أن يصنع قممًا عند حدّ 5٪
+    const bars = path(10, [[20, 30, 100]]);
+    bars.forEach((b, i) => {
+      const k = 1 + (i % 2 ? 0.01 : -0.01);
+      b.close *= k; b.high = b.close * 1.003; b.low = b.close * 0.997; b.open = b.close;
+    });
+    const z = zigzag(bars, 0.05);
+    assert(z.filter((p) => p.type === 'high').length <= 1, 'عدد القمم ' + z.filter((p) => p.type === 'high').length);
+  });
+});
+
+suite('موجات السيولة', () => {
+  const bars = path(14, SEGS);
+  const R = liquidityWaves(bars, { symbol: 'TEST.CA' });
+
+  test('تعمل وتجد القمم الأربع المتوقعة أو ثلاثًا منها على الأقل', () => {
+    assert(R.ok, 'يجب أن تنجح: ' + R.reason);
+    assert(R.waves.length >= 2, 'عدد الموجات ' + R.waves.length);
+  });
+
+  test('سيولة الصعود = مجموع قيمة التداول بين القاع والقمة (القاع نفسه مستثنى)', () => {
+    const liq = turnoverSeries(bars);
+    for (const w of R.waves) {
+      let s = 0;
+      for (let i = w.up.from + 1; i <= w.up.to; i++) s += liq[i];
+      close(w.up.total, s, 1e-6 * s, 'مجموع الصعود');
+      close(w.up.avg, s / w.up.bars, 1e-6 * s, 'متوسط الصعود');
+    }
+  });
+
+  test('سيولة النزول تبدأ بعد القمة وتنتهي عند القاع التالي', () => {
+    const liq = turnoverSeries(bars);
+    const w = R.waves.find((x) => x.down && x.down.complete);
+    assert(w, 'موجة بنزول مكتمل');
+    let s = 0;
+    for (let i = w.down.from + 1; i <= w.down.to; i++) s += liq[i];
+    close(w.down.total, s, 1e-6 * s, 'مجموع النزول');
+    equal(w.down.from, w.high.index, 'يبدأ من القمة');
+  });
+
+  test('نزول بحجم أقل من الصعود يُقرأ أضعف، وبحجم أكبر يُقرأ أقوى', () => {
+    // القمة الأولى ≈ 20: صعود بحجم 1000 ثم نزول بحجم 400 (أسعار أقل أيضًا) → أضعف
+    const first = R.waves[0];
+    equal(first.read, 'weaker', 'الأولى');
+    assert(first.ratio < 0.7, 'النسبة ' + first.ratio);
+    // القمة الثانية ≈ 22: صعود بحجم 800 ثم نزول بحجم 1600 → أقوى
+    const second = R.waves.find((w) => w.high.price > 21);
+    assert(second, 'وُجدت قمة 22');
+    equal(second.read, 'stronger', 'الثانية');
+    assert(second.ratio > 1.3, 'النسبة ' + second.ratio);
+  });
+
+  test('النزول الجاري (لم يكتمل) يُعلَّم ولا يُعامَل كساق مكتملة', () => {
+    const live = liquidityWaves(path(14, [[10, 10, 100], [20, 20, 1000], [16, 12, 300]]), { symbol: 'TEST.CA' });
+    assert(live.ok, 'ok');
+    const w = live.waves[live.waves.length - 1];
+    assert(w.down && w.down.complete === false, 'النزول غير مكتمل');
+  });
+
+  test('آخر قمة بلا قاع بعدها: ساقها الهابطة تُحسب حتى آخر شمعة وتُعلَّم', () => {
+    const b2 = path(14, [...SEGS, [16, 6, 300]]);
+    const r2 = liquidityWaves(b2, { symbol: 'TEST.CA' });
+    const w = r2.waves[r2.waves.length - 1];
+    assert(w.down, 'للنزول بيانات');
+    close(w.high.price, 21, 0.5, 'القمة الأخيرة');
+    equal(w.down.to, b2.length - 1, 'ينتهي عند آخر شمعة');
+    equal(w.down.complete, false, 'غير مكتمل');
+  });
+
+  test('بلا أحجام: يرفض بسبب واضح', () => {
+    const nov = path(14, SEGS).map((b) => ({ ...b, volume: 0 }));
+    const r = liquidityWaves(nov, { symbol: 'TEST.CA' });
+    equal(r.ok, false, 'ok');
+    assert(/أحجام/.test(r.reason), r.reason);
+  });
+
+  test('شموع قليلة: يرفض', () => {
+    equal(liquidityWaves(path(10, [[11, 5, 100]]), {}).ok, false);
+  });
+
+  test('العقود الآجلة تُقاس بعدد العقود لا بالمبلغ', () => {
+    const g = path(140, SEGS.map(([p, n, v]) => [p * 10, n, v]));
+    const r = liquidityWaves(g, { symbol: 'GC=F' });
+    equal(r.unit, 'contracts', 'الوحدة');
+    // مجموع الأحجام الخام (لا مضروبًا في السعر)
+    const w = r.waves[0];
+    let vol = 0;
+    for (let i = w.up.from + 1; i <= w.up.to; i++) vol += g[i].volume;
+    close(w.up.total, vol, 1e-6, 'عدد العقود');
+  });
+});
+
+suite('اختصار المبالغ', () => {
+  test('M وB وK', () => {
+    equal(shortAmount(45_000_000), '45.0M');
+    equal(shortAmount(1_200_000_000), '1.2B');
+    equal(shortAmount(850_000), '850K');
+    equal(shortAmount(null), '—');
+  });
+});
