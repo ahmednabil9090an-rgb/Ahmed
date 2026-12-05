@@ -20,6 +20,7 @@ import { computeFundamentals, hasInput } from './fundamentals.js';
 import { estimateFairValue } from './fairvalue.js';
 import { assessSwing, withPattern } from './swing.js';
 import { loadFundamentalsData } from './fundadata.js';
+import { loadPicksData, pickMetrics, picksAgeDays } from './picks.js';
 import { DEFAULT_SETTINGS, sizePosition, openTrade, trackTrade, closeTrade, journalStats } from './trading.js';
 import { analyzeMoneyFlow, officialFlow } from './moneyflow.js';
 import { buildPlan, roundPrice, labelBias } from './strategy.js';
@@ -223,6 +224,7 @@ function selectSideTab(tab) {
     .forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
   document.querySelectorAll('.tab-panel').forEach((p) => (p.hidden = p.dataset.panel !== tab));
   if (tab === 'trades') renderTradesPanel();
+  if (tab === 'invest') loadInvest();
 }
 
 function buildIndicatorMenu() {
@@ -3004,6 +3006,179 @@ function loadFunda() {
       state.fundFailed = !d;
       renderFairPanel();
     });
+}
+
+
+/* ------------------------------------------------------------------ */
+/* استثمار سنة: ترشيحات مرتّبة                                          */
+/* ------------------------------------------------------------------ */
+
+const MONTH_AR = { Jan: 'يناير', Feb: 'فبراير', Mar: 'مارس', Apr: 'أبريل', May: 'مايو', Jun: 'يونيو', Jul: 'يوليو', Aug: 'أغسطس', Sep: 'سبتمبر', Oct: 'أكتوبر', Nov: 'نوفمبر', Dec: 'ديسمبر' };
+const periodAr = (p) => (p || '').replace(/^([A-Z][a-z]{2}) (\d{4})$/, (_, m, y) => `${MONTH_AR[m] || m} ${y}`);
+
+const investState = { loading: false, data: null, rows: null, failed: false, at: 0 };
+
+/** يجلب الترشيحات والأسعار والقوائم، ثم يرسم. الأسعار حيّة فتُعاد الأرقام المحسوبة عند كل فتح بعد 5 دقائق. */
+async function loadInvest(force = false) {
+  const fresh = investState.rows && Date.now() - investState.at < 5 * 60e3;
+  if (investState.loading || (fresh && !force)) return renderInvestPanel();
+  investState.loading = true;
+  investState.failed = false;
+  renderInvestPanel();
+  try {
+    const [picks, funda] = await Promise.all([loadPicksData(), state.fundData ? Promise.resolve(state.fundData) : loadFundamentalsData()]);
+    if (!picks || !funda) throw new Error('تعذّر تحميل الترشيحات أو القوائم المالية');
+    state.fundData = state.fundData || funda;
+    const rows = await Promise.all(
+      picks.picks.map(async (pick) => {
+        let data = null;
+        try {
+          data = await api.chart(pick.symbol, '1d');
+        } catch {
+          /* سهم تعذّر جلبه: تُرسم بطاقته بما توفّر */
+        }
+        const bars = data?.bars || null;
+        const price = data?.meta?.price ?? bars?.[bars.length - 1]?.close ?? null;
+        return { pick, price, m: pickMetrics(pick, funda.stocks?.[pick.symbol], price, funda.market, bars) };
+      })
+    );
+    investState.data = picks;
+    investState.rows = rows;
+    investState.at = Date.now();
+  } catch (e) {
+    investState.failed = true;
+    investState.error = e.message || String(e);
+  } finally {
+    investState.loading = false;
+    renderInvestPanel();
+  }
+}
+
+function investCard(r) {
+  const { pick, m, price } = r;
+  const d = MARKETS.flatMap((x) => x.items).find((i) => i.symbol === pick.symbol);
+  const card = el('div', 'inv-card');
+  const head = el('div', 'inv-head');
+  head.appendChild(el('span', 'inv-rank', String(pick.rank)));
+  const who = el('div', 'inv-who');
+  who.appendChild(el('b', '', d ? d.ar : pick.symbol));
+  who.appendChild(el('span', 'inv-tag', `${pick.symbol.replace('.CA', '')} · ${pick.tag}`));
+  head.appendChild(who);
+  const px = el('div', 'inv-px');
+  px.appendChild(el('b', '', price != null ? fmtPrice(price) : '—'));
+  px.appendChild(el('span', '', 'جنيه'));
+  head.appendChild(px);
+  card.appendChild(head);
+
+  if (!m.ok) {
+    card.appendChild(el('div', 'none', m.reason || 'تعذّر حساب المقاييس'));
+  } else {
+    const g = el('div', 'inv-grid');
+    const cell = (k, v, sub, tone) => {
+      const c = el('div', 'inv-cell' + (tone ? ' ' + tone : ''));
+      c.appendChild(el('span', 'k', k));
+      const b = el('bdi', 'v', v);
+      c.appendChild(b);
+      if (sub) c.appendChild(el('span', 'sub', sub));
+      g.appendChild(c);
+    };
+    const x = (v, d = 1) => (v == null ? '—' : v.toFixed(d));
+    cell('مضاعف الربحية (آخر 12 شهرًا)', x(m.peTtm), m.peFy != null ? `على أرباح ${periodAr(m.fyPeriod)}: ${x(m.peFy)}` : null);
+    cell('السعر ÷ القيمة الدفترية', x(m.pb, 2));
+    cell('نمو أرباح الفترة المعلنة', m.growthQ == null ? '—' : fmtPct(m.growthQ * 100, 0), pick.q?.label, m.growthQ > 0 ? 'up' : 'down');
+    cell('العائد على الملكية', m.roe == null ? '—' : `${(m.roe * 100).toFixed(0)}٪`, 'وسيط 5 سنوات');
+    const weak = m.fairConf === 'low';
+    cell(
+      'القيمة العادلة التقديرية',
+      m.fair == null ? '—' : fmtPrice(m.fair),
+      m.gapPct == null ? null : `${m.gapPct >= 0 ? '+' : '−'}${Math.abs(m.gapPct).toFixed(0)}٪ عن السعر${weak ? ' · ثقة منخفضة' : ''}`,
+      weak ? 'weak' : m.gapPct > 0 ? 'up' : ''
+    );
+    cell('توزيعات الأرباح', m.div ? `${m.div.toFixed(1)}٪` : '—', 'عائد سنوي مُعلَن');
+    cell('تغيّر 12 شهرًا', m.ret12 == null ? '—' : fmtPct(m.ret12 * 100, 0), m.fromHigh == null ? null : `${fmtPct(m.fromHigh * 100, 0)} عن قمة السنة`);
+    cell('سيولة يومية', m.adtv == null ? '—' : `${compactNumber(m.adtv)} ج`, 'متوسط 60 جلسة');
+    card.appendChild(g);
+  }
+
+  card.appendChild(el('p', 'inv-thesis', pick.thesis));
+  card.appendChild(el('p', 'inv-risk', '⚠ ' + pick.risk));
+  const foot = el('div', 'inv-foot');
+  if (pick.q?.src?.url) {
+    const a = el('a', 'inv-src', 'المصدر: ' + pick.q.src.title);
+    a.href = pick.q.src.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    foot.appendChild(a);
+  }
+  const open = el('button', 'ghost sm', 'افتح الشارت');
+  open.onclick = () => selectSymbol(pick.symbol);
+  foot.appendChild(open);
+  card.appendChild(foot);
+  return card;
+}
+
+function renderInvestPanel() {
+  const box = $('invest-box');
+  if (!box) return;
+  box.innerHTML = '';
+  if (investState.loading && !investState.rows) {
+    box.appendChild(el('div', 'none', 'جارٍ تحميل الترشيحات والأسعار…'));
+    return;
+  }
+  if (investState.failed && !investState.rows) {
+    box.appendChild(el('div', 'none', 'تعذّر تحميل الترشيحات: ' + (investState.error || '')));
+    const retry = el('button', 'ghost sm', 'أعد المحاولة');
+    retry.onclick = () => loadInvest(true);
+    box.appendChild(retry);
+    return;
+  }
+  const P = investState.data;
+  if (!P) return;
+
+  box.appendChild(el('h4', 'inv-title', `📈 أفضل ${P.picks.length} أسهم لاستثمار ${P.horizon} — بالترتيب`));
+  const age = picksAgeDays(P.asOf);
+  const stale = age != null && age > 45;
+  const note = el('div', 'inv-note' + (stale ? ' stale' : ''));
+  note.appendChild(
+    el(
+      'p',
+      '',
+      `ترشيح بتاريخ ${P.asOf}${age == null ? '' : age <= 0 ? ' (اليوم)' : age === 1 ? ' (أمس)' : ` (قبل ${age} يومًا)`}. ` +
+        (stale ? 'القائمة قديمة: الأرباح والأسعار تغيّرت على الأرجح، فاطلب تحديثها قبل الاعتماد عليها. ' : '') +
+        'الأسعار والمضاعفات أدناه تُحسب حيّةً من سعر اليوم.'
+    )
+  );
+  note.appendChild(
+    el(
+      'p',
+      '',
+      'هذه نتيجة فحص بيانات لا نصيحة استثمار، ولا يوجد اختبار تاريخي يثبت أن هذا الترتيب يكسب. اختبارنا للماسح الفني لم يجد ميزة، وطريقة القيمة العادلة ارتباطها بالنتيجة موجب لكنه غير مؤكد إحصائيًا. وزّع المبلغ ولا تضع في سهم واحد أكثر من 20–25٪.'
+    )
+  );
+  box.appendChild(note);
+
+  const det = el('details', 'inv-method');
+  det.appendChild(el('summary', '', 'كيف رُتّبت؟'));
+  det.appendChild(el('p', '', P.method));
+  box.appendChild(det);
+
+  const refresh = el('button', 'ghost sm', investState.loading ? 'جارٍ التحديث…' : 'حدّث الأسعار');
+  refresh.disabled = investState.loading;
+  refresh.onclick = () => loadInvest(true);
+  box.appendChild(refresh);
+
+  investState.rows.forEach((r) => box.appendChild(investCard(r)));
+
+  if (P.dropped?.length) {
+    box.appendChild(el('h4', 'inv-sub', 'اتشالوا بعد التحقق'));
+    const ul = el('ul', 'inv-dropped');
+    P.dropped.forEach((dd) => {
+      const it = MARKETS.flatMap((x) => x.items).find((i) => i.symbol === dd.symbol);
+      ul.appendChild(el('li', '', dd.why || (it ? it.ar : dd.symbol)));
+    });
+    box.appendChild(ul);
+  }
+  box.appendChild(el('p', 'inv-foot-note', 'مستبعد بطلبك: البنك التجاري الدولي (COMI).'));
 }
 
 async function init() {

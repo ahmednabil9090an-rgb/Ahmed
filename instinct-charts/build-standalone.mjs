@@ -189,6 +189,7 @@ const MODULES = [
   ['marketindex.js', read('marketindex.js')],
   ['fairvalue.js', read('fairvalue.js')],
   ['fundadata.js', read('fundadata.js')],
+  ['picks.js', read('picks.js')],
   ['trading.js', read('trading.js')],
   ['api.js', DATA_API],
   ['app.js', read('app.js')],
@@ -373,6 +374,8 @@ const snapshot = JSON.stringify({ builtAt, series, quotes });
 // القوائم المالية مضمَّنة في الصفحة: القيمة العادلة تُحسب بلا شبكة
 const fundaPath = path.join(WWW, 'data', 'fundamentals.json');
 const funda = fs.existsSync(fundaPath) ? fs.readFileSync(fundaPath, 'utf8') : 'null';
+const picksPath = path.join(WWW, 'data', 'picks.json');
+const picksJson = fs.existsSync(picksPath) ? fs.readFileSync(picksPath, 'utf8') : 'null';
 
 // شريط يوضّح أن الأسعار لقطة ثابتة
 const banner = `
@@ -417,9 +420,11 @@ html = html.replace(
   /<script type="module" src="js\/app\.js"><\/script>/,
   `<script id="snapshot-data" type="application/json">${snapshot.replace(/</g, '\\u003c')}</script>
     <script id="funda-data" type="application/json">${funda.replace(/</g, '\\u003c')}</script>
+    <script id="picks-data" type="application/json">${picksJson.replace(/</g, '\\u003c')}</script>
     <script>
       window.__SNAPSHOT__ = JSON.parse(document.getElementById('snapshot-data').textContent);
       window.__FUNDA__ = JSON.parse(document.getElementById('funda-data').textContent);
+      window.__PICKS__ = JSON.parse(document.getElementById('picks-data').textContent);
       const __m = {};
 ${bundled}
       /* التاريخ وحده يوحي بأن آخر شمعة إغلاق نهائي. فإن بُنيت اللقطة أثناء

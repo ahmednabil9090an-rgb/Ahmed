@@ -58,6 +58,7 @@
         <div class="tabs" id="side-tabs">
           <button class="tab active" data-tab="watch">المراقبة</button>
           <button class="tab" data-tab="scan">الفرص</button>
+          <button class="tab" data-tab="invest">استثمار</button>
           <button class="tab" data-tab="trades">صفقاتي</button>
           <button class="tab" data-tab="markets">الأسواق</button>
           <button class="tab" data-tab="alerts">التنبيهات <span id="alerts-count" class="pill"></span></button>
@@ -116,6 +117,10 @@
 
         <div class="tab-panel" data-panel="markets" hidden>
           <div id="markets" class="list"></div>
+        </div>
+
+        <div class="tab-panel" data-panel="invest" hidden>
+          <div id="invest-box" class="invest"></div>
         </div>
 
         <div class="tab-panel" data-panel="alerts" hidden>
@@ -259,6 +264,9 @@
       </button>
       <button data-view="side" data-tab="scan">
         <span class="ic">🧭</span><span>الفرص</span>
+      </button>
+      <button data-view="side" data-tab="invest">
+        <span class="ic">💎</span><span>استثمار</span>
       </button>
       <button data-view="plan" data-tab="">
         <span class="ic">📋</span><span>الخطة</span>
