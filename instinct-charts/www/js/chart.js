@@ -79,7 +79,7 @@ export class ChartManager {
     this.syncing = false;
     this.bars = [];
     this.priceLines = [];
-    this.overlays = { zones: [], lines: [], labels: [] };
+    this.overlays = { zones: [], lines: [], labels: [], segments: [] };
     this.subPanes = new Map(); // id -> { chart, series:[] }
 
     this.priceChart = LWC.createChart(containers.price, {
@@ -152,8 +152,8 @@ export class ChartManager {
     return c == null ? null : c;
   }
 
-  setOverlayData({ zones = [], lines = [], labels = [] } = {}) {
-    this.overlays = { zones, lines, labels };
+  setOverlayData({ zones = [], lines = [], labels = [], segments = [] } = {}) {
+    this.overlays = { zones, lines, labels, segments };
     this.drawOverlay();
   }
 
@@ -515,6 +515,24 @@ export class ChartManager {
     }
 
     flushLabels();
+
+    // قطع مائلة بين نقطتين (سعر، شمعة): ساقا الصعود والنزول
+    for (const g of this.overlays.segments || []) {
+      const x1 = this._x(g.fromIndex);
+      const x2 = this._x(g.toIndex);
+      const y1 = this._y(g.fromPrice);
+      const y2 = this._y(g.toPrice);
+      if (x1 == null || x2 == null || y1 == null || y2 == null) continue;
+      ctx.save();
+      ctx.strokeStyle = g.color || 'rgba(148,163,184,.7)';
+      ctx.lineWidth = g.width || 1.4;
+      ctx.setLineDash(g.dashed ? [5, 4] : []);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // تسميات حرة عند شمعة/سعر محدد
     for (const t of this.overlays.labels) {

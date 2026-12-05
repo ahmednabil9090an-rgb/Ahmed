@@ -81,6 +81,8 @@ export function liquidityWaves(bars, { symbol = '', atrMult = 2, minMovePct = 0.
     const up = {
       from: lo0.index,
       to: hi.index,
+      fromPrice: lo0.price,
+      toPrice: hi.price,
       bars: upBars,
       movePct: (hi.price / lo0.price - 1) * 100,
       total: sum(liq, upFrom, hi.index),
@@ -96,6 +98,8 @@ export function liquidityWaves(bars, { symbol = '', atrMult = 2, minMovePct = 0.
       down = {
         from: hi.index,
         to: endIdx,
+        fromPrice: hi.price,
+        toPrice: endPrice,
         bars: downBars,
         movePct: (endPrice / hi.price - 1) * 100,
         total: sum(liq, hi.index + 1, endIdx),

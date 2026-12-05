@@ -138,3 +138,17 @@ suite('اختصار المبالغ', () => {
     equal(shortAmount(null), '—');
   });
 });
+
+suite('نقاط الساقين للرسم', () => {
+  const R2 = liquidityWaves(path(14, SEGS), { symbol: 'TEST.CA' });
+  test('كل ساق تحمل سعر بدايتها ونهايتها وفق حركتها', () => {
+    for (const w of R2.waves) {
+      close((w.up.toPrice / w.up.fromPrice - 1) * 100, w.up.movePct, 1e-6, 'الصعود');
+      equal(w.up.toPrice, w.high.price, 'نهاية الصعود = القمة');
+      if (w.down) {
+        equal(w.down.fromPrice, w.high.price, 'بداية النزول = القمة');
+        close((w.down.toPrice / w.down.fromPrice - 1) * 100, w.down.movePct, 1e-6, 'النزول');
+      }
+    }
+  });
+});

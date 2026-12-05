@@ -709,6 +709,7 @@ function drawAnalysisLayers() {
   const zones = [];
   const lines = [];
   const labels = [];
+  const segments = [];
   const compact = isCompact();
   // على الشاشة الضيقة نُبقي التسميات للطبقات القابلة للتنفيذ فقط،
   // ويبقى الخط أو الشريط مرسومًا بلا نص — فيقلّ الزحام ولا تضيع المعلومة.
@@ -938,25 +939,44 @@ function drawAnalysisLayers() {
     });
   }
 
-  /* --- سيولة كل موجة: ▲ ما صاحب الصعود إلى القمة، ▼ ما صاحب النزول منها --- */
+  /* --- سيولة كل موجة: ساق الصعود إلى القمة وساق النزول منها، على كل ساق نسبة الحركة وسيولتها --- */
   if (state.indicators.has('waves') && state.waves && state.waves.ok) {
     const W = state.waves;
-    const shown = W.waves.slice(compact ? -4 : -8);
+    const sgn = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(0) + '%';
+    const shown = W.waves.slice(compact ? -3 : -6);
     shown.forEach((w) => {
-      const down = w.down ? shortAmount(w.down.total) + (w.down.complete ? '' : '…') : '؟';
-      const tone =
-        w.read === 'weaker'
-          ? 'rgba(23,138,86,.92)'
-          : w.read === 'stronger'
-            ? 'rgba(200,52,60,.92)'
-            : 'rgba(86,100,122,.92)';
+      // ▲ الصعود: خط أخضر من القاع إلى القمة، وشريحة فوق القمة
+      segments.push({
+        fromIndex: w.up.from, fromPrice: w.up.fromPrice,
+        toIndex: w.up.to, toPrice: w.up.toPrice,
+        color: 'rgba(23,178,106,.75)',
+      });
       labels.push({
         index: w.high.index,
         price: w.high.price,
-        dy: -17,
-        text: `▲${shortAmount(w.up.total)}  ▼${down}`,
+        dy: -15,
+        text: `▲ ${sgn(w.up.movePct)}  ${shortAmount(w.up.total)}`,
         color: '#fff',
-        bg: tone,
+        bg: 'rgba(23,138,86,.93)',
+      });
+      if (!w.down) return;
+      // ▼ النزول: خط أحمر متقطع من القمة إلى القاع، وشريحة تحت القاع (أو تحت آخر شمعة لو لم يكتمل)
+      segments.push({
+        fromIndex: w.down.from, fromPrice: w.down.fromPrice,
+        toIndex: w.down.to, toPrice: w.down.toPrice,
+        color: 'rgba(229,72,77,.8)',
+        dashed: true,
+      });
+      labels.push({
+        index: w.down.to,
+        price: w.down.toPrice,
+        dy: 15,
+        text:
+          `▼ ${sgn(w.down.movePct)}  ${shortAmount(w.down.total)}` +
+          (w.ratio != null ? `  ×${w.ratio.toFixed(1)}` : '') +
+          (w.down.complete ? '' : ' …'),
+        color: '#fff',
+        bg: 'rgba(200,52,60,.93)',
       });
     });
   }
@@ -1007,7 +1027,7 @@ function drawAnalysisLayers() {
     });
   }
 
-  cm.setOverlayData({ zones, lines, labels });
+  cm.setOverlayData({ zones, lines, labels, segments });
 }
 
 /* ------------------------------------------------------------------ */
@@ -2725,7 +2745,8 @@ function renderWavesPanel() {
   const note = document.createElement('p');
   note.className = 'hint';
   note.textContent =
-    '▲ سيولة الصعود من القاع السابق إلى القمة، و▼ سيولة النزول من القمة إلى القاع التالي. ' +
+    '▲ الصعود من القاع السابق إلى القمة، و▼ النزول من القمة إلى القاع التالي، وعلى كل ساق نسبة حركة السعر وسيولتها. ' +
+    'الرقم ×0.4 على الشارت = متوسط سيولة الجلسة في النزول مقارنة بالصعود. ' +
     'السيولة = قيمة التداول (الحجم × السعر) في كل ساق، والمقارنة العادلة بالمتوسط في الجلسة الواحدة لأن الساقين يختلفان في الطول. ' +
     'القمم تُرصد بحدّ أدنى للحركة يتناسب مع تذبذب السهم، وهي قراءة وصفية لما حدث وليست إشارة بحد ذاتها: ' +
     'نزول بسيولة هادئة لا يضمن أن القمة لن تتكرر، ونزول بسيولة عالية لا يؤكد تصريفًا.' +
