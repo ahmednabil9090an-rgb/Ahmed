@@ -20,7 +20,7 @@ import { scanAll, SORTS, buildRow, pickSwingOpportunities, HISTORY } from './sca
 import { studyBehavior } from './behavior.js';
 import { liquidityWaves, WAVE_READ, shortAmount } from './waves.js';
 import { isLme, LME_SYMBOL } from './lme.js';
-import { marketWeather, chaseCheck, breakdownCheck, marketDropCheck, REGIME, REGIME_HISTORY, CHASE_HISTORY, BREAKDOWN_HISTORY, MARKET_DROP } from './weather.js';
+import { marketWeather, chaseCheck, breakdownCheck, marketDropCheck, sessionClose, sessionLive, REGIME, REGIME_HISTORY, CHASE_HISTORY, BREAKDOWN_HISTORY, CLOSE_HISTORY } from './weather.js';
 import { computeFundamentals, hasInput } from './fundamentals.js';
 import { estimateFairValue } from './fairvalue.js';
 import { assessSwing, withPattern } from './swing.js';
@@ -3822,9 +3822,37 @@ function renderChaseNote() {
   if (!box) return;
   const daily = state.tf === '1d' ? state.bars : state.htf['1d']?.bars;
   renderExitNote(daily);
-  const c = /\.CA$/i.test(state.symbol) && daily ? chaseCheck(daily) : null;
-  box.hidden = !c;
+  const egx = /\.CA$/i.test(state.symbol) && daily?.length > 1;
   box.innerHTML = '';
+  box.classList.remove('radarnote');
+  if (egx && sessionClose(daily, daily.length - 1) === 'strong') {
+    const R = CLOSE_HISTORY.strong;
+    const L = daily.length - 1;
+    const live = sessionLive(daily[L].time);
+    box.hidden = false;
+    box.classList.add('radarnote');
+    box.appendChild(el('b', 'chase-title', `⚡ رادار الإقفال: السهم ${live ? 'الآن' : 'أغلق اليوم'} ${fmtPct((daily[L].close / daily[L - 1].close - 1) * 100)} عند قمة الجلسة.`));
+    box.appendChild(
+      el(
+        'p',
+        '',
+        `منذ 2022، في ${R.n} حالة أغلقت +15٪ فأكثر عند القمة، كسب من اشترى بالإغلاق نفسه ${fmtPct(R.next1)} فوق السوق في الجلسة التالية ` +
+          `(الوسيط ${fmtPct(R.med1)}، صعدت ${R.up1}٪، أسوأ عُشر ${fmtPct(R.p10)})، و${fmtPct(R.next5)} بعد 5 جلسات، وموجبة في كل سنة.`
+      )
+    );
+    box.appendChild(
+      el(
+        'p',
+        'chase-adv',
+        live
+          ? 'الميزة لمن يشتري قرب الإقفال إن ظلّ السهم عند قمته؛ ووقفك تحت قاع الجلسة. البيانات متأخرة ربع ساعة: راجع سعر السمسار.'
+          : `فاتت جلسة الشراء. الشراء غدًا: ${fmtPct(R.after.x5)} في 5 جلسات في المتوسط لكن ${R.after.up5}٪ فقط من الصفقات ربحت.`
+      )
+    );
+    return;
+  }
+  const c = egx ? chaseCheck(daily) : null;
+  box.hidden = !c;
   if (!c) return;
   const h = c.history;
   const nd = h.nextDay;
@@ -3854,7 +3882,7 @@ function renderChaseNote() {
 /* ملخص الجلسة: من لا تطارده غدًا، ومن تخرج منه                            */
 /* ------------------------------------------------------------------ */
 
-const brief = { at: 0, loading: false, chase: [], exit: [], done: 0, total: 0, lastTime: null };
+const brief = { at: 0, loading: false, radar: [], chase: [], exit: [], done: 0, total: 0, lastTime: null };
 const BRIEF_FRESH_MS = 20 * 60e3;
 
 async function loadBrief(force = false) {
@@ -3864,6 +3892,7 @@ async function loadBrief(force = false) {
   const items = MARKETS.flatMap((m) => m.items).filter((i) => /\.CA$/i.test(i.symbol) && recommendable(i.symbol));
   brief.total = items.length;
   brief.done = 0;
+  const radar = [];
   const chase = [];
   const exit = [];
   let lastTime = null;
@@ -3874,8 +3903,11 @@ async function loadBrief(force = false) {
       const bars = d?.bars;
       if (bars?.length) {
         lastTime = Math.max(lastTime || 0, bars[bars.length - 1].time);
+        const L = bars.length - 1;
+        const strong = sessionClose(bars, L) === 'strong';
+        if (strong) radar.push({ symbol: it.symbol, name: it.ar || it.symbol, ret: (bars[L].close / bars[L - 1].close - 1) * 100, time: bars[L].time });
         const c = chaseCheck(bars);
-        if (c && c.back <= 1) chase.push({ symbol: it.symbol, name: it.ar || it.symbol, ...c });
+        if (c && c.back <= 1 && !(strong && c.back === 0)) chase.push({ symbol: it.symbol, name: it.ar || it.symbol, ...c });
         const x = breakdownCheck(bars);
         if (x) exit.push({ symbol: it.symbol, name: it.ar || it.symbol, ...x });
       }
@@ -3888,9 +3920,10 @@ async function loadBrief(force = false) {
       await new Promise((r) => setTimeout(r, 0));
     }
   }
+  radar.sort((a, b) => b.ret - a.ret);
   chase.sort((a, b) => a.back - b.back || b.ret - a.ret);
   exit.sort((a, b) => a.back - b.back);
-  Object.assign(brief, { chase, exit, lastTime, at: Date.now(), loading: false });
+  Object.assign(brief, { radar, chase, exit, lastTime, at: Date.now(), loading: false });
   renderBrief();
 }
 
@@ -3912,6 +3945,31 @@ function renderBrief() {
     return;
   }
   if (weather.drop) box.appendChild(dropNote(weather.drop));
+
+  const R = CLOSE_HISTORY.strong;
+  const live = sessionLive(brief.lastTime);
+  const s0 = el('div', 'wx-sec');
+  s0.appendChild(el('h5', 'wx-h5', `⚡ رادار الإقفال: +15٪ عند قمة الجلسة (${brief.radar.length})`));
+  s0.appendChild(
+    el(
+      'p',
+      'wx-sub',
+      (live
+        ? 'الجلسة منعقدة والبيانات متأخرة ربع ساعة؛ هذه الأسهم الآن +15٪ فأكثر قرب قمة جلستها. إن أغلقت هكذا: '
+        : 'أغلقت اليوم +15٪ فأكثر عند قمة الجلسة. ') +
+        `منذ 2022 من اشترى بإغلاق الجلسة نفسها كسب في الجلسة التالية ${fmtPct(R.next1)} فوق السوق في المتوسط (الوسيط ${fmtPct(R.med1)}، وصعدت ${R.up1}٪ من المرات، ` +
+        `وأسوأ عُشر ${fmtPct(R.p10)})، وموجبة في السنوات الخمس كلها، على ${R.n} حالة. ` +
+        (live
+          ? 'القرار على سعر شاشة السمسار قبل الإقفال، والوقف تحت قاع الجلسة.'
+          : `أما الشراء غدًا: ${fmtPct(R.after.x5)} في 5 جلسات في المتوسط لكن ${R.after.up5}٪ فقط ربحت — أقرب إلى اليانصيب.`)
+    )
+  );
+  if (!brief.radar.length) s0.appendChild(el('p', 'wx-muted', live ? 'لا أسهم بهذه القوة الآن.' : 'لا أسهم أغلقت بهذه القوة اليوم.'));
+  for (const r of brief.radar) s0.appendChild(briefRow(r, `${fmtPct(r.ret)} · ${live ? 'الآن' : 'إغلاق اليوم'}`));
+  s0.appendChild(
+    el('p', 'wx-sub', `ملاحظة: من +9٪ إلى +15٪ عند القمة لم يعد فيها شيء منذ 2022 (${fmtPct(CLOSE_HISTORY.limit.next1)} في الجلسة التالية).`)
+  );
+  box.appendChild(s0);
 
   const C = CHASE_HISTORY;
   const s1 = el('div', 'wx-sec');

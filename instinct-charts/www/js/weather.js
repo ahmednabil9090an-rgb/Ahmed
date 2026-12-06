@@ -233,3 +233,60 @@ export function marketDropCheck(indexBars) {
   }
   return null;
 }
+
+/* ------------------------------------------------------------------ */
+/* 5) رادار الإقفال: إغلاق +15٪ عند قمة الجلسة                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * منذ 2022 (حدود سعرية أوسع تسمح بالصعود فوق 10٪)، لمن اشترى بإغلاق جلسة الحدث نفسها — العائد
+ * الزائد عن السوق في الجلسة التالية وبعد 5 جلسات، ونسبة صعود الجلسة التالية ووسيطها وعُشرها الأسوأ
+ * (عائد خام)، وعدد السنوات الموجبة. after: لمن اشترى بإغلاق اليوم التالي بدلًا من ذلك.
+ *   strong: أغلق +15٪ فأكثر عند قمة الجلسة — الوحيد الثابت: موجب في السنوات الخمس كلها.
+ *   limit:  أغلق +9٪ إلى 15٪ عند القمة — بلا ميزة منذ 2022 حتى لمن اشترى بالإغلاق نفسه.
+ * والفئة «صعد ثم بِيع في آخر الجلسة» لم تثبت بالتعريف المحدّد قبل الاختبار فلم تُضَف.
+ * تُعيد tools/study-edges.mjs حسابها.
+ */
+export const CLOSE_HISTORY = {
+  strong: { n: 486, next1: 3.37, next5: 5.8, up1: 58, med1: 2.0, p10: -6.6, years: 5, posYears: 5, after: { x5: 2.1, up5: 44 } },
+  limit: { n: 483, next1: -0.38, next5: -0.3, up1: 40, med1: -1.0, p10: -5.1, years: 5, posYears: 1 },
+};
+
+export const CLOSE_RULE = { strong: 0.15, limit: 0.09, atHigh: 0.9 };
+
+/** تصنيف إغلاق الجلسة i: 'strong' | 'limit' | null */
+export function sessionClose(bars, i) {
+  if (!bars || i < 1 || i >= bars.length) return null;
+  const b = bars[i];
+  const p = bars[i - 1];
+  if (!(b.close > 0) || !(p.close > 0)) return null;
+  const r = b.close / p.close - 1;
+  if (r < CLOSE_RULE.limit || r > 0.35) return null;
+  if (b.close * (b.volume || 0) < CHASE_MIN_VALUE) return null;
+  const range = b.high - b.low;
+  const pos = range > 0 ? (b.close - b.low) / range : 1;
+  if (pos < CLOSE_RULE.atHigh) return null;
+  return r >= CLOSE_RULE.strong ? 'strong' : 'limit';
+}
+
+/**
+ * هل جلسة البورصة المصرية منعقدة الآن؟ الأحد–الخميس 10:00–14:30 بتوقيت القاهرة.
+ * لا تعرف العطلات الرسمية، فيومٌ بلا شمعة اليوم يُعامل كجلسة مغلقة (انظر sessionLive).
+ */
+export function egxSessionOpen(now = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(now)
+      .map((x) => [x.type, x.value])
+  );
+  if (!['Sun', 'Mon', 'Tue', 'Wed', 'Thu'].includes(parts.weekday)) return false;
+  const m = +parts.hour * 60 + +parts.minute;
+  return m >= 600 && m < 870;
+}
+
+/** الجلسة منعقدة وآخر شمعة هي شمعة اليوم (بتوقيت القاهرة) */
+export function sessionLive(lastBarTime, now = new Date()) {
+  if (!egxSessionOpen(now) || !lastBarTime) return false;
+  const day = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(d);
+  return day(new Date(lastBarTime * 1000)) === day(now);
+}

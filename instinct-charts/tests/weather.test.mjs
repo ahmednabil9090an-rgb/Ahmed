@@ -2,7 +2,7 @@
 
 import { suite, test, assert, equal, close } from './harness.mjs';
 import { breadthHistory } from '../www/js/marketindex.js';
-import { marketWeather, chaseCheck, momentumEvent, RISK_MULT, squeezeBreak, breakdownCheck, marketDropCheck } from '../www/js/weather.js';
+import { marketWeather, chaseCheck, momentumEvent, RISK_MULT, squeezeBreak, breakdownCheck, marketDropCheck, sessionClose, egxSessionOpen, sessionLive } from '../www/js/weather.js';
 
 const DAY = 86400;
 const T0 = Date.UTC(2024, 0, 1) / 1000;
@@ -114,4 +114,29 @@ suite('طقس السوق — هبوط السوق الحاد', () => {
   });
   test('هبوط أمس يُذكر بأننا في اليوم التالي', () => equal(marketDropCheck(idx([0.01, -0.03, 0.004])).back, 1));
   test('يوم عادي', () => equal(marketDropCheck(idx([0.01, -0.01, 0.004])), null));
+});
+
+suite('طقس السوق — رادار الإقفال', () => {
+  const two = (r, pos, vol = 1e6) => {
+    const c = 10 * (1 + r);
+    const low = 10;
+    const high = low + (c - low) / pos;
+    return [
+      { time: T0, open: 10, high: 10, low: 10, close: 10, volume: vol },
+      { time: T0 + DAY, open: 10, high, low, close: c, volume: vol },
+    ];
+  };
+  test('+16٪ عند القمة = قوي', () => equal(sessionClose(two(0.16, 1), 1), 'strong'));
+  test('+10٪ عند القمة = حدّي بلا ميزة', () => equal(sessionClose(two(0.1, 1), 1), 'limit'));
+  test('+16٪ بعيدًا عن القمة لا يُعدّ', () => equal(sessionClose(two(0.16, 0.7), 1), null));
+  test('سيولة ضئيلة لا تُعدّ', () => equal(sessionClose(two(0.16, 1, 10), 1), null));
+  // الأحد 6 ديسمبر 2026: القاهرة UTC+2
+  test('الجلسة منعقدة 12 ظهرًا بتوقيت القاهرة', () => equal(egxSessionOpen(new Date('2026-12-06T10:00:00Z')), true));
+  test('مغلقة بعد 2:30', () => equal(egxSessionOpen(new Date('2026-12-06T12:45:00Z')), false));
+  test('مغلقة يوم الجمعة', () => equal(egxSessionOpen(new Date('2026-12-04T10:00:00Z')), false));
+  test('حيّة فقط إن كانت آخر شمعة شمعة اليوم', () => {
+    const now = new Date('2026-12-06T10:00:00Z');
+    equal(sessionLive(Date.UTC(2026, 11, 6, 8) / 1000, now), true);
+    equal(sessionLive(Date.UTC(2026, 11, 3, 8) / 1000, now), false);
+  });
 });

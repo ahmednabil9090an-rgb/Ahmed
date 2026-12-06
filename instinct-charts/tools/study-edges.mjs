@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import { MARKETS, MARKET_INDEX } from '../www/js/symbols.js';
 import { breadthHistory } from '../www/js/marketindex.js';
-import { momentumEvent, squeezeBreak, REGIME } from '../www/js/weather.js';
+import { momentumEvent, squeezeBreak, sessionClose, REGIME } from '../www/js/weather.js';
 import * as I from '../www/js/indicators.js';
 
 const args = process.argv.slice(2);
@@ -153,4 +153,31 @@ console.log('\n== 4) بعد جلسة هبط فيها المؤشر متساوي �
   }
   const yrs = {}; for (const d of ev) { const f = fwd(d, 1); if (f != null) (yrs[d.slice(0, 4)] ||= []).push(f); }
   console.log('  الجلسة التالية حسب السنة: ' + Object.entries(yrs).map(([y, a]) => `${y.slice(2)}:${(mean(a) * 100).toFixed(2)}(${a.length})`).join(' '));
+}
+
+/* 5) إغلاق الجلسة منذ 2022 */
+console.log('\n== 5) رادار الإقفال (الشراء بإغلاق جلسة الحدث، منذ 2022؛ after = الشراء بإغلاق اليوم التالي)');
+{
+  const res = { strong: [], limit: [] };
+  for (const { bars } of members) {
+    for (let i = 260; i < bars.length - 6; i++) {
+      const k = sessionClose(bars, i);
+      if (!k) continue;
+      const d = dayKey(bars[i].time);
+      if (d < '2022-01-01') continue;
+      const x = (h) => { const m = fwd(d, h); return m == null ? null : bars[i + h].close / bars[i].close - 1 - m; };
+      const m5 = i + 6 < bars.length ? fwd(dayKey(bars[i + 1].time), 5) : null;
+      res[k].push({ t: bars[i].time, x: x(1), x5: x(5), raw: bars[i + 1].close / bars[i].close - 1, after: m5 == null ? null : bars[i + 6].close / bars[i + 1].close - 1 - m5 });
+    }
+  }
+  for (const [k, l] of Object.entries(res)) {
+    const g = l.filter((e) => e.x != null);
+    const raw = g.map((e) => e.raw).sort((a, b) => a - b);
+    const yrs = {}; for (const e of g) (yrs[dayKey(e.t).slice(0, 4)] ||= []).push(e.x);
+    const sign = 1;
+    console.log(`  ${k.padEnd(6)} n=${g.length} التالية ${pct(mean(g.map((e) => e.x)))} (t ${byMonthT(g).toFixed(1)}) 5ج ${pct(mean(g.filter((e) => e.x5 != null).map((e) => e.x5)), 1)} صعدت ${(mean(raw.map((v) => (v > 0 ? 1 : 0))) * 100).toFixed(0)}٪ وسيط ${pct(raw[Math.floor(raw.length / 2)], 1)} العُشر الأسوأ ${pct(raw[Math.floor(raw.length * 0.1)], 1)} | سنوات في اتجاه الأثر ${Object.values(yrs).filter((a) => sign * mean(a) > 0).length}/${Object.keys(yrs).length}`);
+    console.log('      ' + Object.entries(yrs).map(([y, a]) => `${y.slice(2)}:${(mean(a) * 100).toFixed(1)}(${a.length})`).join(' '));
+    const af = g.filter((e) => e.after != null).map((e) => e.after);
+    console.log(`      after: 5ج ${pct(mean(af), 1)} موجبة ${(mean(af.map((v) => (v > 0 ? 1 : 0))) * 100).toFixed(0)}٪`);
+  }
 }
