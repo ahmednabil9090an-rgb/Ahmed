@@ -9,6 +9,8 @@ import {
   isAllowed,
   normalizeAr,
   MARKET_INDEX,
+  recommendable,
+  bankExclusionNote,
 } from './symbols.js';
 import { analyze } from './ict.js';
 import { findConfluence } from './confluence.js';
@@ -1301,7 +1303,7 @@ function opportunityRow(r) {
 function renderScanList() {
   const el = $('scan-list');
   el.innerHTML = '';
-  const rows = state.scanRows || [];
+  const rows = (state.scanRows || []).filter((r) => recommendable(r.symbol));
   const mode = state.scanMode || 'clean';
   const MODE_NAME = { clean: 'خطة نظيفة', real: 'منطقة قوية', all: 'خطة' };
   const wantBuy = $('scan-buy').checked;
@@ -1361,8 +1363,8 @@ async function runScan() {
   btn.textContent = 'جارٍ الفحص…';
   prog.hidden = false;
 
-  // المؤشر المحسوب ليس أداة تُشترى: لا يُعرض «فرصة»
-  const items = MARKETS.flatMap((m) => m.items).filter((i) => i.symbol !== MARKET_INDEX);
+  // المؤشر المحسوب ليس أداة تُشترى، والبنوك التقليدية مستبعدة بطلب المستخدم: لا تُعرض «فرصة»
+  const items = MARKETS.flatMap((m) => m.items).filter((i) => recommendable(i.symbol));
   state.scanRows = [];
 
   try {
@@ -3435,6 +3437,8 @@ function renderInvestPanel() {
   );
   box.appendChild(note);
 
+  box.appendChild(el('p', 'inv-foot-note', bankExclusionNote()));
+
   const det = el('details', 'inv-method');
   det.appendChild(el('summary', '', 'كيف رُتّبت؟'));
   det.appendChild(el('p', '', P.method));
@@ -3475,7 +3479,6 @@ function renderInvestPanel() {
     });
     box.appendChild(ul);
   }
-  box.appendChild(el('p', 'inv-foot-note', 'مستبعد بطلبك: البنك التجاري الدولي (COMI).'));
 }
 
 
@@ -3496,7 +3499,7 @@ async function loadSwingTab(force = false) {
   swingTab.progress = { done: 0, total: 1 };
   renderSwingTab();
   try {
-    const items = MARKETS.flatMap((m) => m.items).filter((i) => i.symbol !== MARKET_INDEX);
+    const items = MARKETS.flatMap((m) => m.items).filter((i) => recommendable(i.symbol));
     const rows = await scanAll(items, (sym, tf) => api.chart(sym, tf), {
       tf: '1d',
       onProgress: (done, total) => {
@@ -3614,7 +3617,8 @@ function renderSwingTab() {
   bar.appendChild(refresh);
   box.appendChild(bar);
 
-  const picks = pickSwingOpportunities(rows);
+  box.appendChild(el('p', 'inv-foot-note', bankExclusionNote()));
+  const picks = pickSwingOpportunities(rows.filter((r) => recommendable(r.symbol)));
   if (!picks.length) {
     box.appendChild(
       el('div', 'none', 'لا توجد فرصة تنفع سوينج وقريبة من الدخول الآن. هذه إجابة صحيحة لا خلل — انتظر أو افتح تبويب «الفرص» لرؤية الخطط الأبعد.')
@@ -3649,6 +3653,7 @@ async function init() {
   document.body.dataset.view = 'chart';
   buildTimeframes();
   buildIndicatorMenu();
+  { const sb = $('scan-banks'); if (sb) sb.textContent = bankExclusionNote(); }
   buildLayerToggles();
   renderMarkets();
   renderWatchlist();

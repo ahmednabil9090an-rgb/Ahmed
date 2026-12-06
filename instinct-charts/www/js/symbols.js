@@ -217,6 +217,22 @@ export const DEFAULT_WATCHLIST = [
   'HG=F',
 ];
 
+/* البنوك المدرجة: الإسلامية تبقى في الترشيحات، والتقليدية (القائمة على الفائدة) تُستبعد منها بطلب المستخدم.
+ * تبقى كلها متاحة للعرض والتحليل والمتابعة — الاستبعاد من الفرص والسوينج والاستثمار فقط. */
+export const ISLAMIC_BANKS = ['ADIB.CA', 'SAUD.CA', 'FAIT.CA'];
+export const CONVENTIONAL_BANKS = ['COMI.CA', 'HDBK.CA', 'CANA.CA', 'EXPA.CA', 'CIEB.CA'];
+export const isConventionalBank = (symbol) => CONVENTIONAL_BANKS.includes(String(symbol || '').toUpperCase());
+
+/** هل تصلح الأداة أن تُرشَّح فرصةً؟ ليس المؤشر المحسوب، ولا بنكًا تقليديًا */
+export const recommendable = (symbol) => String(symbol || '').toUpperCase() !== MARKET_INDEX && !isConventionalBank(symbol);
+
+/** نصّ قصير يوضّح الاستبعاد حيث تُعرض الترشيحات */
+export function bankExclusionNote() {
+  const names = (list) => list.map((s) => (describe(s) || {}).ar || s).join('، ');
+  return `☪️ مستبعدة بطلبك من الفرص والسوينج والاستثمار: البنوك غير الإسلامية (${names(CONVENTIONAL_BANKS)}). ` +
+    `البنوك الإسلامية باقية (${names(ISLAMIC_BANKS)}). الأسهم المستبعدة متاحة للتحليل كالعادة.`;
+}
+
 /** الأدوات المسموح بها في البحث: البورصة المصرية + الذهب والفضة والنحاس */
 export function isAllowed(symbol) {
   const s = String(symbol).toUpperCase();

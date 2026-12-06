@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { suite, test, assert, equal, close } from './harness.mjs';
 import { pickMetrics, picksAgeDays } from '../www/js/picks.js';
-import { MARKETS } from '../www/js/symbols.js';
+import { MARKETS, CONVENTIONAL_BANKS, ISLAMIC_BANKS, recommendable, isConventionalBank } from '../www/js/symbols.js';
 
 const read = (f) => JSON.parse(fs.readFileSync(new URL('../www/data/' + f, import.meta.url), 'utf8'));
 const P = read('picks.json');
@@ -11,10 +11,17 @@ const F = read('fundamentals.json');
 const known = new Set(MARKETS.flatMap((m) => m.items.map((i) => i.symbol)));
 
 suite('سلامة قائمة الترشيحات', () => {
-  test('عشرة أسهم مرتّبة 1 إلى 10 بلا تكرار', () => {
-    equal(P.picks.length, 10, 'العدد');
-    equal(P.picks.map((p) => p.rank).join(), '1,2,3,4,5,6,7,8,9,10', 'الترتيب');
-    equal(new Set(P.picks.map((p) => p.symbol)).size, 10, 'بلا تكرار');
+  test('الأسهم مرتّبة من 1 بلا فجوة ولا تكرار', () => {
+    const n = P.picks.length;
+    assert(n >= 5 && n <= 10, 'العدد ' + n);
+    equal(P.picks.map((p) => p.rank).join(), Array.from({ length: n }, (_, i) => i + 1).join(), 'الترتيب');
+    equal(new Set(P.picks.map((p) => p.symbol)).size, n, 'بلا تكرار');
+  });
+  test('لا بنك غير إسلامي في الترشيحات، وكلها مدرجة في المستبعدين بسبب', () => {
+    for (const s of CONVENTIONAL_BANKS) {
+      assert(!P.picks.some((p) => p.symbol === s), s + ' ما زال مرشّحًا');
+      assert(P.excluded.includes(s) && P.excludedWhy[s], s + ' بلا سبب استبعاد');
+    }
   });
   test('المستبعد بطلب المستخدم (البنك التجاري) غائب عن القائمة', () => {
     assert(P.excluded.includes('COMI.CA'), 'مدرج في المستبعدين');
@@ -108,5 +115,23 @@ suite('سيناريوهات السنة', () => {
       assert(known.has(r.symbol) && r.verdict && r.why.length > 40, r.symbol);
       assert(!top.has(r.symbol), r.symbol + ' مرشَّح ومراجَع معًا');
     }
+  });
+});
+
+suite('تصنيف البنوك', () => {
+  test('كل بنك مدرج في القوائم مصنّف إسلاميًا أو تقليديًا', () => {
+    const banks = MARKETS.flatMap((m) => m.items).filter((i) => /بنك|مصرف/.test(i.ar) || /\bbank\b/i.test(i.en || ''));
+    for (const b of banks) {
+      if (/Banking Technology/i.test(b.en || '')) continue; // فوري شركة مدفوعات لا بنك
+      assert(ISLAMIC_BANKS.includes(b.symbol) || CONVENTIONAL_BANKS.includes(b.symbol), b.symbol + ' غير مصنّف');
+    }
+  });
+  test('التقليدي لا يُرشَّح، والإسلامي يُرشَّح، والأسهم الأخرى كالعادة', () => {
+    equal(recommendable('HDBK.CA'), false);
+    equal(recommendable('COMI.CA'), false);
+    equal(recommendable('ADIB.CA'), true);
+    equal(recommendable('FAIT.CA'), true);
+    equal(recommendable('ORWE.CA'), true);
+    equal(isConventionalBank('cieb.ca'), true);
   });
 });
