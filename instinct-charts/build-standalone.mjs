@@ -190,6 +190,7 @@ const MODULES = [
   ['marketindex.js', read('marketindex.js')],
   ['fairvalue.js', read('fairvalue.js')],
   ['fundadata.js', read('fundadata.js')],
+  ['lme.js', read('lme.js')],
   ['picks.js', read('picks.js')],
   ['trading.js', read('trading.js')],
   ['api.js', DATA_API],

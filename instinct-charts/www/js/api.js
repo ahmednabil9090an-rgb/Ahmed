@@ -22,6 +22,7 @@ import {
   createCache,
 } from './provider.js';
 import { fetchEgxSnapshotNative, appendTodayBar, isEgx, bareSymbol } from './egxlive.js';
+import { isLme, lmeYearUrl, parseWestmetall, mergeRows, lmeSeries, lmeYearsFor } from './lme.js';
 
 export const isNative = !!(
   window.Capacitor &&
@@ -111,6 +112,39 @@ async function nativeGetJson(url) {
   return typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
 }
 
+/** نص صفحة عبر شبكة النظام — جداول أسعار LME صفحات HTML لا JSON */
+async function nativeGetText(url) {
+  const { CapacitorHttp } = window.Capacitor.Plugins;
+  const res = await CapacitorHttp.get({
+    url,
+    headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,*/*' },
+    responseType: 'text',
+    readTimeout: 20000,
+    connectTimeout: 15000,
+  });
+  if (res.status >= 400) throw new Error('HTTP ' + res.status);
+  return typeof res.data === 'string' ? res.data : String(res.data || '');
+}
+
+/* على الهاتف: جداول LME السنوية تُجلب مباشرة، والسنوات الماضية تُحفظ يومًا */
+const lmeYears = new Map();
+async function lmeNative(tf) {
+  const nowY = new Date().getUTCFullYear();
+  const lists = [];
+  for (const y of lmeYearsFor(tf, nowY)) {
+    const hit = lmeYears.get(y);
+    const ttl = y === nowY ? 30 * 60e3 : 24 * 3600e3;
+    if (hit && Date.now() - hit.at < ttl) {
+      lists.push(hit.rows);
+      continue;
+    }
+    const rows = parseWestmetall(await nativeGetText(lmeYearUrl(y)));
+    lmeYears.set(y, { at: Date.now(), rows });
+    lists.push(rows);
+  }
+  return lmeSeries(mergeRows(lists), tf);
+}
+
 async function webGetJson(url) {
   const res = await fetch(url);
   const data = await res.json().catch(() => ({ error: 'رد غير صالح' }));
@@ -144,7 +178,9 @@ async function series(symbol, tf) {
   const conf = TF[tf] || TF['1d'];
   try {
     let data;
-    if (isNative) {
+    if (isNative && isLme(symbol)) {
+      data = await lmeNative(tf);
+    } else if (isNative) {
       data = normalizeChart(await getJson(chartUrl(symbol, tf)));
 
       /* على الهاتف لا يمرّ الطلب بخادمنا، فإلحاق جلسة اليوم يجري هنا

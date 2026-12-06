@@ -1114,6 +1114,18 @@ button.wide {
 .wv-row.muted { color: var(--muted); }
 .wv-read { font-size: 10.5px; color: var(--muted); margin-top: 3px; line-height: 1.6; }
 
+/* ============ بيانات بورصة لندن للمعادن ============ */
+.lme { display: flex; flex-direction: column; gap: 8px; }
+.lme-date { font-size: 11px; color: var(--muted); }
+.lme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.lme-cell { background: var(--panel-2); border-radius: 8px; padding: 7px 9px; display: flex; flex-direction: column; gap: 2px; }
+.lme-cell .k { font-size: 10.5px; color: var(--muted); }
+.lme-cell .v { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lme-cell .v.up { color: #17b26a; }
+.lme-cell .v.down { color: #e5484d; }
+.lme-read { background: var(--panel-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; line-height: 1.7; }
+.lme-read span { color: var(--muted); }
+
 .hint {
   font-size: 10.5px;
   color: var(--muted);

@@ -29,6 +29,7 @@ import {
 } from './www/js/provider.js';
 import { fetchEgxSnapshot, appendTodayBar, isEgx, bareSymbol } from './www/js/egxlive.js';
 import { MARKETS, MARKET_INDEX } from './www/js/symbols.js';
+import { isLme, lmeYearUrl, parseWestmetall, mergeRows, lmeSeries, lmeYearsFor } from './www/js/lme.js';
 import { buildEqualWeightIndex, ANCHOR_TIME } from './www/js/marketindex.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -146,7 +147,53 @@ function marketIndexSeries() {
   };
 }
 
+/* ------------------------------------------------------------------ */
+/* نحاس بورصة لندن للمعادن — أسعار رسمية يومية من جداول سنوية           */
+/* ------------------------------------------------------------------ */
+
+async function fetchText(url, tries = 3) {
+  let lastErr = null;
+  for (let attempt = 0; attempt < tries; attempt++) {
+    try {
+      const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,*/*' } });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.text();
+    } catch (err) {
+      lastErr = err;
+      await sleep(400 * Math.pow(2, attempt));
+    }
+  }
+  throw lastErr || new Error('فشل الجلب');
+}
+
+// السنوات الماضية لا تتغيّر فتُحفظ يومًا، والسنة الجارية نصف ساعة
+const lmeYears = new Map();
+async function lmeYear(y) {
+  const nowY = new Date().getUTCFullYear();
+  const hit = lmeYears.get(y);
+  const ttl = y === nowY ? 30 * 60e3 : 24 * 3600e3;
+  if (hit && Date.now() - hit.at < ttl) return hit.rows;
+  const rows = parseWestmetall(await fetchText(lmeYearUrl(y)));
+  lmeYears.set(y, { at: Date.now(), rows });
+  return rows;
+}
+
+async function getLme(tf) {
+  const key = `c:LME:${tf}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const years = lmeYearsFor(tf);
+  const lists = [];
+  for (let i = 0; i < years.length; i += 4) {
+    lists.push(...(await Promise.all(years.slice(i, i + 4).map(lmeYear))));
+  }
+  const data = lmeSeries(mergeRows(lists), tf);
+  cache.set(key, data, 10 * 60e3);
+  return data;
+}
+
 async function getSeries(symbol, tf) {
+  if (isLme(symbol)) return getLme(tf);
   if (String(symbol).toUpperCase() === MARKET_INDEX) {
     const d = marketIndexSeries();
     if (!d) throw new Error('المؤشر قيد البناء من أسهم السوق — أعد المحاولة بعد دقيقة');

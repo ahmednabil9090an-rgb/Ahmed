@@ -165,8 +165,10 @@ export const MARKETS = [
     items: [
       { symbol: 'GC=F', ar: 'الذهب', en: 'Gold' },
       { symbol: 'SI=F', ar: 'الفضة', en: 'Silver' },
+      { symbol: 'LME-CU', ar: 'النحاس — بورصة لندن للمعادن LME', en: 'LME Copper 3-month' },
       { symbol: 'HG=F', ar: 'النحاس — كومكس', en: 'Copper COMEX' },
-      { symbol: 'COPA.L', ar: 'النحاس — بورصة لندن', en: 'WisdomTree Copper (LSE)' },
+      // ليس سعر النحاس في بورصة لندن للمعادن: صندوق متداول في بورصة لندن للأسهم يتبع عقود كومكس
+      { symbol: 'COPA.L', ar: 'صندوق النحاس WisdomTree (لندن للأسهم)', en: 'WisdomTree Copper ETC (LSE)' },
     ],
   },
 ];
@@ -211,11 +213,12 @@ export const DEFAULT_WATCHLIST = [
   'EGAL.CA',
   'GC=F',
   'SI=F',
+  'LME-CU',
   'HG=F',
 ];
 
 /** الأدوات المسموح بها في البحث: البورصة المصرية + الذهب والفضة والنحاس */
 export function isAllowed(symbol) {
   const s = String(symbol).toUpperCase();
-  return s.endsWith('.CA') || ['GC=F', 'SI=F', 'HG=F', 'COPA.L', MARKET_INDEX].includes(s);
+  return s.endsWith('.CA') || ['GC=F', 'SI=F', 'HG=F', 'LME-CU', 'COPA.L', MARKET_INDEX].includes(s);
 }

@@ -17,6 +17,7 @@ import { backtestPlan, proximityLabel, MIN_SAMPLE } from './backtest.js';
 import { scanAll, SORTS, buildRow, pickSwingOpportunities, HISTORY } from './scanner.js';
 import { studyBehavior } from './behavior.js';
 import { liquidityWaves, WAVE_READ, shortAmount } from './waves.js';
+import { isLme, LME_SYMBOL } from './lme.js';
 import { computeFundamentals, hasInput } from './fundamentals.js';
 import { estimateFairValue } from './fairvalue.js';
 import { assessSwing, withPattern } from './swing.js';
@@ -135,7 +136,20 @@ const state = {
   scanRows: [],
   scanMode: 'clean',
   theme: load('theme', 'dark'),
-  watchlist: load('watchlist', DEFAULT_WATCHLIST),
+  watchlist: (() => {
+    const w = load('watchlist', DEFAULT_WATCHLIST);
+    /* نحاس لندن أُضيف بعد أن حفظ المستخدمون قوائمهم، فيُضاف لهم مرة واحدة بجوار نحاس كومكس.
+     * لو حذفه المستخدم بعدها لا يعود. */
+    if (!load('watch:lmeAdded', false)) {
+      if (!w.includes(LME_SYMBOL)) {
+        const at = w.indexOf('HG=F');
+        at >= 0 ? w.splice(at, 0, LME_SYMBOL) : w.push(LME_SYMBOL);
+        save('watchlist', w);
+      }
+      save('watch:lmeAdded', true);
+    }
+    return w;
+  })(),
   lastPrice: null,
   loading: false,
 };
@@ -583,11 +597,17 @@ function renderHeader() {
     chEl.textContent = '';
   }
 
-  $('sym-meta').textContent = [m.exchange, m.currency].filter(Boolean).join(' · ');
+  $('sym-meta').textContent = [m.exchange, m.unit ? `${m.currency}/${m.unit}` : m.currency]
+    .filter(Boolean)
+    .join(' · ');
 
   // تنبيهات عن جودة البيانات: دقّة أقل من المطلوبة، أو نسخة مخزّنة بلا اتصال
   const notes = [];
   if (m.resolutionNote) notes.push('⚠️ ' + m.resolutionNote);
+  else if (m.officialOnly && m.lastBarTime) {
+    const d = new Date(m.lastBarTime * 1000).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' });
+    notes.push(`ℹ️ سعر LME الرسمي للثلاثة أشهر — آخر سعر منشور ${d}، ولا تنشر البورصة أسعارًا في العطلات ونهاية الأسبوع`);
+  }
   if (state.offline) {
     const ago = state.cachedAt ? new Date(state.cachedAt).toLocaleString('ar-EG') : '';
     notes.push(`📴 لا يوجد اتصال — بيانات مخزّنة${ago ? ' من ' + ago : ''}`);
@@ -1753,12 +1773,74 @@ function saveFunda(symbol, rec) {
   save(FUNDA_KEY, all);
 }
 
+/** بيانات بورصة لندن للمعادن: المخزون، وفرق سعر الكاش عن الثلاثة أشهر */
+function renderLmePanel(box) {
+  const L = state.meta?.lme;
+  if (!L) {
+    box.appendChild(el('div', 'none', 'بيانات مخزون LME غير متاحة الآن.'));
+    return;
+  }
+  const n0 = (v) => (v == null ? '—' : Math.round(v).toLocaleString('en-US'));
+  const p1 = (v) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(0)}٪`);
+  const card = el('div', 'lme');
+  card.appendChild(
+    el('div', 'lme-date', 'آخر أسعار رسمية: ' + new Date(L.date * 1000).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }))
+  );
+  const grid = el('div', 'lme-grid');
+  const cell = (k, v, cls) => {
+    const c = el('div', 'lme-cell');
+    c.append(el('span', 'k', k), el('span', 'v ' + (cls || ''), v));
+    grid.appendChild(c);
+  };
+  cell('الثلاثة أشهر (3M)', n0(L.m3) + ' دولار للطن');
+  cell('الكاش (فوري)', n0(L.cash) + ' دولار للطن');
+  cell('مخزون LME', n0(L.stock) + ' طن');
+  cell('المخزون خلال 20 جلسة', p1(L.stock20Pct), L.stock20Pct > 0 ? 'down' : L.stock20Pct < 0 ? 'up' : '');
+  cell('المخزون منذ أول السنة', p1(L.stockYtdPct), L.stockYtdPct > 0 ? 'down' : L.stockYtdPct < 0 ? 'up' : '');
+  card.appendChild(grid);
+
+  if (L.spread != null) {
+    const back = L.spread > 0;
+    const v = el('div', 'lme-read');
+    v.append(
+      el('b', '', `الكاش ${back ? 'أغلى' : 'أرخص'} من الثلاثة أشهر بـ ${n0(Math.abs(L.spread))} دولار — ${back ? 'باكورديشن' : 'كونتانجو'}`),
+      el(
+        'span',
+        '',
+        back
+          ? 'المشترون يدفعون زيادة للتسليم الفوري، وهي علامة شحّ في المعروض الحاضر.'
+          : 'التسليم الفوري أرخص من الآجل، وهي الحالة المعتادة حين يكون المعروض مريحًا.'
+      )
+    );
+    card.appendChild(v);
+  }
+  if (L.stockYtdPct != null) {
+    const up = L.stockYtdPct > 0;
+    card.appendChild(
+      el(
+        'p',
+        'hint',
+        `المخزون ${up ? 'زاد' : 'قلّ'} ${Math.abs(L.stockYtdPct).toFixed(0)}٪ منذ أول السنة (${n0(L.stockYearStart)} ← ${n0(L.stock)} طن). ` +
+          'زيادة المخزون تعني معروضًا متاحًا أكثر وتضغط على السعر عادةً، ونقصه يدعمه — قراءة عامة تتأثر أيضًا بنقل المعدن بين البورصات، لا قاعدة.'
+      )
+    );
+  }
+  card.appendChild(el('p', 'hint', 'المصدر: جداول Westmetall لأسعار LME الرسمية.'));
+  box.appendChild(card);
+}
+
 function renderFundaPanel() {
   const el = $('an-funda');
   el.innerHTML = '';
   const sym = state.symbol;
   const rec = fundaFor(sym);
   const price = state.lastPrice ?? state.bars[state.bars.length - 1]?.close ?? null;
+
+  /* نحاس لندن: بدل القوائم المالية بيانات البورصة نفسها — المخزون وفرق الفوري عن الآجل */
+  if (isLme(sym)) {
+    renderLmePanel(el);
+    return;
+  }
 
   /* المعادن لا قوائم مالية لها، فالقسم كله لا يعنيها */
   if (/=F$/.test(sym) || sym === 'COPA.L') {
