@@ -18,6 +18,8 @@
  * وتهبط الصغار يرتفع الرسمي وينخفض هذا — وكلاهما صادق فيما يقيسه.
  */
 
+import { ema } from './indicators.js';
+
 /** أساس المؤشر: رقم اصطلاحي لا معنى له إلا كنقطة بداية */
 export const BASE = 1000;
 
@@ -133,6 +135,34 @@ export function buildEqualWeightIndex(seriesList, { minMembers = 5, anchorTime =
     from: out[0].time,
     to: out[out.length - 1].time,
   };
+}
+
+/**
+ * تاريخ اتّساع السوق: في كل جلسة، نسبة الأسهم المغلقة فوق متوسطها الأسّي 50 جلسة.
+ * هو مقياس «طقس السوق» (weather.js) بالتعريف نفسه الذي اختُبر به، ولا يُعدّ السهم
+ * قبل 60 جلسة من تاريخه حتى يستقرّ متوسطه.
+ * @returns [[time, pct, n]] لآخر keep جلسة، n = عدد الأسهم المحسوبة فيها
+ */
+export function breadthHistory(seriesList, { period = 50, warmup = 60, minMembers = 20, keep = 400 } = {}) {
+  const byTime = new Map();
+  for (const s of seriesList || []) {
+    const bars = s?.bars;
+    if (!bars || bars.length <= warmup) continue;
+    const e = ema(bars.map((b) => b.close), period);
+    for (let i = warmup; i < bars.length; i++) {
+      const c = bars[i].close;
+      if (!(c > 0) || e[i] == null) continue;
+      let slot = byTime.get(bars[i].time);
+      if (!slot) byTime.set(bars[i].time, (slot = [0, 0]));
+      slot[1]++;
+      if (c > e[i]) slot[0]++;
+    }
+  }
+  return [...byTime.entries()]
+    .filter(([, s]) => s[1] >= minMembers)
+    .sort((a, b) => a[0] - b[0])
+    .slice(-keep)
+    .map(([t, [above, n]]) => [t, +((above / n) * 100).toFixed(1), n]);
 }
 
 /**

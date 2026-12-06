@@ -30,7 +30,7 @@ import {
 import { fetchEgxSnapshot, appendTodayBar, isEgx, bareSymbol } from './www/js/egxlive.js';
 import { MARKETS, MARKET_INDEX } from './www/js/symbols.js';
 import { isLme, lmeYearUrl, parseWestmetall, mergeRows, lmeSeries, lmeYearsFor } from './www/js/lme.js';
-import { buildEqualWeightIndex, ANCHOR_TIME } from './www/js/marketindex.js';
+import { buildEqualWeightIndex, breadthHistory, ANCHOR_TIME } from './www/js/marketindex.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, 'www');
@@ -115,7 +115,7 @@ async function buildMarketIndex() {
   }
   const idx = buildEqualWeightIndex(members, { anchorTime: ANCHOR_TIME });
   if (!idx.ok) throw new Error(idx.reason);
-  indexState = { bars: idx.bars, at: Date.now(), symbols: idx.symbols, building: false };
+  indexState = { bars: idx.bars, at: Date.now(), symbols: idx.symbols, breadth: breadthHistory(members), building: false };
   return indexState;
 }
 
@@ -140,6 +140,7 @@ function marketIndexSeries() {
       price: last.close,
       changePercent: prev ? ((last.close - prev.close) / prev.close) * 100 : null,
       computed: true,
+      breadth: indexState.breadth,
       note: `محسوب من ${indexState.symbols} سهمًا — ليس مؤشر البورصة الرسمي`,
     },
     bars,

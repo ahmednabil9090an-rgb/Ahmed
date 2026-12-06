@@ -272,6 +272,7 @@ button.wide {
 /* ============ الشريط الجانبي ============ */
 .tabs {
   display: flex;
+  flex: none; /* لا ينضغط الشريط حين تطول محتويات التبويب */
   overflow-x: auto;
   scrollbar-width: none;
   border-bottom: 1px solid var(--line);
@@ -2335,3 +2336,33 @@ body.chart-max .chart-area {
 .swp-risk .up { color: var(--up); }
 .swp-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .swp-prog-txt { font-size: 10.5px; color: var(--muted); }
+
+/* ---------- طقس السوق ---------- */
+.weather { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 10px 12px; margin: 0 0 10px; display: flex; flex-direction: column; gap: 8px; }
+.weather.compact { margin-bottom: 12px; }
+.wx-title { margin: 0; font-size: 13.5px; }
+.wx-h5 { margin: 0 0 4px; font-size: 12px; color: var(--text); font-weight: 600; }
+.wx-sec { display: flex; flex-direction: column; gap: 4px; }
+.wx-sec + .wx-sec { border-top: 1px dashed var(--line); padding-top: 8px; }
+.wx-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.wx-badge { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); }
+.wx-badge.good { color: var(--up); border-color: color-mix(in srgb, var(--up) 45%, transparent); background: color-mix(in srgb, var(--up) 12%, transparent); }
+.wx-badge.bad { color: var(--down); border-color: color-mix(in srgb, var(--down) 45%, transparent); background: color-mix(in srgb, var(--down) 12%, transparent); }
+.wx-num { font-size: 18px; font-variant-numeric: tabular-nums; }
+.wx-sub, .wx-hist, .wx-muted { margin: 0; font-size: 11px; line-height: 1.75; color: var(--muted); }
+.wx-adv { margin: 0; font-size: 12px; line-height: 1.75; }
+.wx-mult { display: inline-block; margin-inline-start: 4px; padding: 0 7px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); font-weight: 700; font-size: 11.5px; }
+.wx-foot { border-top: 1px dashed var(--line); padding-top: 7px; }
+.wx-more summary { cursor: pointer; font-size: 11.5px; color: var(--accent); margin: 2px 0; }
+.wx-more[open] summary { margin-bottom: 4px; }
+.wx-more .wx-hist + .wx-hist { margin-top: 4px; }
+.wx-spark { width: 100%; max-width: 520px; direction: ltr; }
+.wx-spark svg { width: 100%; height: auto; display: block; overflow: visible; }
+.wx-line { fill: none; stroke: var(--accent); stroke-width: 1.8; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.wx-ref { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.wx-reflbl { fill: var(--muted); font-size: 9px; }
+.wx-dot { fill: var(--accent); }
+.wx-calc { color: var(--text) !important; background: var(--panel-2); border-radius: 8px; padding: 6px 8px; }
+.chasewarn { font-size: 11.5px; line-height: 1.75; color: var(--text); background: color-mix(in srgb, var(--gold) 13%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent); border-radius: 9px; padding: 8px 10px; margin: 6px 0 0; }
+.chasewarn p { margin: 4px 0 0; }
+.chasewarn .chase-adv { font-weight: 600; }

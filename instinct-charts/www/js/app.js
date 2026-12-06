@@ -20,6 +20,7 @@ import { scanAll, SORTS, buildRow, pickSwingOpportunities, HISTORY } from './sca
 import { studyBehavior } from './behavior.js';
 import { liquidityWaves, WAVE_READ, shortAmount } from './waves.js';
 import { isLme, LME_SYMBOL } from './lme.js';
+import { marketWeather, chaseCheck, REGIME, REGIME_HISTORY } from './weather.js';
 import { computeFundamentals, hasInput } from './fundamentals.js';
 import { estimateFairValue } from './fairvalue.js';
 import { assessSwing, withPattern } from './swing.js';
@@ -680,6 +681,7 @@ function recompute(bars, { light = false } = {}) {
   if (!light) computeSwing();
   drawAnalysisLayers();
   renderAnalysisPanel();
+  renderChaseNote();
   if (!light) drawIndicators();
 }
 
@@ -2256,6 +2258,10 @@ function renderTradesPanel() {
     calcInput('عمولة الجانب', 'feePct', state.tradeSettings, { unit: '٪ تقديرية' })
   );
   box.appendChild(g1);
+  const wx = el('p', 'calc-hint wx-calc');
+  wx.id = 'calc-weather';
+  wx.hidden = true;
+  box.appendChild(wx);
   const g2 = el('div', 'calc-grid');
   g2.append(calcInput('الدخول', 'entry', c), calcInput('الوقف', 'stop', c), calcInput('الهدف 1', 't1', c), calcInput('الهدف 2', 't2', c));
   box.appendChild(g2);
@@ -2273,6 +2279,7 @@ function renderTradesPanel() {
   box.lastChild.id = 'calc-result';
   box.appendChild(el('p', 'calc-hint', 'العمولة 0.2٪ للجانب افتراض تقريبي: عدّلها حسب شركة السمسرة. ليست توصية؛ القرار قرارك.'));
   renderCalcResult();
+  renderWeatherCalcLine();
   renderOpenTrades();
   renderTradeStats();
 }
@@ -3565,6 +3572,10 @@ function renderSwingTab() {
   if (!box) return;
   swingTab.rendered = true;
   box.innerHTML = '';
+  const wx = el('div', 'weather compact');
+  wx.id = 'weather-swing';
+  box.appendChild(wx);
+  renderWeather(wx, { compact: true });
   box.appendChild(el('h4', 'inv-title', '🎯 أفضل 10 فرص سوينج قريبة من الشراء'));
 
   const note = el('div', 'inv-note');
@@ -3634,6 +3645,170 @@ function renderSwingTab() {
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* طقس السوق: اتّساع السوق وتحذير المطاردة                                 */
+/* ------------------------------------------------------------------ */
+
+const weather = { market: null, at: 0, pending: null };
+
+function loadWeather(force = false) {
+  if (weather.pending) return weather.pending;
+  const fresh = weather.at && Date.now() - weather.at < 10 * 60e3 && weather.market?.ok;
+  if (fresh && !force) return Promise.resolve();
+  weather.pending = (async () => {
+    const idx = await api.chart(MARKET_INDEX, '1d').catch((e) => ({ error: String(e.message || e) }));
+    weather.market = idx?.meta?.breadth
+      ? marketWeather(idx.meta.breadth)
+      : { ok: false, reason: idx?.error || 'اتّساع السوق يُحسب من أسهم السوق كلها، وهو غير متاح بعد.' };
+    weather.at = Date.now();
+  })()
+    .catch(() => {})
+    .finally(() => {
+      weather.pending = null;
+      if (!weather.at) weather.at = Date.now(); // لا إعادة محاولة فورية بلا نهاية
+      renderWeatherAll();
+    });
+  return weather.pending;
+}
+
+const wxR = (r) => `⁦${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(2)}⁩`;
+const wxDate = (t) => new Date(t * 1000).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' });
+
+/** خط صغير لسلسلة [[time, value]] مع خطوط أفقية مرجعية */
+function miniLine(series, { lines = [], min = null, max = null, cls = '' } = {}) {
+  const W = 300, H = 56, P = 3;
+  const vals = series.map((r) => r[1]);
+  const lo = min ?? Math.min(...vals, ...lines);
+  const hi = max ?? Math.max(...vals, ...lines);
+  const span = hi - lo || 1;
+  const x = (i) => P + (i / Math.max(1, series.length - 1)) * (W - 2 * P);
+  const y = (v) => H - P - ((v - lo) / span) * (H - 2 * P);
+  const pts = vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const refs = lines
+    .map((v) => `<line x1="${P}" x2="${W - P}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="wx-ref"/>` +
+      `<text x="${W - P}" y="${(y(v) - 2).toFixed(1)}" class="wx-reflbl" text-anchor="end">${v}٪</text>`)
+    .join('');
+  const last = vals.length ? `<circle cx="${x(vals.length - 1).toFixed(1)}" cy="${y(vals[vals.length - 1]).toFixed(1)}" r="3" class="wx-dot"/>` : '';
+  const box = el('div', 'wx-spark ' + cls);
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-hidden="true">${refs}<polyline points="${pts}" class="wx-line"/>${last}</svg>`;
+  return box;
+}
+
+function renderWeather(box, { compact = false } = {}) {
+  if (!box) return;
+  box.innerHTML = '';
+  box.appendChild(el('h4', 'wx-title', '🌦️ طقس السوق — قبل ما تفتح صفقة'));
+  if (!weather.at) {
+    box.appendChild(el('p', 'wx-muted', 'جارٍ القياس من أسهم السوق كلها…'));
+    loadWeather();
+    return;
+  }
+
+  /* 1) اتّساع السوق */
+  const m = weather.market;
+  const s1 = el('div', 'wx-sec');
+  if (m?.ok) {
+    const top = el('div', 'wx-row');
+    top.append(el('span', 'wx-badge ' + m.tone, m.label), el('b', 'wx-num', `${Math.round(m.pct)}٪`));
+    s1.appendChild(top);
+    s1.appendChild(
+      el('p', 'wx-sub', `من الأسهم فوق متوسط 50 جلسة، وكانت ${Math.round(m.ago)}٪ قبل 20 جلسة · ${m.members} سهمًا · ${wxDate(m.time)}`)
+    );
+    if (!compact) s1.appendChild(miniLine(m.series, { lines: [REGIME.weak, REGIME.strong], min: 0, max: 100 }));
+    const adv = el('p', 'wx-adv');
+    adv.innerHTML = `<b>المقترح:</b> ${m.advice} <span class="wx-mult">المخاطرة ×${m.riskMult}</span>`;
+    s1.appendChild(adv);
+    if (!compact) {
+      const h = m.history;
+      const more = el('details', 'wx-more');
+      more.appendChild(el('summary', '', 'ماذا حدث تاريخيًا في سوق مثل اليوم؟'));
+      s1.appendChild(more);
+      more.appendChild(
+        el(
+          'p',
+          'wx-hist',
+          `ماذا حدث تاريخيًا في سوق ${m.levelLabel}؟ صفقات خطة التطبيق ربحت ${h.win}٪ منها وضُرب وقف ${h.stop}٪، ` +
+            `ومتوسطها ${wxR(h.r)} من المخاطرة (${h.trades.toLocaleString('en-US')} صفقة). ` +
+            `والسوق نفسه بعد 20 جلسة: ${fmtPct(h.market20)} في المتوسط، وصعد في ${h.upShare}٪ من المرات.`
+        )
+      );
+    }
+  } else {
+    s1.appendChild(el('p', 'wx-muted', m?.reason || 'اتّساع السوق غير متاح.'));
+  }
+  box.appendChild(s1);
+
+  if (!compact) {
+    const C = REGIME_HISTORY.cleanOk;
+    const foot = el('details', 'wx-more wx-foot');
+    foot.appendChild(el('summary', '', 'صراحةً: هل يكفي هذا للربح؟'));
+    box.appendChild(foot);
+    foot.appendChild(
+      el(
+        'p',
+        'wx-hist',
+        `صراحةً: متوسط خطط التطبيق خاسر في كل الحالات، والطقس الجيد ينقص الخسارة ولا يخلق ربحًا. ` +
+          `الشيء الوحيد الذي كان موجبًا: «الأنظف» حين يكون الاتّساع 40٪ فأكثر — ${wxR(C.r)} من المخاطرة على ${C.n.toLocaleString('en-US')} صفقة، ميزة صغيرة لا آلة ربح. ` +
+          `واختُبرت أفكار لم تنجح فلم تُضَف: الزخم والقوة النسبية بين الأسهم، ونسبة سيولة النزول إلى الصعود.`
+      )
+    );
+  }
+}
+
+function renderWeatherCalcLine() {
+  const line = $('calc-weather');
+  if (!line) return;
+  const m = weather.market;
+  if (!m?.ok) {
+    line.hidden = true;
+    return;
+  }
+  const base = +state.tradeSettings.riskPct || 0;
+  line.hidden = false;
+  line.innerHTML =
+    `🌦️ طقس السوق: <b>${m.label}</b> (${Math.round(m.pct)}٪ من الأسهم فوق متوسط 50). ` +
+    `المخاطرة المقترحة ×${m.riskMult} = <b>${(base * m.riskMult).toFixed(2)}٪</b> بدل ${base}٪.`;
+}
+
+function renderWeatherAll() {
+  renderWeather($('weather-scan'));
+  renderWeather($('weather-swing'), { compact: true });
+  renderWeatherCalcLine();
+}
+
+/** تحذير شراء سهم تحرّك بالفعل: الميزة في جلسة الحدث، لا في اليوم التالي */
+function renderChaseNote() {
+  const box = $('an-chase');
+  if (!box) return;
+  const daily = state.tf === '1d' ? state.bars : state.htf['1d']?.bars;
+  const c = /\.CA$/i.test(state.symbol) && daily ? chaseCheck(daily) : null;
+  box.hidden = !c;
+  box.innerHTML = '';
+  if (!c) return;
+  const h = c.history;
+  const nd = h.nextDay;
+  box.appendChild(el('b', 'chase-title', `🏃 انتبه للمطاردة: السهم ${c.what} ${c.when}.`));
+  box.appendChild(
+    el(
+      'p',
+      '',
+      `في ${h.n.toLocaleString('en-US')} حالة مماثلة في البورصة المصرية، التفوّق على السوق حدث في جلسة الحدث والتي تليها ` +
+        `(${fmtPct(h.day1)} فوق السوق في اليوم التالي). أما من اشترى بإغلاق اليوم التالي فأخذ متوسط السوق تقريبًا: ` +
+        `${fmtPct(nd.excess)} عنه بعد 10 جلسات، وربحت ${nd.win}٪ فقط من صفقاته، ووسيطها ${fmtPct(nd.median)}، ` +
+        `ومتوسطها الموجب (${fmtPct(nd.avg)}) جاء من قلّة ربحت كثيرًا ومن صعود السوق نفسه. وفي ${h.recent}.`
+    )
+  );
+  box.appendChild(
+    el(
+      'p',
+      'chase-adv',
+      c.back === 0
+        ? 'إن فاتتك الجلسة فلا تطارده غدًا؛ انتظر رجوعه إلى منطقة دخول في خطته، ووقفك تحت قاع جلسة الحدث.'
+        : 'أنت الآن في اليوم التالي أو بعده: الشراء هنا تاريخيًا = السوق بمخاطرة أعلى. انتظر رجوعًا إلى منطقة دخول.'
+    )
+  );
+}
+
 async function init() {
   // منفذ تشخيص: يسهّل فحص حالة الرسم من أدوات المطوّر
   window.bolbol = { cm, state, focusBars };
@@ -3666,11 +3841,13 @@ async function init() {
   loadSymbol();
   refreshQuotes();
   loadFunda();
+  loadWeather();
 
   // تحديث دوري
   setInterval(() => {
     if (!replay.active && !document.hidden) {
       refreshQuotes();
+      loadWeather();
       api
         .chart(state.symbol, state.tf)
         .then((d) => {

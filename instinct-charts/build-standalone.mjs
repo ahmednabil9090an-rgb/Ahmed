@@ -188,6 +188,7 @@ const MODULES = [
   ['symbols.js', read('symbols.js')],
   ['packbars.js', read('packbars.js')],
   ['marketindex.js', read('marketindex.js')],
+  ['weather.js', read('weather.js')],
   ['fairvalue.js', read('fairvalue.js')],
   ['fundadata.js', read('fundadata.js')],
   ['lme.js', read('lme.js')],
@@ -218,7 +219,7 @@ const bundled = MODULES.map(([n, src]) => bundleModule(n, src)).join('\n\n');
 
 const { MARKETS, MARKET_INDEX } = await import(path.join(WWW, 'js', 'symbols.js'));
 const { packBars, unpackBars, assertRoundTrip } = await import(path.join(WWW, 'js', 'packbars.js'));
-const { buildEqualWeightIndex, ANCHOR_TIME } = await import(path.join(WWW, 'js', 'marketindex.js'));
+const { buildEqualWeightIndex, breadthHistory, ANCHOR_TIME } = await import(path.join(WWW, 'js', 'marketindex.js'));
 // المؤشر محسوب لا مجلوب، فيُستثنى من دورة الجلب
 const symbols = MARKETS.flatMap((m) => m.items.map((i) => i.symbol))
   .filter((s) => s !== MARKET_INDEX);
@@ -310,6 +311,8 @@ console.log(`تم: ${fetched} سلسلة، فشل ${failed}`);
       changePercent: prevB ? ((lastB.close - prevB.close) / prevB.close) * 100 : null,
       computed: true,
       members: idx.members,
+      // اتّساع السوق جلسةً بجلسة: مقياس «طقس السوق»
+      breadth: breadthHistory(members),
       note: 'محسوب من ' + idx.symbols + ' سهمًا في هذه القائمة — ليس مؤشر البورصة الرسمي',
     };
     series[`${MARKET_INDEX}|1d`] = JSON.stringify({ m: meta, p: packBars(bars) });
