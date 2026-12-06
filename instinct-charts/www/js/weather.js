@@ -155,3 +155,81 @@ export function chaseCheck(bars) {
   }
   return null;
 }
+
+/* ------------------------------------------------------------------ */
+/* 3) الكسر بعد الانضغاط — إشارة خروج لمن يملك السهم                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * سهم ضاق مداه (أضيق مدى 20 جلسة في 120 جلسة) ثم أغلق تحت قاع ذلك المدى: تخلّف عن السوق بعدها،
+ * وكان سالبًا في 7 سنوات من 9. والاختراق لأعلى من الانضغاط يتفوّق في الجلسة التالية فقط ثم يذوب،
+ * فليس إشارة شراء. الأرقام: العائد الزائد عن السوق بعد 5 و10 و20 جلسة.
+ */
+export const BREAKDOWN_HISTORY = { n: 567, x5: -0.47, x10: -0.67, x20: -0.79, negYears: 7, years: 9 };
+
+const MIN_VALUE20 = 1e6; // متوسط قيمة التداول 20 جلسة، كما في الدراسة
+const RANGE_N = 20;
+const SQUEEZE_LOOKBACK = 120;
+
+function range20(bars, k) {
+  let hi = -Infinity;
+  let lo = Infinity;
+  for (let j = k - RANGE_N + 1; j <= k; j++) {
+    hi = Math.max(hi, bars[j].high);
+    lo = Math.min(lo, bars[j].low);
+  }
+  return { hi, lo, width: (hi - lo) / bars[k].close };
+}
+
+/** هل الجلسة i خروج من انضغاط؟ { dir: 'down'|'up', low, high } أو null */
+export function squeezeBreak(bars, i) {
+  if (!bars || i < SQUEEZE_LOOKBACK + RANGE_N || i >= bars.length) return null;
+  let val = 0;
+  for (let j = i - 19; j <= i; j++) val += bars[j].close * (bars[j].volume || 0);
+  if (val / 20 < MIN_VALUE20) return null;
+  const c = bars[i].close;
+  const prev = bars[i - 1].close;
+  const box = range20(bars, i - 1);
+  const dir = c < box.lo && prev >= box.lo ? 'down' : c > box.hi && prev <= box.hi ? 'up' : null;
+  if (!dir) return null;
+  for (let k = i - SQUEEZE_LOOKBACK; k < i - 1; k += 5) if (range20(bars, k).width < box.width) return null;
+  return { dir, index: i, low: box.lo, high: box.hi, width: box.width * 100 };
+}
+
+/** كسر لأسفل من انضغاط في آخر ثلاث جلسات، ما لم يرجع السعر داخل المدى */
+export function breakdownCheck(bars) {
+  if (!bars || bars.length < SQUEEZE_LOOKBACK + RANGE_N + 2) return null;
+  for (let back = 0; back <= 2; back++) {
+    const i = bars.length - 1 - back;
+    const ev = squeezeBreak(bars, i);
+    if (!ev || ev.dir !== 'down') continue;
+    if (bars[bars.length - 1].close >= ev.low) return null; // عاد داخل المدى
+    const when = back === 0 ? 'اليوم' : back === 1 ? 'في الجلسة السابقة' : 'قبل جلستين';
+    return { ...ev, back, when, history: BREAKDOWN_HISTORY };
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
+/* 4) يوم هبوط حاد للسوق كله                                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * بعد جلسة هبط فيها المؤشر متساوي الأوزان 2٪ أو أكثر، كانت الجلسة التالية سالبة في المتوسط
+ * وصعدت في أقل من نصف المرات — أي أن «شراء الانخفاض» في اليوم التالي مبكر. وبعد 20 جلسة يعود
+ * السوق إلى متوسطه المعتاد تقريبًا.
+ */
+export const MARKET_DROP = { threshold: -2, n: 130, next1: -0.78, up1: 38, all1: 0.12, allUp1: 60, next5: -0.2, all5: 0.64, next20: 2.58, all20: 2.61, negYears: 8, years: 10 };
+
+/** @param indexBars شموع المؤشر المحسوب متساوي الأوزان */
+export function marketDropCheck(indexBars) {
+  if (!indexBars || indexBars.length < 3) return null;
+  for (let back = 0; back <= 1; back++) {
+    const i = indexBars.length - 1 - back;
+    const r = (indexBars[i].close / indexBars[i - 1].close - 1) * 100;
+    if (r <= MARKET_DROP.threshold) {
+      return { back, ret: r, time: indexBars[i].time, when: back === 0 ? 'اليوم' : 'في الجلسة السابقة', history: MARKET_DROP };
+    }
+  }
+  return null;
+}

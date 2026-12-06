@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import { MARKETS, MARKET_INDEX } from '../www/js/symbols.js';
 import { breadthHistory } from '../www/js/marketindex.js';
-import { momentumEvent, REGIME } from '../www/js/weather.js';
+import { momentumEvent, squeezeBreak, REGIME } from '../www/js/weather.js';
 import * as I from '../www/js/indicators.js';
 
 const args = process.argv.slice(2);
@@ -117,4 +117,40 @@ for (const [k, o] of Object.entries(out)) {
     console.log(`    ${mode === 'same' ? 'بإغلاق جلسة الحدث' : 'بإغلاق اليوم التالي'}: n=${l.length} زائد ${pct(mean(l.map((r) => r.x)))} (t ${byMonthT(l).toFixed(1)}) صافي ${pct(mean(l.map((r) => r.net)))} وسيط ${pct(med(l.map((r) => r.net)))} رابحة ${(mean(l.map((r) => (r.net > 0 ? 1 : 0))) * 100).toFixed(0)}٪ وقف ${(mean(l.map((r) => (r.how === 'stop' ? 1 : 0))) * 100).toFixed(0)}٪`);
     console.log('      ' + Object.entries(yrs).map(([y, a]) => `${y.slice(2)}:${(mean(a) * 100).toFixed(1)}`).join(' '));
   }
+}
+
+/* 3) الكسر بعد الانضغاط */
+console.log('\n== 3) الخروج من انضغاط (العائد الزائد عن السوق)');
+const sq = { down: [], up: [] };
+for (const { bars } of members) {
+  for (let i = 260; i < bars.length - 21; i++) {
+    const ev = squeezeBreak(bars, i);
+    if (!ev) continue;
+    const d = dayKey(bars[i].time);
+    const x = (h) => { const m = fwd(d, h); return m == null ? null : bars[i + h].close / bars[i].close - 1 - m; };
+    sq[ev.dir].push({ t: bars[i].time, x1: x(1), x5: x(5), x10: x(10), x20: x(20) });
+  }
+}
+for (const [k, l] of Object.entries(sq)) {
+  const cols = ['x1', 'x5', 'x10', 'x20'].map((h) => {
+    const g = l.filter((e) => e[h] != null).map((e) => ({ t: e.t, x: e[h] }));
+    return `${h.slice(1)}ج ${pct(mean(g.map((e) => e.x)))} (t ${byMonthT(g).toFixed(1)})`;
+  });
+  const yrs = {}; for (const e of l) if (e.x10 != null) (yrs[dayKey(e.t).slice(0, 4)] ||= []).push(e.x10);
+  const neg = Object.values(yrs).filter((a) => mean(a) < 0).length;
+  console.log(`  ${k === 'down' ? 'كسر لأسفل' : 'اختراق لأعلى'} n=${l.length}  ${cols.join('  ')}  | سنوات سالبة (10ج) ${neg}/${Object.keys(yrs).length}`);
+}
+
+/* 4) يوم هبوط حاد للسوق */
+console.log('\n== 4) بعد جلسة هبط فيها المؤشر متساوي الأوزان 2٪ فأكثر');
+{
+  const ret = idxDays.map((d, i) => (i ? level.get(d) / level.get(idxDays[i - 1]) - 1 : 0));
+  const ev = idxDays.filter((d, i) => i > 0 && ret[i] <= -0.02);
+  for (const h of [1, 5, 20]) {
+    const g = ev.map((d) => fwd(d, h)).filter((x) => x != null);
+    const all = idxDays.map((d) => fwd(d, h)).filter((x) => x != null);
+    console.log(`  n=${ev.length} بعد ${h}ج: ${pct(mean(g))} (صعد ${(mean(g.map((x) => (x > 0 ? 1 : 0))) * 100).toFixed(0)}٪) مقابل كل الأيام ${pct(mean(all))} (صعد ${(mean(all.map((x) => (x > 0 ? 1 : 0))) * 100).toFixed(0)}٪)`);
+  }
+  const yrs = {}; for (const d of ev) { const f = fwd(d, 1); if (f != null) (yrs[d.slice(0, 4)] ||= []).push(f); }
+  console.log('  الجلسة التالية حسب السنة: ' + Object.entries(yrs).map(([y, a]) => `${y.slice(2)}:${(mean(a) * 100).toFixed(2)}(${a.length})`).join(' '));
 }

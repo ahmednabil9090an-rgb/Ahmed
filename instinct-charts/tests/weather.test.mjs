@@ -2,7 +2,7 @@
 
 import { suite, test, assert, equal, close } from './harness.mjs';
 import { breadthHistory } from '../www/js/marketindex.js';
-import { marketWeather, chaseCheck, momentumEvent, RISK_MULT } from '../www/js/weather.js';
+import { marketWeather, chaseCheck, momentumEvent, RISK_MULT, squeezeBreak, breakdownCheck, marketDropCheck } from '../www/js/weather.js';
 
 const DAY = 86400;
 const T0 = Date.UTC(2024, 0, 1) / 1000;
@@ -72,4 +72,46 @@ suite('طقس السوق — المطاردة', () => {
     equal(momentumEvent(b, 299), null);
   });
   test('سهم عادي بلا حدث', () => equal(chaseCheck(flat()), null));
+});
+
+suite('طقس السوق — الكسر بعد الانضغاط', () => {
+  // تذبذب واسع ثم 25 جلسة ضيّقة ثم كسر لأسفل
+  const make = (lastClose, vol = 1e6) => {
+    const b = [];
+    for (let i = 0; i < 200; i++) {
+      const narrow = i >= 170;
+      const c = narrow ? 10 + (i % 2 ? 0.05 : -0.05) : 10 + 1.5 * Math.sin(i / 3);
+      b.push({ time: T0 + i * DAY, open: c, high: c + (narrow ? 0.05 : 0.4), low: c - (narrow ? 0.05 : 0.4), close: c, volume: vol });
+    }
+    const L = b.length;
+    b.push({ time: T0 + L * DAY, open: 10, high: 10, low: lastClose - 0.05, close: lastClose, volume: vol });
+    return b;
+  };
+  test('كسر قاع المدى الضيّق = إشارة خروج', () => {
+    const b = make(9.6);
+    const ev = squeezeBreak(b, b.length - 1);
+    equal(ev?.dir, 'down');
+    equal(breakdownCheck(b)?.back, 0);
+  });
+  test('إغلاق داخل المدى لا يُعدّ', () => equal(breakdownCheck(make(10)), null));
+  test('عودة السعر فوق القاع تُسقط الإشارة', () => {
+    const b = make(9.6);
+    b.push({ time: b[b.length - 1].time + DAY, open: 9.6, high: 10.02, low: 9.6, close: 10.0, volume: 1e6 });
+    equal(breakdownCheck(b), null);
+  });
+  test('سيولة ضئيلة لا تُعدّ', () => equal(squeezeBreak(make(9.6, 100), 200), null));
+});
+
+suite('طقس السوق — هبوط السوق الحاد', () => {
+  const idx = (rets) => {
+    let lv = 1000;
+    return [{ time: T0, close: lv }, ...rets.map((r, i) => ({ time: T0 + (i + 1) * DAY, close: (lv *= 1 + r) }))];
+  };
+  test('هبوط 2.5٪ اليوم', () => {
+    const d = marketDropCheck(idx([0.01, 0.002, -0.025]));
+    equal(d.back, 0);
+    close(d.ret, -2.5, 1e-9);
+  });
+  test('هبوط أمس يُذكر بأننا في اليوم التالي', () => equal(marketDropCheck(idx([0.01, -0.03, 0.004])).back, 1));
+  test('يوم عادي', () => equal(marketDropCheck(idx([0.01, -0.01, 0.004])), null));
 });

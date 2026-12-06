@@ -20,7 +20,7 @@ import { scanAll, SORTS, buildRow, pickSwingOpportunities, HISTORY } from './sca
 import { studyBehavior } from './behavior.js';
 import { liquidityWaves, WAVE_READ, shortAmount } from './waves.js';
 import { isLme, LME_SYMBOL } from './lme.js';
-import { marketWeather, chaseCheck, REGIME, REGIME_HISTORY } from './weather.js';
+import { marketWeather, chaseCheck, breakdownCheck, marketDropCheck, REGIME, REGIME_HISTORY, CHASE_HISTORY, BREAKDOWN_HISTORY, MARKET_DROP } from './weather.js';
 import { computeFundamentals, hasInput } from './fundamentals.js';
 import { estimateFairValue } from './fairvalue.js';
 import { assessSwing, withPattern } from './swing.js';
@@ -246,6 +246,7 @@ function selectSideTab(tab) {
   if (tab === 'trades') renderTradesPanel();
   if (tab === 'invest') loadInvest();
   if (tab === 'swing') loadSwingTab();
+  if (tab === 'scan') loadBrief();
 }
 
 function buildIndicatorMenu() {
@@ -3649,7 +3650,7 @@ function renderSwingTab() {
 /* طقس السوق: اتّساع السوق وتحذير المطاردة                                 */
 /* ------------------------------------------------------------------ */
 
-const weather = { market: null, at: 0, pending: null };
+const weather = { market: null, drop: null, at: 0, pending: null };
 
 function loadWeather(force = false) {
   if (weather.pending) return weather.pending;
@@ -3657,6 +3658,7 @@ function loadWeather(force = false) {
   if (fresh && !force) return Promise.resolve();
   weather.pending = (async () => {
     const idx = await api.chart(MARKET_INDEX, '1d').catch((e) => ({ error: String(e.message || e) }));
+    weather.drop = idx?.bars ? marketDropCheck(idx.bars) : null;
     weather.market = idx?.meta?.breadth
       ? marketWeather(idx.meta.breadth)
       : { ok: false, reason: idx?.error || 'اتّساع السوق يُحسب من أسهم السوق كلها، وهو غير متاح بعد.' };
@@ -3718,6 +3720,7 @@ function renderWeather(box, { compact = false } = {}) {
     const adv = el('p', 'wx-adv');
     adv.innerHTML = `<b>المقترح:</b> ${m.advice} <span class="wx-mult">المخاطرة ×${m.riskMult}</span>`;
     s1.appendChild(adv);
+    if (weather.drop) s1.appendChild(dropNote(weather.drop));
     if (!compact) {
       const h = m.history;
       const more = el('details', 'wx-more');
@@ -3767,13 +3770,50 @@ function renderWeatherCalcLine() {
   line.hidden = false;
   line.innerHTML =
     `🌦️ طقس السوق: <b>${m.label}</b> (${Math.round(m.pct)}٪ من الأسهم فوق متوسط 50). ` +
-    `المخاطرة المقترحة ×${m.riskMult} = <b>${(base * m.riskMult).toFixed(2)}٪</b> بدل ${base}٪.`;
+    `المخاطرة المقترحة ×${m.riskMult} = <b>${(base * m.riskMult).toFixed(2)}٪</b> بدل ${base}٪.` +
+    (weather.drop ? ` والسوق هبط ${fmtPct(weather.drop.ret)} ${weather.drop.when}: انتظر جلسة قبل الشراء.` : '');
 }
 
 function renderWeatherAll() {
   renderWeather($('weather-scan'));
+  renderBrief();
   renderWeather($('weather-swing'), { compact: true });
   renderWeatherCalcLine();
+}
+
+/** تحذير هبوط السوق الحاد: الجلسة التالية كانت سالبة في المتوسط */
+function dropNote(d) {
+  const h = d.history;
+  const p = el('p', 'wx-drop');
+  p.innerHTML =
+    `⚠️ <b>السوق كله هبط ${fmtPct(d.ret)} ${d.when}.</b> بعد ${h.n} جلسة مثلها كانت الجلسة التالية ${fmtPct(h.next1)} في المتوسط ` +
+    `وصعدت ${h.up1}٪ فقط من المرات (المعتاد ${fmtPct(h.all1)} و${h.allUp1}٪)، وسالبة في ${h.negYears} سنوات من ${h.years}. ` +
+    (d.back === 0 ? 'فلا تستعجل «شراء الانخفاض» غدًا؛ ' : 'وأنت الآن في اليوم التالي أو بعده؛ ') +
+    `وبعد 20 جلسة عاد السوق إلى معتاده (${fmtPct(h.next20)}).`;
+  return p;
+}
+
+/** إشارة خروج: كسر لأسفل بعد انضغاط */
+function renderExitNote(daily) {
+  const box = $('an-exit');
+  if (!box) return;
+  const c = /\.CA$/i.test(state.symbol) && daily ? breakdownCheck(daily) : null;
+  box.hidden = !c;
+  box.innerHTML = '';
+  if (!c) return;
+  const h = c.history;
+  box.appendChild(el('b', 'chase-title', `🔻 إشارة خروج: السهم كسر ${c.when} قاع مدى ضيّق (${fmtPrice(c.low)}) بعد انضغاط.`));
+  box.appendChild(
+    el(
+      'p',
+      '',
+      `كان مداه في آخر 20 جلسة ${c.width.toFixed(1)}٪ فقط، أضيق ما كان في 120 جلسة، ثم أغلق تحته. في ${h.n} حالة مماثلة كان السهم أضعف من السوق ` +
+        `بـ ${Math.abs(h.x10).toFixed(1)}٪ بعد 10 جلسات و${Math.abs(h.x20).toFixed(1)}٪ بعد 20، وكان سالبًا في ${h.negYears} سنوات من ${h.years}.`
+    )
+  );
+  box.appendChild(
+    el('p', 'chase-adv', `إن كنت تملكه: راجع وقفك أو خفّف. وإن عاد وأغلق فوق ${fmtPrice(c.low)} تسقط الإشارة.`)
+  );
 }
 
 /** تحذير شراء سهم تحرّك بالفعل: الميزة في جلسة الحدث، لا في اليوم التالي */
@@ -3781,6 +3821,7 @@ function renderChaseNote() {
   const box = $('an-chase');
   if (!box) return;
   const daily = state.tf === '1d' ? state.bars : state.htf['1d']?.bars;
+  renderExitNote(daily);
   const c = /\.CA$/i.test(state.symbol) && daily ? chaseCheck(daily) : null;
   box.hidden = !c;
   box.innerHTML = '';
@@ -3807,6 +3848,108 @@ function renderChaseNote() {
         : 'أنت الآن في اليوم التالي أو بعده: الشراء هنا تاريخيًا = السوق بمخاطرة أعلى. انتظر رجوعًا إلى منطقة دخول.'
     )
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* ملخص الجلسة: من لا تطارده غدًا، ومن تخرج منه                            */
+/* ------------------------------------------------------------------ */
+
+const brief = { at: 0, loading: false, chase: [], exit: [], done: 0, total: 0, lastTime: null };
+const BRIEF_FRESH_MS = 20 * 60e3;
+
+async function loadBrief(force = false) {
+  if (brief.loading) return;
+  if (!force && brief.at && Date.now() - brief.at < BRIEF_FRESH_MS) return renderBrief();
+  brief.loading = true;
+  const items = MARKETS.flatMap((m) => m.items).filter((i) => /\.CA$/i.test(i.symbol) && recommendable(i.symbol));
+  brief.total = items.length;
+  brief.done = 0;
+  const chase = [];
+  const exit = [];
+  let lastTime = null;
+  renderBrief();
+  for (const it of items) {
+    try {
+      const d = await api.chart(it.symbol, '1d');
+      const bars = d?.bars;
+      if (bars?.length) {
+        lastTime = Math.max(lastTime || 0, bars[bars.length - 1].time);
+        const c = chaseCheck(bars);
+        if (c && c.back <= 1) chase.push({ symbol: it.symbol, name: it.ar || it.symbol, ...c });
+        const x = breakdownCheck(bars);
+        if (x) exit.push({ symbol: it.symbol, name: it.ar || it.symbol, ...x });
+      }
+    } catch {
+      /* سهم تعذّر جلبه */
+    }
+    brief.done++;
+    if (brief.done % 8 === 0) {
+      renderBrief();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+  chase.sort((a, b) => a.back - b.back || b.ret - a.ret);
+  exit.sort((a, b) => a.back - b.back);
+  Object.assign(brief, { chase, exit, lastTime, at: Date.now(), loading: false });
+  renderBrief();
+}
+
+function briefRow(item, sub) {
+  const row = el('button', 'br-row');
+  row.type = 'button';
+  row.append(el('span', 'br-name', displayName(item.symbol, item.name)), el('span', 'br-sub', sub));
+  row.onclick = () => selectSymbol(item.symbol);
+  return row;
+}
+
+function renderBrief() {
+  const box = $('brief-scan');
+  if (!box) return;
+  box.innerHTML = '';
+  box.appendChild(el('h4', 'wx-title', '📋 ملخص الجلسة — قبل جلسة الغد'));
+  if (brief.loading || !brief.at) {
+    box.appendChild(el('p', 'wx-muted', brief.loading ? `جارٍ فحص الأسهم… ${brief.done} من ${brief.total}` : 'يُفحص عند فتح هذا التبويب.'));
+    return;
+  }
+  if (weather.drop) box.appendChild(dropNote(weather.drop));
+
+  const C = CHASE_HISTORY;
+  const s1 = el('div', 'wx-sec');
+  s1.appendChild(el('h5', 'wx-h5', `🏃 لا تطاردها غدًا (${brief.chase.length})`));
+  s1.appendChild(
+    el(
+      'p',
+      'wx-sub',
+      `أغلقت +9٪ عند قمة الجلسة أو اخترقت قمة سنة بحجم مضاعف. التفوّق تاريخيًا كان في جلسة الحدث والتي تليها؛ من اشترى بإغلاق اليوم التالي ` +
+        `أخذ متوسط السوق تقريبًا وربح ${C.limit.nextDay.win}–${C.breakout.nextDay.win}٪ فقط من صفقاته. انتظر رجوعًا إلى منطقة دخول.`
+    )
+  );
+  if (!brief.chase.length) s1.appendChild(el('p', 'wx-muted', 'لا أسهم من هذا النوع في آخر جلستين.'));
+  for (const c of brief.chase) s1.appendChild(briefRow(c, `${c.what} · ${c.when}`));
+  box.appendChild(s1);
+
+  const B = BREAKDOWN_HISTORY;
+  const s2 = el('div', 'wx-sec');
+  s2.appendChild(el('h5', 'wx-h5', `🔻 إشارات خروج لمن يملكها (${brief.exit.length})`));
+  s2.appendChild(
+    el(
+      'p',
+      'wx-sub',
+      `كسرت قاع مدى ضيّق بعد انضغاط. تاريخيًا كانت أضعف من السوق بـ ${Math.abs(B.x10).toFixed(1)}٪ في 10 جلسات و${Math.abs(B.x20).toFixed(1)}٪ في 20، وسالبة في ${B.negYears} سنوات من ${B.years}.`
+    )
+  );
+  if (!brief.exit.length) s2.appendChild(el('p', 'wx-muted', 'لا إشارات خروج في آخر ثلاث جلسات.'));
+  for (const x of brief.exit) s2.appendChild(briefRow(x, `كسر ${fmtPrice(x.low)} · ${x.when}`));
+  box.appendChild(s2);
+
+  const foot = el('p', 'wx-sub');
+  foot.textContent =
+    (brief.lastTime ? `آخر جلسة: ${wxDate(brief.lastTime)} · ` : '') +
+    `فُحص ${brief.total} سهمًا (بلا البنوك غير الإسلامية). المعايير مختبرة على تاريخ البورصة المصرية 2017–2026.`;
+  box.appendChild(foot);
+  const again = el('button', 'ghost sm', 'أعد الفحص');
+  again.onclick = () => loadBrief(true);
+  box.appendChild(again);
 }
 
 async function init() {
