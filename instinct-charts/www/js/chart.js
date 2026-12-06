@@ -129,6 +129,28 @@ export class ChartManager {
     });
     this._ro.observe(this.containers.price);
     this._sizeOverlay();
+
+    /* مقياس السعر يتغيّر وحده دون حدث: ضبط تلقائي بعد إضافة سلسلة مؤشر، أو تغيّر ارتفاع اللوحة بعد
+     * ظهور لوحة فرعية. لا تتيح المكتبة اشتراكًا فيه، فكانت الطبقة تبقى مرسومة على المقياس القديم
+     * (المناطق والتسميات مزاحة عن محور السعر، وضح ذلك على الهاتف). نقارن كل إطار موضعَ سعرين
+     * مرجعيين بما رُسم عليه آخر مرة ونعيد الرسم عند الاختلاف — نداءان رخيصان لكل إطار. */
+    const watch = () => {
+      if (!document.hidden && this._scaleSig() !== this._drawnSig) this.drawOverlay();
+      this._raf = requestAnimationFrame(watch);
+    };
+    this._raf = requestAnimationFrame(watch);
+  }
+
+  /** بصمة مقياس السعر الحالي: سعرا أعلى اللوحة وعند 100 بكسل، وعرض محور السعر */
+  _scaleSig() {
+    try {
+      const a = this.candles?.coordinateToPrice(0);
+      const b = this.candles?.coordinateToPrice(100);
+      const pw = this.priceChart.priceScale('right').width();
+      return `${a}|${b}|${pw}|${this.overlayCanvas?.width}|${this.overlayCanvas?.height}`;
+    } catch {
+      return '';
+    }
   }
 
   _sizeOverlay() {
@@ -395,6 +417,7 @@ export class ChartManager {
   drawOverlay() {
     const ctx = this.ctx;
     if (!ctx) return;
+    this._drawnSig = this._scaleSig();
     const w = this.overlayCanvas.width / (window.devicePixelRatio || 1);
     const h = this.overlayCanvas.height / (window.devicePixelRatio || 1);
     ctx.clearRect(0, 0, w, h);
@@ -547,11 +570,13 @@ export class ChartManager {
       ctx.direction = 'ltr';
       ctx.textAlign = 'left';
       const tw = ctx.measureText(t.text).width;
+      // تبقى الشريحة داخل منطقة الرسم: عند آخر شمعة كانت تُقصّ تحت محور السعر
+      const cx = Math.min(Math.max(x, tw / 2 + 6), right - tw / 2 - 6);
       ctx.fillStyle = t.bg || 'rgba(37,99,235,.9)';
-      ctx.fillRect(x - tw / 2 - 5, y - 8, tw + 10, 16);
+      ctx.fillRect(cx - tw / 2 - 5, y - 8, tw + 10, 16);
       ctx.fillStyle = t.color || '#fff';
       ctx.textBaseline = 'middle';
-      ctx.fillText(t.text, x - tw / 2, y);
+      ctx.fillText(t.text, cx - tw / 2, y);
       ctx.restore();
     }
   }

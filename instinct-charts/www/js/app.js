@@ -2677,9 +2677,11 @@ function renderWavesPanel() {
   const fmt = (v) => formatActivity(v, unit, cur);
   const dateOf = (t) => new Date(t * 1000).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: '2-digit' });
   const pct = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(0)}٪`;
+  const dayOf = (t) => new Date(t * 1000).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
+  const mm = (W.minMove * 100).toFixed(1);
 
-  /* خلاصة: كم مرة نزلت القمة بسيولة أضعف أو أقوى من صعودها */
-  const done = W.waves.filter((w) => w.read);
+  /* خلاصة: كم مرة نزلت القمة بسيولة أضعف أو أقوى من صعودها — على الموجات المكتملة وحدها */
+  const done = W.waves.filter((w) => w.read && w.down && w.down.complete);
   if (done.length >= 3) {
     const n = (k) => done.filter((w) => w.read === k).length;
     const sum = document.createElement('div');
@@ -2702,13 +2704,13 @@ function renderWavesPanel() {
     const head = document.createElement('div');
     head.className = 'wv-head';
     const h1 = document.createElement('b');
-    h1.textContent = `قمة ${roundPrice(w.high.price)}`;
+    h1.textContent = `قمة ${roundPrice(w.high.price)}` + (w.high.confirmed ? '' : ' (لم تتأكد بعد)');
     const h2 = document.createElement('span');
     h2.textContent = dateOf(w.high.time);
     head.append(h1, h2);
     card.appendChild(head);
 
-    const row = (cls, sign, leg, extra) => {
+    const row = (cls, sign, leg, extra, sub) => {
       const r = document.createElement('div');
       r.className = 'wv-row ' + cls;
       const a = document.createElement('span');
@@ -2719,13 +2721,31 @@ function renderWavesPanel() {
       b.textContent = fmt(leg.total);
       const c = document.createElement('span');
       c.className = 'wv-avg';
-      c.textContent = `${fmt(leg.avg)} / ${per}`;
+      c.textContent = sub || `${fmt(leg.avg)} / ${per} · من ${dayOf(leg.fromTime)} إلى ${dayOf(leg.toTime)}`;
       r.append(a, b, c);
       card.appendChild(r);
     };
     row('up', '▲ صعود', w.up, `${pct(w.up.movePct)} في ${count(w.up.bars)}`);
-    if (w.down) {
-      row('down', '▼ نزول', w.down, `${pct(w.down.movePct)} في ${count(w.down.bars)}${w.down.complete ? '' : ' (لم يكتمل)'}`);
+    if (w.down && w.down.sameBar) {
+      // شمعة ابتلاعية: صعدت إلى القمة ثم نزلت بالحد الأدنى في الجلسة نفسها
+      row(
+        'down',
+        '▼ نزول',
+        w.down,
+        `${pct(w.down.movePct)} في نفس ${per} القمة`,
+        `سيولة ${per} ${dayOf(w.down.toTime)} كلها، وهي محسوبة أيضًا في الصعود لأنها صنعت الطرفين`
+      );
+    } else if (w.down) {
+      row(
+        'down',
+        '▼ نزول',
+        w.down,
+        `${pct(w.down.movePct)} في ${count(w.down.bars)}` + (w.down.complete ? '' : ' — جارٍ'),
+        w.down.complete
+          ? null
+          : `${fmt(w.down.avg)} / ${per} · من ${dayOf(w.down.fromTime)} حتى ${dayOf(w.down.toTime)}، ` +
+              `ولا يكتمل إلا بارتداد ${mm}٪ من أدنى نقطة`
+      );
     } else {
       const r = document.createElement('div');
       r.className = 'wv-row muted';
@@ -2736,7 +2756,9 @@ function renderWavesPanel() {
     if (w.read) {
       const f = document.createElement('div');
       f.className = 'wv-read';
-      f.textContent = `${WAVE_READ[w.read]} (متوسط النزول ${w.ratio.toFixed(1)}× متوسط الصعود لكل ${per})`;
+      f.textContent =
+        `${WAVE_READ[w.read]}${w.down.complete ? '' : ' حتى الآن'} ` +
+        `(متوسط النزول ${w.ratio.toFixed(1)}× متوسط الصعود لكل ${per})`;
       card.appendChild(f);
     }
     el.appendChild(card);
@@ -2748,7 +2770,9 @@ function renderWavesPanel() {
     '▲ الصعود من القاع السابق إلى القمة، و▼ النزول من القمة إلى القاع التالي، وعلى كل ساق نسبة حركة السعر وسيولتها. ' +
     'الرقم ×0.4 على الشارت = متوسط سيولة الجلسة في النزول مقارنة بالصعود. ' +
     'السيولة = قيمة التداول (الحجم × السعر) في كل ساق، والمقارنة العادلة بالمتوسط في الجلسة الواحدة لأن الساقين يختلفان في الطول. ' +
-    'القمم تُرصد بحدّ أدنى للحركة يتناسب مع تذبذب السهم، وهي قراءة وصفية لما حدث وليست إشارة بحد ذاتها: ' +
+    `القمة أعلى سعر فعلي بين قاعين، والقاع أدنى سعر فعلي بين قمتين، ولا تُحسب الحركة قمة أو قاعًا إلا إذا ارتد السعر عنها ${mm}٪ على الأقل ` +
+    '(حدّ يتناسب مع تذبذب هذه الأداة)، أو رجع وراء بداية الساق. ' +
+    'وهي قراءة وصفية لما حدث وليست إشارة بحد ذاتها: ' +
     'نزول بسيولة هادئة لا يضمن أن القمة لن تتكرر، ونزول بسيولة عالية لا يؤكد تصريفًا.' +
     (unit === 'contracts' ? ' الأرقام هنا بعدد العقود لأن الخام والمعادن لا تُقاس بمبلغ.' : '');
   el.appendChild(note);

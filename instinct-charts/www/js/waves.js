@@ -14,7 +14,6 @@
  *   • نزول بسيولة أقوى من الصعود: ضغط بيع حقيقي، وقد يكون تصريفًا عند القمة.
  */
 
-import { findSwings } from './ict.js';
 import { turnoverSeries, turnoverUnit } from './liquidity.js';
 import * as I from './indicators.js';
 
@@ -25,28 +24,97 @@ const sum = (a, from, to) => {
 };
 
 /**
- * يبني قمم/قيعان ZigZag متناوبة بحدّ أدنى للحركة.
- * @returns [{ index, price, type: 'high'|'low' }] بالترتيب الزمني
+ * ZigZag بنسبة ارتداد: يتتبع أعلى سعر وأدنى سعر فعليين، ولا يثبّت القمة إلا بعد أن ينزل السعر
+ * عنها بنسبة minMove (والقاع بعد أن يصعد عنه بها). بذلك تكون كل قمة أعلى سعر فعلي بين قاعيها
+ * وكل قاع أدنى سعر فعلي بين قمتيه.
+ *
+ * (النسخة الأولى كانت تبني على قمم «الفراكتل»: شمعة أعلى من شمعتين قبلها وبعدها. قمّتان متساويتان
+ *  في يومين متتاليين — وهو شائع في البورصة المصرية — كانتا تُسقطان معًا، فتُختار قمة جانبية أدنى.)
+ *
+ * كل شمعة تُقرأ نقطتين بترتيب مرجّح داخل الجلسة: إن افتتحت أقرب إلى قمتها فالقمة أولًا ثم القاع،
+ * وإلا فالعكس. هكذا تُفهم الشمعة الابتلاعية التي صعدت ونزلت بالحد الأدنى في الجلسة نفسها.
+ *
+ * @returns [{ index, price, type: 'high'|'low', confirmed }] بالترتيب الزمني؛ آخر نقطة مرشّحة لم تتأكد
  */
 export function zigzag(bars, minMove) {
-  const { all } = findSwings(bars, 2);
-  const out = [];
-  for (const p of all) {
-    const last = out[out.length - 1];
-    if (!last) {
-      out.push({ ...p });
-      continue;
-    }
-    if (p.type === last.type) {
-      // قمتان متتاليتان: نُبقي الأعلى. قاعان: الأدنى.
-      if ((p.type === 'high' && p.price > last.price) || (p.type === 'low' && p.price < last.price)) out[out.length - 1] = { ...p };
-      continue;
-    }
-    const move = Math.abs(p.price - last.price) / last.price;
-    if (move >= minMove) out.push({ ...p });
-    // حركة أصغر من الحد: تُهمَل، فتُدمج مع الساق السابقة
+  const ticks = [];
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i];
+    const H = { index: i, price: b.high, type: 'high' };
+    const L = { index: i, price: b.low, type: 'low' };
+    const highFirst = Math.abs(b.open - b.high) <= Math.abs(b.open - b.low);
+    if (highFirst) ticks.push(H, L);
+    else ticks.push(L, H);
   }
+  if (!ticks.length) return [];
+
+  const out = [];
+  let trend = null; // 'up' يبحث عن قمة، 'down' يبحث عن قاع
+  let cand = null; // النقطة المرشّحة الحالية
+  let hi = ticks[0];
+  let lo = ticks[0];
+
+  for (const t of ticks) {
+    if (trend === null) {
+      if (t.price > hi.price) hi = t;
+      if (t.price < lo.price) lo = t;
+      if (t.type === 'high' && t.price >= lo.price * (1 + minMove)) {
+        out.push({ ...lo, type: 'low', confirmed: true });
+        trend = 'up';
+        cand = t;
+      } else if (t.type === 'low' && t.price <= hi.price * (1 - minMove)) {
+        out.push({ ...hi, type: 'high', confirmed: true });
+        trend = 'down';
+        cand = t;
+      }
+      continue;
+    }
+    // آخر نقطة مؤكَّدة: الرجوع وراءها انعكاس حتى لو كان أقل من الحد بقليل (صعود 10٪ يمحوه نزول 9.1٪)،
+    // وإلا بقي «قاع» الساق أعلى من سعر بلغه السوق داخلها
+    const prev = out[out.length - 1];
+    if (trend === 'up') {
+      if (t.type === 'high' && t.price > cand.price) cand = t;
+      else if (t.type === 'low' && (t.price <= cand.price * (1 - minMove) || t.price < prev.price)) {
+        out.push({ ...cand, confirmed: true });
+        trend = 'down';
+        cand = t;
+      }
+    } else {
+      if (t.type === 'low' && t.price < cand.price) cand = t;
+      else if (t.type === 'high' && (t.price >= cand.price * (1 + minMove) || t.price > prev.price)) {
+        out.push({ ...cand, confirmed: true });
+        trend = 'up';
+        cand = t;
+      }
+    }
+  }
+  if (cand) out.push({ ...cand, confirmed: false });
   return out;
+}
+
+/**
+ * ساق بين نقطتين: كل شمعة تُحسب في الساق التي تنتهي عندها (من بعد نقطة البداية حتى نقطة النهاية).
+ * ساق داخل الجلسة نفسها (شمعة ابتلاعية) تأخذ سيولة تلك الجلسة كلها، وهي محسوبة أيضًا في الساق
+ * التي سبقتها لأن الجلسة نفسها صنعت الطرفين — ويُعلَّم ذلك بـ sameBar.
+ */
+function leg(liq, bars, a, b) {
+  const same = a.index === b.index;
+  const from = same ? a.index : a.index + 1;
+  const n = b.index - from + 1;
+  const total = sum(liq, from, b.index);
+  return {
+    from: a.index,
+    to: b.index,
+    fromTime: bars[a.index].time,
+    toTime: bars[b.index].time,
+    fromPrice: a.price,
+    toPrice: b.price,
+    bars: n,
+    sameBar: same,
+    movePct: (b.price / a.price - 1) * 100,
+    total,
+    avg: total / n,
+  };
 }
 
 /**
@@ -76,36 +144,20 @@ export function liquidityWaves(bars, { symbol = '', atrMult = 2, minMovePct = 0.
     if (hi.type !== 'high' || lo0.type !== 'low') continue;
     const next = zz[k + 1] && zz[k + 1].type === 'low' ? zz[k + 1] : null;
 
-    const upFrom = lo0.index + 1;
-    const upBars = hi.index - lo0.index;
-    const up = {
-      from: lo0.index,
-      to: hi.index,
-      fromPrice: lo0.price,
-      toPrice: hi.price,
-      bars: upBars,
-      movePct: (hi.price / lo0.price - 1) * 100,
-      total: sum(liq, upFrom, hi.index),
-    };
-    up.avg = up.total / upBars;
+    const up = leg(liq, bars, lo0, hi);
 
-    // نزول لم يكتمل: يُحسب حتى آخر شمعة ويُعلَّم، فلا يُقارَن بساق مكتملة كأنها مثلها
-    const endIdx = next ? next.index : lastIdx;
-    const downBars = endIdx - hi.index;
+    // النزول:
+    //  • قاع مؤكَّد بعد القمة → ساق مكتملة.
+    //  • قاع مرشّح لم يتأكد (السعر لم يرتد عنه بالحد الأدنى) → ساق جارية حتى أدنى سعر بلغه.
+    //  • القمة نفسها مرشّحة وما بعدها شموع → نزول جارٍ حتى آخر شمعة.
+    //  • القمة هي آخر شمعة → لم يبدأ النزول.
     let down = null;
-    if (downBars >= 1) {
-      const endPrice = next ? next.price : bars[lastIdx].close;
-      down = {
-        from: hi.index,
-        to: endIdx,
-        fromPrice: hi.price,
-        toPrice: endPrice,
-        bars: downBars,
-        movePct: (endPrice / hi.price - 1) * 100,
-        total: sum(liq, hi.index + 1, endIdx),
-        complete: !!next,
-      };
-      down.avg = down.total / downBars;
+    if (next) {
+      down = leg(liq, bars, hi, next);
+      down.complete = !!next.confirmed;
+    } else if (hi.index < lastIdx) {
+      down = leg(liq, bars, hi, { index: lastIdx, price: bars[lastIdx].close });
+      down.complete = false;
     }
 
     let ratio = null;
@@ -115,7 +167,7 @@ export function liquidityWaves(bars, { symbol = '', atrMult = 2, minMovePct = 0.
       read = ratio < 0.7 ? 'weaker' : ratio > 1.3 ? 'stronger' : 'similar';
     }
     waves.push({
-      high: { index: hi.index, time: bars[hi.index].time, price: hi.price },
+      high: { index: hi.index, time: bars[hi.index].time, price: hi.price, confirmed: !!hi.confirmed },
       up,
       down,
       ratio,
