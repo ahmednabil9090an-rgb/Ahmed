@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Extract Fans Study - دراسة مراوح الشفط</title>
+<style>
+@page { size: A4; margin: 14mm 12mm 14mm 12mm; }
+* { box-sizing: border-box; }
+body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 8.4pt; line-height: 1.38; color: #1a1a1a; margin: 0; }
+.ar { font-family: "Noto Sans Arabic", "Noto Naskh Arabic", "DejaVu Sans"; direction: rtl; text-align: right; }
+h1 { font-size: 20pt; margin: 0 0 2mm 0; color: #14375e; }
+h1 .ar { font-size: 17pt; }
+h2 { font-size: 13pt; color: #fff; background: #14375e; padding: 2.4mm 3mm; margin: 7mm 0 3mm 0; border-radius: 2px; }
+h2 .ar { float: right; font-size: 12pt; font-weight: 600; }
+h3 { font-size: 10.5pt; color: #14375e; margin: 4.5mm 0 1.5mm 0; border-bottom: 1.5px solid #14375e; padding-bottom: 1mm; }
+h3 .ar { float: right; font-weight: 600; }
+.clear { clear: both; }
+table { width: 100%; border-collapse: collapse; margin: 2mm 0 3mm 0; font-size: 7.4pt; }
+th { background: #14375e; color: #fff; padding: 2mm 1.6mm; text-align: left; font-weight: 600; border: 0.5px solid #0d2742; vertical-align: middle; }
+td { padding: 1.6mm; border: 0.5px solid #c8d4e0; vertical-align: top; }
+tr:nth-child(even) td { background: #f6f9fc; }
+td.lbl { font-weight: 600; width: 15%; }
+td.lblar { font-weight: 600; width: 15%; font-family: "Noto Sans Arabic","DejaVu Sans"; direction: rtl; text-align: right; }
+.sec td { background: #dce6f1 !important; font-weight: 700; color: #14375e; font-size: 8.3pt; }
+.win { background: #ddf0dc !important; }
+.mid { background: #fdf3d6 !important; }
+.bad { background: #fbdede !important; }
+.na { color: #b00; font-style: italic; }
+.bi { display: table; width: 100%; margin: 2mm 0; }
+.bi > div { display: table-cell; width: 50%; vertical-align: top; padding: 0 3mm; }
+.bi .en { border-right: 1px solid #ccd; }
+.card { break-inside: avoid; border: 1px solid #c8d4e0; border-left: 4px solid #14375e; padding: 3mm; margin: 3mm 0; background: #fafcfe; }
+.card.g { border-left-color: #2e7d32; }
+.card.y { border-left-color: #c79a00; }
+.card.r { border-left-color: #c62828; }
+.ttl { font-weight: 700; font-size: 10pt; color: #14375e; margin-bottom: 1.5mm; }
+.pg { page-break-before: always; }
+.cover { text-align: center; padding-top: 55mm; }
+.cover .sub { font-size: 12pt; color: #44576b; margin: 3mm 0; }
+.meta { margin-top: 28mm; font-size: 9pt; color: #44576b; }
+ul { margin: 1.5mm 0 1.5mm 4mm; padding-left: 3mm; }
+li { margin-bottom: 1.2mm; }
+.ar ul { margin: 1.5mm 4mm 1.5mm 0; padding-right: 3mm; padding-left: 0; }
+.note { break-inside: avoid; background: #fff8e1; border: 1px solid #e6c84f; padding: 2.5mm; margin: 2.5mm 0; font-size: 8.3pt; }
+.key { background: #e8f1fb; border: 1px solid #9fc0e4; padding: 2.5mm; margin: 2.5mm 0; }
+.foot { font-size: 7pt; color: #777; margin-top: 2mm; }
+.big { font-size: 11pt; font-weight: 700; }
+.ctr { text-align: center; }
+</style>
+</head>
+<body>
+
+<!-- ============ COVER ============ -->
+<div class="cover">
+<h1>Bathroom &amp; Kitchen Extract Fans<br><span class="ar">دراسة مراوح شفط الحمامات والمطبخ</span></h1>
+<div class="sub">Technical &amp; Commercial Option Study — 3 Brands Compared<br>
+<span class="ar" style="display:inline-block">دراسة فنية وتجارية — مقارنة 3 ماركات</span></div>
+<div style="margin-top:14mm;font-size:11pt">
+<b>S&amp;P TD-250/100</b> (Spain / إسبانيا) &nbsp;&nbsp;·&nbsp;&nbsp;
+<b>Systemair K 100 M sileo</b> (Sweden / السويد) &nbsp;&nbsp;·&nbsp;&nbsp;
+<b>ERA MARS GDF 100</b> (Russia / روسيا)
+</div>
+<div class="meta">
+Project: Villa — 13 bathroom fans + 2 kitchen fans = 15 pcs, 100 mm (4") duct<br>
+<span class="ar" style="display:inline-block">المشروع: فيلا — 13 مروحة حمامات + 2 مطبخ = 15 قطعة، دكت 100 مم</span><br><br>
+Prepared 7 December 2026 &nbsp;|&nbsp; <span class="ar" style="display:inline-block">أُعدّت في 7 ديسمبر 2026</span>
+</div>
+</div>
+
+<!-- ============ 1. BASICS ============ -->
+<div class="pg"></div>
+<h2>1. The Basics — read this first <span class="ar">الأساسيات — اقرأها الأول</span></h2>
+<div class="clear"></div>
+<div class="bi">
+<div class="en">
+<p>All three fans are the <b>same kind of machine</b>: an <b>in-line duct fan</b>. It does not sit on the bathroom wall. It sits hidden in the ceiling void, in the middle of a duct. Air is pulled from a grille in the bathroom ceiling, travels along the duct, passes through the fan, and is pushed outside.</p>
+<p>This is exactly what is in the site photo you sent.</p>
+<p><b>The five numbers that decide everything:</b></p>
+<ul>
+<li><b>m³/h (cubic metres per hour)</b> — how much air it moves. Bigger = more air.</li>
+<li><b>Pa (Pascal)</b> — the resistance the fan has to push against. Every metre of duct, every bend, every grille adds resistance. A fan's airflow <i>falls</i> as resistance rises.</li>
+<li><b>Free air</b> — airflow with no duct at all. This number is marketing. It never happens in a real house.</li>
+<li><b>Duty point</b> — airflow at a stated resistance, e.g. "178 m³/h at 55 Pa". <b>This is the honest number.</b></li>
+<li><b>dB(A)</b> — noise. Every 10 dB roughly doubles perceived loudness.</li>
+</ul>
+<div class="note"><b>The trap:</b> a brochure that says "245 m³/h" and "355 Pa" is giving you the two <i>ends</i> of the curve. The fan never does both at once. Without a duty point you cannot know what you are buying.</div>
+</div>
+<div class="ar">
+<p>الثلاث مراوح <b>نفس نوع الجهاز</b>: <b>مروحة دكت داخلية (in-line)</b>. مش بتتركب على حيطة الحمام. بتتركب مخفية في السقف المستعار، في نص الدكت. الهوا بيتسحب من فتحة في سقف الحمام، يمشي في الدكت، يعدّي من المروحة، وتطرده بره.</p>
+<p>وده بالظبط اللي في صورة الموقع اللي بعتها.</p>
+<p><b>خمس أرقام بتحدد كل حاجة:</b></p>
+<ul>
+<li><b>م³/س (متر مكعب في الساعة)</b> — كمية الهوا اللي بتحركها. أكبر = هوا أكتر.</li>
+<li><b>Pa (باسكال)</b> — المقاومة اللي المروحة بتدفع ضدها. كل متر دكت، كل كوع، كل فتحة بتزوّد المقاومة. وتدفق المروحة <i>بينزل</i> لما المقاومة تزيد.</li>
+<li><b>هواء حر</b> — التدفق من غير دكت خالص. الرقم ده دعاية. مش بيحصل في بيت حقيقي.</li>
+<li><b>نقطة التشغيل</b> — التدفق عند مقاومة محددة، مثلاً «178 م³/س عند 55 باسكال». <b>ده الرقم الصادق.</b></li>
+<li><b>dB(A)</b> — الصوت. كل 10 ديسيبل بتضاعف الإحساس بالضوضاء تقريبًا.</li>
+</ul>
+<div class="note"><b>الفخ:</b> الكتالوج اللي بيقول «245 م³/س» و«355 باسكال» بيديك <i>طرفي</i> المنحنى. المروحة عمرها ما بتعمل الاتنين مع بعض. من غير نقطة تشغيل مش هتعرف بتشتري إيه.</div>
+</div>
+</div>
+
+<h3>Why the ceiling void depth is the hidden decider <span class="ar">ليه عمق السقف المستعار هو الحَكَم المخفي</span></h3>
+<div class="clear"></div>
+<div class="bi">
+<div class="en"><p>These fans are drums. Two of them are wide drums (218 mm and 243 mm across). The third is a flat tube (115 mm high). A false ceiling in a villa bathroom is typically 200–300 mm deep — <b>and the duct, the bracket, the clamps and the electrical box all have to live in there too.</b> Before ordering 15 of anything, measure the real clear depth above the ceiling board.</p></div>
+<div class="ar"><p>المراوح دي أسطوانات. اتنين منهم أسطوانات عريضة (218 مم و243 مم قطر). والتالت ماسورة مفلطحة (115 مم ارتفاع). السقف المستعار في حمام فيلا عادةً عمقه 200–300 مم — <b>والدكت والحامل والكلامبات وعلبة الكهربا كلهم لازم يتحطوا جوّه كمان.</b> قبل ما تطلب 15 قطعة من أي حاجة، قيس العمق الصافي الحقيقي فوق لوح السقف.</p></div>
+</div>
+
+<!-- ============ 2. REQUIREMENT ============ -->
+<h2>2. What the house actually needs <span class="ar">البيت محتاج إيه فعلاً</span></h2>
+<div class="clear"></div>
+<div class="bi">
+<div class="en">
+<p>Using UK Building Regulations Part F, the normal international reference for domestic extract rates:</p>
+<ul>
+<li><b>Bathroom / shower room:</b> 15 l/s = <b>54 m³/h</b> each</li>
+<li><b>Internal wet room with no window:</b> minimum <b>4 air changes per hour</b></li>
+<li><b>Kitchen, general extract (no cooker hood):</b> 60 l/s = <b>216 m³/h</b> total</li>
+<li><b>Kitchen, where extract is a cooker hood:</b> 30 l/s = <b>108 m³/h</b></li>
+</ul>
+<p><b>So for this villa:</b></p>
+<ul>
+<li>13 bathrooms × 54 m³/h → every one of the three fans is <b>above</b> the minimum. None of them is too small for a bathroom.</li>
+<li>2 kitchen fans must together reach <b>216 m³/h</b> if there is no separate ducted hood. That is <b>108 m³/h each</b> — and this is where the three separate.</li>
+</ul>
+<div class="key">The bathroom question is therefore <b>not</b> "which one is strong enough". They all are. It is: <b>which one fits, which one is quiet, which one lasts, which one costs least to own.</b></div>
+</div>
+<div class="ar">
+<p>باستخدام كود البناء البريطاني Part F، وهو المرجع الدولي المعتاد لمعدلات الشفط المنزلي:</p>
+<ul>
+<li><b>حمام / غرفة دش:</b> 15 لتر/ث = <b>54 م³/س</b> للواحد</li>
+<li><b>حمام داخلي من غير شباك:</b> الحد الأدنى <b>4 تغييرات هواء في الساعة</b></li>
+<li><b>مطبخ، شفط عام (من غير هود):</b> 60 لتر/ث = <b>216 م³/س</b> إجمالي</li>
+<li><b>مطبخ، لو الشفط عن طريق هود:</b> 30 لتر/ث = <b>108 م³/س</b></li>
+</ul>
+<p><b>يعني للفيلا دي:</b></p>
+<ul>
+<li>13 حمام × 54 م³/س ← الثلاث مراوح كلهم <b>فوق</b> الحد الأدنى. ولا واحدة فيهم صغيرة على الحمام.</li>
+<li>مروحتين المطبخ لازم يوصلوا مع بعض <b>216 م³/س</b> لو مفيش هود منفصل بدكت. يعني <b>108 م³/س للواحدة</b> — وهنا بيبان الفرق بين الثلاثة.</li>
+</ul>
+<div class="key">يبقى سؤال الحمامات <b>مش</b> «مين قوي كفاية». كلهم كفاية. السؤال هو: <b>مين اللي هيدخل، مين الأهدى، مين اللي هيعيش، ومين الأرخص في الملكية.</b></div>
+</div>
+</div>
+
+<!-- ============ 3. THE THREE ============ -->
+<div class="pg"></div>
+<h2>3. The three candidates <span class="ar">المرشحون الثلاثة</span></h2>
+<div class="clear"></div>
+
+<div class="card g">
+<div class="ttl">A — S&amp;P TD-250/100 "TD-Mixvent" · Spain · code 5211320600 · <b>15.000 KWD</b></div>
+<div class="bi">
+<div class="en"><p><b>What it is:</b> a <i>mixed-flow</i> fan — a hybrid between a propeller and a centrifugal wheel. It is the long, flat one. Reinforced plastic body. Two speeds are built into the motor as standard.</p>
+<p><b>Its headline:</b> 178 m³/h at 55 Pa, on only 27 W. The flattest of the three at 115 mm high, and the only one whose motor and impeller pull out of the casing <b>without breaking the ductwork</b>.</p>
+<p><b>The company:</b> Soler &amp; Palau, founded in Spain in 1951, one of the global leaders in ventilation with plants in Europe, the Americas and Asia; it acquired EXHAUSTO in September 2025.</p></div>
+<div class="ar"><p><b>إيه هي:</b> مروحة <i>مختلطة التدفق</i> — هجين بين المروحة المحورية والطرد المركزي. هي الطويلة المفلطحة. جسم بلاستيك مقوّى. وسرعتين مدمجين في الموتور كقياسي.</p>
+<p><b>رقمها الرئيسي:</b> 178 م³/س عند 55 باسكال، بـ27 واط بس. وأقل ارتفاع في الثلاثة 115 مم، وهي الوحيدة اللي الموتور والريشة بيتسحبوا من الجسم <b>من غير ما تفك الدكت</b>.</p>
+<p><b>الشركة:</b> Soler &amp; Palau، اتأسست في إسبانيا سنة 1951، من قادة التهوية عالميًا بمصانع في أوروبا والأمريكتين وآسيا؛ واشترت EXHAUSTO في سبتمبر 2025.</p></div>
+</div>
+</div>
+
+<div class="card y">
+<div class="ttl">B — Systemair K 100 M sileo · Sweden · item #1001 · <b>20.000 KWD</b></div>
+<div class="bi">
+<div class="en"><p><b>What it is:</b> a true <i>centrifugal</i> (radial) fan with backward-curved blades. A wide steel drum. Single speed — to slow it down you must buy a separate regulator.</p>
+<p><b>Its headline:</b> the only one of the three with <b>AMCA-certified</b> air AND sound data — meaning an independent body verified the numbers rather than the factory simply publishing them. Galvanised steel, corrosion class C3, airtight class C, IP55 terminal box, explicitly rated for wet areas. Quietest casing at 45 dB(A).</p>
+<p><b>The company:</b> Systemair AB, Sweden, publicly listed, around 7,590 employees and roughly USD 1.3 bn annual revenue.</p></div>
+<div class="ar"><p><b>إيه هي:</b> مروحة <i>طرد مركزي</i> حقيقية بريش منحنية للخلف. أسطوانة صاج عريضة. سرعة واحدة — عشان تبطّئها لازم تشتري ريجوليتر منفصل.</p>
+<p><b>رقمها الرئيسي:</b> الوحيدة في الثلاثة ببيانات هواء وصوت <b>معتمدة من AMCA</b> — يعني جهة مستقلة تحققت من الأرقام مش المصنع هو اللي نشرها. صاج مجلفن، فئة تآكل C3، إحكام فئة C، علبة توصيل IP55، ومصنّفة صراحةً للأماكن الرطبة. وأهدأ جسم 45 ديسيبل.</p>
+<p><b>الشركة:</b> Systemair AB، السويد، مدرجة في البورصة، حوالي 7,590 موظف وإيراد سنوي حوالي 1.3 مليار دولار.</p></div>
+</div>
+</div>
+
+<div class="card r">
+<div class="ttl">C — ERA MARS GDF 100 · Russia · <b>15.000 KWD</b></div>
+<div class="bi">
+<div class="en"><p><b>What it is:</b> a centrifugal fan in a galvanised steel casing. The widest and heaviest of the three. Single speed. The catalogue states a 2-year warranty.</p>
+<p><b>Its headline:</b> 355 Pa of pressure capability — far more than the other two — and 245 m³/h free air. But the catalogue publishes <b>no duty point</b>, so there is no way to know what it delivers at a real system resistance.</p>
+<p><b>The company:</b> ERA Group (OOO "ERA"), based in Ryazan, Russia. It describes itself as the number-one producer of domestic fans in Russia, citing a 2025 Discovery Research study of 2024 data — a claim from the seller's own marketing, not an independent ranking.</p></div>
+<div class="ar"><p><b>إيه هي:</b> مروحة طرد مركزي في جسم صاج مجلفن. الأعرض والأتقل في الثلاثة. سرعة واحدة. والكتالوج بيذكر ضمان سنتين.</p>
+<p><b>رقمها الرئيسي:</b> قدرة ضغط 355 باسكال — أعلى بكتير من التانيين — و245 م³/س هواء حر. لكن الكتالوج <b>مش ناشر نقطة تشغيل</b>، فمفيش طريقة تعرف بتدي إيه عند مقاومة نظام حقيقية.</p>
+<p><b>الشركة:</b> ERA Group (ООО «ЭРА»)، مقرها ريازان، روسيا. بتوصف نفسها بإنها رقم 1 في إنتاج المراوح المنزلية في روسيا، استنادًا لدراسة Discovery Research 2025 على بيانات 2024 — وده ادعاء من دعاية البائع نفسه، مش تصنيف مستقل.</p></div>
+</div>
+</div>
+
+<!-- ============ 4. FULL TABLE ============ -->
+<div class="pg"></div>
+<h2>4. Full technical comparison <span class="ar">المقارنة الفنية الكاملة</span></h2>
+<div class="clear"></div>
+<div class="note"><b>Rule used in this table:</b> every figure comes from the manufacturer's own catalogue or datasheet. Where a figure is not published, the cell says <span class="na">NOT IN CATALOGUE</span> — nothing has been estimated or invented. &nbsp;·&nbsp; <span class="ar" style="display:inline-block"><b>القاعدة في الجدول ده:</b> كل رقم مأخوذ من كتالوج أو داتا شيت الشركة نفسها. ولو الرقم مش منشور، الخانة بتقول <span class="na">غير موجود في الكتالوج</span> — مفيش حاجة اتخمّنت أو اتألفت.</span></div>
+
+<table>
+<tr><th style="width:17%">Parameter</th><th style="width:17%">البند</th><th style="width:22%">S&amp;P TD-250/100</th><th style="width:22%">Systemair K 100 M sileo</th><th style="width:22%">ERA MARS GDF 100</th></tr>
+
+<tr class="sec"><td colspan="2">IDENTIFICATION &nbsp;·&nbsp; التعريف</td><td></td><td></td><td></td></tr>
+<tr><td class="lbl">Model / code</td><td class="lblar">الموديل / الكود</td><td>TD-250/100, 5211320600</td><td>K 100 M sileo, item #1001</td><td>MARS GDF 100</td></tr>
+<tr><td class="lbl">Country of origin</td><td class="lblar">بلد المنشأ</td><td>Spain / إسبانيا</td><td>Sweden / السويد</td><td>Russia / روسيا</td></tr>
+<tr><td class="lbl">Fan principle</td><td class="lblar">مبدأ الدفع</td><td>Mixed flow / مختلطة التدفق</td><td>Backward-curved radial / طرد مركزي ريش خلفية</td><td>Backward-curved centrifugal / طرد مركزي ريش خلفية</td></tr>
+<tr><td class="lbl">Casing material</td><td class="lblar">خامة الجسم</td><td>Reinforced plastic<br>بلاستيك مقوّى</td><td class="win">Galvanised steel, corrosion class C3, airtight class C (EN 12237)<br>صاج مجلفن، تآكل C3، إحكام C</td><td>Galvanized steel<br>صاج مجلفن</td></tr>
+<tr><td class="lbl">Impeller material</td><td class="lblar">خامة الريشة</td><td>Plastic / بلاستيك</td><td>Fibreglass-reinforced polyamide, balanced to G 6.3<br>بولي أميد مقوّى بالفيبر، متزن G 6.3</td><td>Plastic — catalogue states steel blades only on sizes 200/250/315<br>بلاستيك — الكتالوج بيقول ريش صاج للمقاسات 200/250/315 بس</td></tr>
+
+<tr class="sec"><td colspan="2">AIR PERFORMANCE &nbsp;·&nbsp; الأداء الهوائي</td><td></td><td></td><td></td></tr>
+<tr><td class="lbl">Duct diameter</td><td class="lblar">قطر الدكت</td><td>100 mm</td><td>100 mm (spigot OD 99 mm, 25 mm long)</td><td>100 mm</td></tr>
+<tr><td class="lbl">Published duty point</td><td class="lblar">نقطة التشغيل المنشورة</td><td class="win">105 cfm @ 0.220 in.wg<br><b>178 m³/h @ 55 Pa</b></td><td class="win">66.44 cfm @ 0.31 in.wg<br><b>113 m³/h @ 77 Pa</b></td><td class="bad"><span class="na">NOT IN CATALOGUE<br>غير موجود في الكتالوج</span></td></tr>
+<tr><td class="lbl">Max airflow, free air</td><td class="lblar">أقصى تدفق هواء حر</td><td>≈ 250 m³/h</td><td>188 m³/h</td><td>245 m³/h</td></tr>
+<tr><td class="lbl">Max static pressure</td><td class="lblar">أقصى ضغط ساكن</td><td>≈ 120 Pa (read from curve)<br>من المنحنى</td><td>≈ 155 Pa (read from curve)<br>من المنحنى</td><td>355 Pa</td></tr>
+<tr><td class="lbl">Outlet air speed at duty</td><td class="lblar">سرعة الهواء بالمخرج</td><td>7.2 m/s</td><td class="na">NOT IN CATALOGUE<br>غير موجود في الكتالوج</td><td class="na">NOT IN CATALOGUE<br>غير موجود في الكتالوج</td></tr>
+<tr><td class="lbl">Impeller speed</td><td class="lblar">سرعة الدوران</td><td>2277 rpm</td><td>2481 rpm (2505 at duty)</td><td>2587 rpm</td></tr>
+
+<tr class="sec"><td colspan="2">ELECTRICAL &nbsp;·&nbsp; الكهرباء</td><td></td><td></td><td></td></tr>
+<tr><td class="lbl">Supply</td><td class="lblar">التغذية</td><td>230 V, 1~, 50 Hz</td><td>230 V, 1~, 50 Hz</td><td>220 V (catalogue page does not state frequency)<br>الكتالوج مش ذاكر التردد</td></tr>
+<tr><td class="lbl">Input power</td><td class="lblar">القدرة المستهلكة</td><td class="win">27 W</td><td class="win">30 W (29.2 W at duty)</td><td class="bad">62 W</td></tr>
+<tr><td class="lbl">Current</td><td class="lblar">التيار</td><td>0.1 A</td><td>0.163 A</td><td>0.28 A</td></tr>
+<tr><td class="lbl">Specific fan power</td><td class="lblar">القدرة النوعية</td><td class="win">0.54 W/(l/s)</td><td>0.93 kW/(m³/s)</td><td class="na">NOT IN CATALOGUE<br>غير موجود في الكتالوج</td></tr>
+<tr><td class="lbl">Speed control</td><td class="lblar">التحكم في السرعة</td><td class="win"><b>2 speeds BUILT IN</b>, voltage controllable<br><b>سرعتين مدمجين</b></td><td class="mid">Single speed; 5-step or stepless regulator is a paid accessory<br>سرعة واحدة؛ الريجوليتر إكسسوار بفلوس</td><td class="mid">Single speed; speed controller is a paid accessory<br>سرعة واحدة؛ الكنترولر إكسسوار بفلوس</td></tr>
+<tr><td class="lbl">Motor type</td><td class="lblar">نوع الموتور</td><td>2-pole, permanently lubricated ball bearings<br>قطبين، رمان بلي دائم التزييت</td><td>AC external rotor, long-life ball bearings, maintenance free<br>روتور خارجي، رمان بلي طويل العمر</td><td>Single-phase external rotor, ball bearing<br>روتور خارجي، رمان بلي</td></tr>
+<tr><td class="lbl">Motor protection</td><td class="lblar">حماية الموتور</td><td>Thermal protector<br>حماية حرارية</td><td>Integral thermal, <b>MANUAL</b> electrical reset; sizes 100 &amp; 125 also impedance-protected<br>حرارية، إعادة تشغيل <b>يدوية</b></td><td>Overheat cutout, <b>AUTOMATIC</b> restart<br>قاطع حراري، إعادة تشغيل <b>تلقائية</b></td></tr>
+<tr><td class="lbl">Enclosure rating</td><td class="lblar">درجة الحماية</td><td>IP44 motor, insulation class B</td><td class="win">IP44 motor / <b>IP55 terminal box</b>, class B</td><td>IPX4 electrical / IP44 motor</td></tr>
+<tr><td class="lbl">Max air temperature</td><td class="lblar">أقصى حرارة هواء</td><td class="na">NOT IN CATALOGUE<br>غير موجود في الكتالوج</td><td class="win">70 °C</td><td class="na">NOT IN CATALOGUE<br>غير موجود في الكتالوج</td></tr>
+
+<tr class="sec"><td colspan="2">NOISE &nbsp;·&nbsp; الصوت</td><td></td><td></td><td></td></tr>
+<tr><td class="lbl">Sound power, surrounding</td><td class="lblar">قدرة صوتية — محيط</td><td>53 dB(A) LwA</td><td class="win">45 dB(A) LwA</td><td class="na">NOT IN CATALOGUE<br>غير موجود في الكتالوج</td></tr>
+<tr><td class="lbl">Sound power, inlet</td><td class="lblar">قدرة صوتية — مدخل</td><td class="win">58 dB(A) LwA</td><td>64 dB(A) LwA</td><td class="na">NOT IN CATALOGUE</td></tr>
+<tr><td class="lbl">Sound power, outlet</td><td class="lblar">قدرة صوتية — مخرج</td><td class="win">57 dB(A) LwA</td><td>64 dB(A) LwA</td><td class="na">NOT IN CATALOGUE</td></tr>
+<tr><td class="lbl">Sound pressure</td><td class="lblar">ضغط صوتي</td><td>42 dB(A) @ 1 m (surrounding)</td><td>38 dB(A) @ 3 m (20 m² Sabin); 24 dB(A) @ 3 m free field</td><td class="bad">55 dB(A) — <b>distance and condition not stated</b><br>المسافة والظروف غير مذكورة</td></tr>
+<tr><td class="lbl">Independently certified?</td><td class="lblar">معتمد من طرف ثالث؟</td><td>No — figures from the maker's own selection software<br>لا — أرقام من برنامج الشركة</td><td class="win"><b>YES — AMCA 301/311</b>, ducted inlet + ducted outlet, full speed only<br><b>نعم — AMCA</b></td><td>No — catalogue figures only<br>لا — أرقام كتالوج فقط</td></tr>
+
+<tr class="sec"><td colspan="2">PHYSICAL SIZE &nbsp;·&nbsp; المقاسات</td><td></td><td></td><td></td></tr>
+<tr><td class="lbl">Length along the duct</td><td class="lblar">الطول على محور الدكت</td><td class="bad">303 mm — longest<br>الأطول</td><td>218 mm</td><td class="win">200 mm — shortest<br>الأقصر</td></tr>
+<tr><td class="lbl">Width</td><td class="lblar">العرض</td><td class="win">188 mm</td><td>Ø218 mm + 40 mm terminal box = 258 mm</td><td>Ø243 mm</td></tr>
+<tr><td class="lbl">Height / void depth needed</td><td class="lblar">الارتفاع / العمق المطلوب</td><td class="win"><b>115 mm</b> — "low profile" per the datasheet<br><b>115 مم</b> — «منخفض البروفايل» حسب الداتا شيت</td><td class="mid">218 mm</td><td class="bad">243 mm (ERA website gives overall height 308 mm incl. bracket — not on the catalogue page)<br>موقع ERA بيقول ارتفاع كلي 308 مم بالحامل — مش في صفحة الكتالوج</td></tr>
+<tr><td class="lbl">Approx. frontal area</td><td class="lblar">المساحة الأمامية تقريبًا</td><td class="win">188 × 115 = <b>216 cm²</b></td><td>258 × 218 = <b>562 cm²</b></td><td class="bad">243 × 243 = <b>590 cm²</b></td></tr>
+<tr><td class="lbl">Weight</td><td class="lblar">الوزن</td><td class="win">1.71 kg</td><td>2.3 kg</td><td><span class="na">NOT IN CATALOGUE</span> (ERA website: 2.9 kg net / 3.4 kg gross)<br><span class="na">غير موجود في الكتالوج</span></td></tr>
+<tr><td class="lbl">Mounting bracket</td><td class="lblar">حامل التركيب</td><td>Support bracket; any position<br>حامل؛ أي وضع</td><td class="win">Mounting bracket included (unmounted); indoor, outdoor and wet areas<br>الحامل مرفق؛ داخلي وخارجي ورطب</td><td>Wall and ceiling holding brackets; any angle<br>حوامل حيطة وسقف؛ أي زاوية</td></tr>
+<tr><td class="lbl">Serviceability</td><td class="lblar">سهولة الصيانة</td><td class="win"><b>Motor + impeller remove WITHOUT dismantling the duct</b><br><b>الموتور والريشة بيتفكّوا من غير فك الدكت</b></td><td>Duct must be broken to remove the fan<br>لازم تفك الدكت</td><td>Duct must be broken to remove the fan<br>لازم تفك الدكت</td></tr>
+
+<tr class="sec"><td colspan="2">COMPLIANCE &amp; COMMERCIAL &nbsp;·&nbsp; المطابقة والتجاري</td><td></td><td></td><td></td></tr>
+<tr><td class="lbl">Certifications shown</td><td class="lblar">الشهادات المعروضة</td><td class="na">NOT IN CATALOGUE — no certification listed on the datasheet<br>غير موجود في الكتالوج</td><td class="win">AMCA, Ecodesign ErP 2018, EPD verified, Byggvarubedömningen</td><td>Catalogue page shows none; ERA website links a CB Test certificate and a <b>GULF Type Certificate</b><br>صفحة الكتالوج مفيهاش؛ موقع ERA فيه شهادة خليجية</td></tr>
+<tr><td class="lbl">Warranty</td><td class="lblar">الضمان</td><td><span class="na">NOT IN CATALOGUE</span> — S&amp;P publishes 5 years in US/Canada and 2 years standard in the UK; the Kuwait term must be confirmed<br><span class="na">غير موجود في الكتالوج</span></td><td class="na">NOT IN CATALOGUE<br>غير موجود في الكتالوج</td><td class="win"><b>2 years</b> — stated in the catalogue<br><b>سنتان</b> — مذكور في الكتالوج</td></tr>
+<tr><td class="lbl">Backdraft damper built in</td><td class="lblar">دامبر عدم رجوع مدمج</td><td class="bad">No / لا</td><td class="bad">No — RSK-100 / VKK-100 are accessories<br>لا — إكسسوار</td><td class="bad">No / لا</td></tr>
+<tr><td class="lbl">Unit price</td><td class="lblar">سعر الحبة</td><td class="big">15.000 KWD</td><td class="big">20.000 KWD</td><td class="big">15.000 KWD</td></tr>
+<tr><td class="lbl">Total, 15 fans</td><td class="lblar">إجمالي 15 مروحة</td><td class="win big">225.000 KWD</td><td class="bad big">300.000 KWD</td><td class="win big">225.000 KWD</td></tr>
+</table>
+
+<!-- ============ 5. SPACE ============ -->
+<h2>5. Space and distance — the practical fit <span class="ar">المساحة والمسافة — التركيب العملي</span></h2>
+<div class="clear"></div>
+<table>
+<tr><th style="width:20%">&nbsp;</th><th style="width:20%">&nbsp;</th><th style="width:20%">S&amp;P</th><th style="width:20%">Systemair</th><th style="width:20%">ERA</th></tr>
+<tr><td class="lbl">DISTANCE along the duct</td><td class="lblar">المسافة على الدكت</td><td class="bad">303 mm — <b>longest</b><br><b>الأطول</b></td><td>218 mm</td><td class="win">200 mm — <b>shortest</b><br><b>الأقصر</b></td></tr>
+<tr><td class="lbl">SPACE — void depth</td><td class="lblar">المساحة — عمق السقف</td><td class="win">115 mm — <b>smallest by far</b><br><b>الأصغر بفارق كبير</b></td><td class="mid">218 mm + 40 mm box</td><td class="bad">243 mm — <b>bulkiest</b><br><b>الأضخم</b></td></tr>
+<tr><td class="lbl">Frontal area in the void</td><td class="lblar">المساحة الأمامية</td><td class="win">216 cm²</td><td>562 cm² (2.6×)</td><td class="bad">590 cm² (2.7×)</td></tr>
+<tr><td class="lbl">Weight on the structure</td><td class="lblar">الحمل على الخرسانة</td><td class="win">1.71 kg</td><td>2.3 kg</td><td class="bad">Heaviest / الأتقل</td></tr>
+<tr><td class="lbl">Straight duct before 1st bend</td><td class="lblar">دكت مستقيم قبل أول كوع</td><td colspan="3" class="ctr">≈ 200–300 mm (2–3 duct diameters) — applies equally to all three &nbsp;·&nbsp; ينطبق على الثلاثة بالتساوي</td></tr>
+<tr><td class="lbl">Total straight run to allow</td><td class="lblar">إجمالي المسار المستقيم</td><td>≈ 600 mm</td><td>≈ 520 mm</td><td>≈ 500 mm</td></tr>
+</table>
+
+<div class="bi">
+<div class="en">
+<p><b>The conclusion is the opposite of what people expect.</b> The S&amp;P is the <i>longest</i> fan — but length is the dimension you almost always have. A 300 mm horizontal run is easy. What you rarely have is <i>depth</i>, and there the S&amp;P needs 115 mm where the ERA needs 243 mm.</p>
+<p>Put plainly: <b>S&amp;P is long and flat. The other two are short and fat.</b> In a false ceiling, flat wins.</p>
+<div class="note"><b>Measure before you order.</b> If the clear void above the ceiling board is under about 250 mm, the ERA will not go in at all and the Systemair will be a fight. The S&amp;P will fit in roughly half the depth of either.</div>
+</div>
+<div class="ar">
+<p><b>النتيجة عكس اللي الناس بتتوقعه.</b> الـS&amp;P هي <i>الأطول</i> مروحة — لكن الطول هو البُعد اللي بيبقى متوفر غالبًا. 300 مم أفقي سهلة. اللي نادرًا بيكون متوفر هو <i>العمق</i>، وهناك الـS&amp;P محتاجة 115 مم في حين الـERA محتاجة 243 مم.</p>
+<p>بالعربي كده: <b>S&amp;P طويلة ومفلطحة. والتانيين قصيرين وتخان.</b> وفي السقف المستعار، المفلطح هو اللي بيكسب.</p>
+<div class="note"><b>قيس قبل ما تطلب.</b> لو العمق الصافي فوق لوح السقف أقل من حوالي 250 مم، الـERA مش هتدخل خالص والـSystemair هتبقى معركة. الـS&amp;P هتدخل في نص العمق تقريبًا.</div>
+</div>
+</div>
+
+<!-- ============ 6. NOISE ============ -->
+<h2>6. Noise — the number that gets misread <span class="ar">الصوت — الرقم اللي بيتقري غلط</span></h2>
+<div class="clear"></div>
+<div class="bi">
+<div class="en">
+<p>A fan makes noise in <b>two directions</b>, and they are not the same number:</p>
+<ul>
+<li><b>Into the duct</b> — this travels down the pipe and comes out of the grille in the bathroom ceiling. <b>This is what the person in the bathroom hears.</b></li>
+<li><b>From the casing</b> — this radiates into the ceiling void and into whatever room is next door or upstairs.</li>
+</ul>
+<p>The two brands that publish full data split on this:</p>
+<ul>
+<li><b>S&amp;P:</b> 58 dB(A) into the duct · 53 dB(A) from the casing</li>
+<li><b>Systemair:</b> 64 dB(A) into the duct · 45 dB(A) from the casing</li>
+</ul>
+<p>So the Systemair is <b>8 dB quieter in the ceiling</b>, and the S&amp;P is <b>6 dB quieter at the grille</b>. The name "sileo" refers to the quiet casing, not the quiet duct.</p>
+<div class="note"><b>Be fair to Systemair here:</b> its 64 dB(A) is an AMCA-certified figure measured at full speed with ducts on both ends. The S&amp;P 58 dB(A) comes from the maker's own software and is not independently verified. Certified numbers tend to be honest; uncertified ones tend to be optimistic. The real gap is probably smaller than 6 dB.</div>
+<p>The ERA publishes a single "55 dB(A)" with <b>no stated distance and no stated condition</b>. That figure cannot be compared with the other two at all.</p>
+</div>
+<div class="ar">
+<p>المروحة بتعمل صوت في <b>اتجاهين</b>، والاتنين مش نفس الرقم:</p>
+<ul>
+<li><b>جوّه الدكت</b> — ده بيمشي في الماسورة ويخرج من الفتحة في سقف الحمام. <b>ده اللي بيسمعه اللي في الحمام.</b></li>
+<li><b>من الجسم</b> — ده بينتشر في السقف المستعار وفي أي أوضة جنبه أو فوقه.</li>
+</ul>
+<p>الماركتين اللي ناشرين بيانات كاملة بيختلفوا في ده:</p>
+<ul>
+<li><b>S&amp;P:</b> 58 ديسيبل في الدكت · 53 ديسيبل من الجسم</li>
+<li><b>Systemair:</b> 64 ديسيبل في الدكت · 45 ديسيبل من الجسم</li>
+</ul>
+<p>يعني الـSystemair <b>أهدى بـ8 ديسيبل في السقف</b>، والـS&amp;P <b>أهدى بـ6 ديسيبل عند الفتحة</b>. واسم «sileo» بيشير للجسم الهادي، مش للدكت الهادي.</p>
+<div class="note"><b>كن منصفًا مع Systemair هنا:</b> رقم 64 ديسيبل بتاعها معتمد من AMCA ومقاس على السرعة الكاملة وبدكت على الطرفين. ورقم 58 ديسيبل بتاع S&amp;P جاي من برنامج الشركة نفسها ومش متحقَّق منه بشكل مستقل. الأرقام المعتمدة بتميل للصدق، وغير المعتمدة بتميل للتفاؤل. والفرق الحقيقي غالبًا أقل من 6 ديسيبل.</div>
+<p>الـERA بتنشر رقم واحد «55 ديسيبل» <b>من غير مسافة ولا ظروف مذكورة</b>. والرقم ده مينفعش يتقارن بالتانيين أصلاً.</p>
+</div>
+</div>
+
+<!-- ============ 7. RISKS ============ -->
+<div class="pg"></div>
+<h2>7. What can go wrong — risks by brand <span class="ar">إيه اللي ممكن يحصل — مخاطر كل ماركة</span></h2>
+<div class="clear"></div>
+
+<h3>Risks that apply to ALL THREE <span class="ar">مخاطر تنطبق على الثلاثة</span></h3>
+<div class="clear"></div>
+<div class="bi">
+<div class="en"><ul>
+<li><b>None has a backdraft damper.</b> Without one, hot humid outside air pushes back into the bathroom whenever the fan is off. In Kuwait this is not optional — buy 15 dampers.</li>
+<li><b>Condensation.</b> Hot outside air meeting a cold air-conditioned duct makes water inside the duct. If the duct slopes the wrong way that water runs back into the motor. Slope every duct down towards the outside and insulate it.</li>
+<li><b>Dust.</b> Kuwait dust plus bathroom lint coats the impeller, unbalances it, and the fan starts to vibrate and lose airflow. All three need periodic cleaning — which is why access matters.</li>
+<li><b>IP44 is splash-proof, not waterproof.</b> None of them may be mounted where water can drip directly onto the motor.</li>
+<li><b>G-mark.</b> Electric fans are on List 2 of the GSO low-voltage technical regulation, so a valid Gulf Conformity certificate is legally required for import into Kuwait and customs verify it. ERA's website links a GULF Type Certificate; for the other two, ask the supplier to show theirs.</li>
+<li><b>None has a timer or humidistat built in.</b> If the fan is to run on after the light goes off, that is a separate item.</li>
+</ul></div>
+<div class="ar"><ul>
+<li><b>ولا واحدة فيها دامبر عدم رجوع.</b> من غيره، الهوا الحر الرطب بيرجع للحمام كل ما المروحة تقف. وفي الكويت دي مش رفاهية — اشتري 15 دامبر.</li>
+<li><b>التكثيف.</b> الهوا الحر الساخن لما يقابل دكت مكيَّف بارد بيعمل ماية جوّه الدكت. ولو الدكت مايل غلط المياه دي بترجع على الموتور. ميّل كل دكت لبره واعزله.</li>
+<li><b>التراب.</b> تراب الكويت مع وبر الحمام بيغطي الريشة ويخل اتزانها، فالمروحة تبدأ تهتز وتفقد تدفق. الثلاثة محتاجين تنظيف دوري — وعشان كده سهولة الوصول مهمة.</li>
+<li><b>IP44 مقاومة للرش مش ضد الماء.</b> ولا واحدة فيهم تتركب في مكان المياه ممكن تنقط فيه على الموتور مباشرة.</li>
+<li><b>علامة الجودة الخليجية G-mark.</b> المراوح الكهربائية في القائمة 2 من اللائحة الفنية الخليجية للجهد المنخفض، يعني شهادة المطابقة الخليجية مطلوبة قانونًا للاستيراد للكويت والجمارك بتتحقق منها. موقع ERA فيه شهادة خليجية؛ والتانيين اطلب من المورّد يوريك شهادتهم.</li>
+<li><b>ولا واحدة فيها تايمر أو حساس رطوبة مدمج.</b> لو عايز المروحة تفضل شغالة بعد ما النور يطفي، ده بند منفصل.</li>
+</ul></div>
+</div>
+
+<div class="card g">
+<div class="ttl">Risks specific to S&amp;P TD-250/100 &nbsp;·&nbsp; مخاطر خاصة بـ S&amp;P</div>
+<div class="bi">
+<div class="en"><ul>
+<li><b>Plastic body in a hot roof void.</b> An uninsulated Kuwaiti ceiling void gets extremely hot in summer. Plastic ages and becomes brittle faster than steel. It is also easier to crack if a worker stands on it or knocks it during installation.</li>
+<li><b>Max air temperature is NOT in the catalogue.</b> You cannot confirm from the datasheet that it is rated for a hot kitchen duct. Ask S&amp;P for the figure in writing before using it on the kitchen points.</li>
+<li><b>Counterfeits.</b> S&amp;P is the most copied name in this product class in the Gulf. Check the carton code 5211320600, the serial label and the agent's authorisation. A fake will have none of the performance in this report.</li>
+<li><b>Oversized for a small WC.</b> 178 m³/h in a 5–6 m³ guest WC is over 30 air changes per hour — it will suck out your conditioned air and raise the AC load. Use the low speed there. This is a setting, not a defect.</li>
+<li><b>Lowest pressure capability (≈120 Pa).</b> If any bathroom has a long duct with several bends plus a grille plus a damper, system resistance can approach that figure and the airflow will fall off. Keep the runs short and the bends few.</li>
+<li><b>Two speeds only work if wired for two speeds.</b> If the electrician connects it as a single speed you have paid for a feature you cannot use. Specify the 2-speed switch.</li>
+<li><b>Warranty term is NOT in the catalogue.</b> S&amp;P publishes 5 years in the US/Canada and 2 years as standard in the UK. Neither tells you the Kuwait term — get it in writing.</li>
+</ul></div>
+<div class="ar"><ul>
+<li><b>جسم بلاستيك في سقف ساخن.</b> السقف المستعار غير المعزول في الكويت بيسخن جدًا في الصيف. والبلاستيك بيتقادم ويقصف أسرع من الصاج. وكمان أسهل في الكسر لو عامل وقف عليه أو خبطه وقت التركيب.</li>
+<li><b>أقصى حرارة هواء مش في الكتالوج.</b> مش هتقدر تتأكد من الداتا شيت إنها مصنفة لدكت مطبخ ساخن. اطلب الرقم من S&amp;P مكتوب قبل ما تستخدمها في نقط المطبخ.</li>
+<li><b>التقليد.</b> S&amp;P أكتر اسم متقلّد في الفئة دي في الخليج. اتأكد من كود الكرتونة 5211320600 وملصق السيريال وتفويض الوكيل. التقليد مش هيكون فيه ولا رقم من أرقام التقرير ده.</li>
+<li><b>أكبر من اللازم لدورة مياه صغيرة.</b> 178 م³/س في دورة مياه ضيوف 5–6 م³ يعني أكتر من 30 تغيير هوا في الساعة — هتشفط الهوا المكيَّف وتزوّد حمل التكييف. استخدم السرعة البطيئة هناك. دي إعدادات مش عيب.</li>
+<li><b>أقل قدرة ضغط (حوالي 120 باسكال).</b> لو أي حمام دكته طويل وفيه كواع كتير زائد فتحة زائد دامبر، مقاومة النظام ممكن تقرب من الرقم ده والتدفق هينزل. خلّي المسارات قصيرة والكواع قليلة.</li>
+<li><b>السرعتين مش هيشتغلوا غير لو اتوصّلوا لسرعتين.</b> لو الكهربائي وصّلها سرعة واحدة تبقى دفعت في ميزة مش بتستخدمها. حدّد مفتاح السرعتين.</li>
+<li><b>مدة الضمان مش في الكتالوج.</b> S&amp;P بتنشر 5 سنين في أمريكا وكندا وسنتين كقياسي في بريطانيا. ولا واحد منهم بيقول لك مدة الكويت — خُدها مكتوبة.</li>
+</ul></div>
+</div>
+</div>
+
+<div class="card y">
+<div class="ttl">Risks specific to Systemair K 100 M sileo &nbsp;·&nbsp; مخاطر خاصة بـ Systemair</div>
+<div class="bi">
+<div class="en"><ul>
+<li><b>It is the smallest fan of the three.</b> 188 m³/h maximum, 113 m³/h at the published duty. Fine for a bathroom, but there is no spare capacity if the duct run turns out longer than planned.</li>
+<li><b>Single speed, and you cannot fix that cheaply.</b> If it turns out too loud or too strong you must buy a regulator per fan or per group. And it must be a proper 5-step transformer or thyristor — <b>a cheap lighting dimmer will make the motor hum and run hot.</b></li>
+<li><b>Manual reset thermal protection.</b> If the motor trips on overheat, someone has to get into the ceiling and reset it electrically. Across 13 ceilings that is a real nuisance call-out. (The automatic restart on the ERA is more convenient, but arguably less safe, because nobody investigates why it tripped.)</li>
+<li><b>Bulk.</b> 218 mm drum plus a terminal box sticking out another 40 mm, and the electrician needs hand room around that box. In a shallow ceiling this is a genuine fitting problem.</li>
+<li><b>Highest duct-borne noise of the published figures (64 dB(A)).</b> As noted, this is a certified number and the comparison is not entirely fair — but if a bathroom shares a wall with a bedroom, budget for an LDC 100 silencer on that run.</li>
+<li><b>The bracket ships unmounted.</b> If the installer cannot be bothered to fit it, the fan ends up hanging on the duct — exactly the fault visible in your site photo.</li>
+<li><b>Warranty term is NOT in the catalogue</b> and Systemair does not publish one openly. Ask the supplier to state it in writing.</li>
+<li><b>Highest price</b> — 75 KWD more across 15 points.</li>
+</ul></div>
+<div class="ar"><ul>
+<li><b>هي أصغر مروحة في الثلاثة.</b> 188 م³/س أقصى تدفق، و113 م³/س عند نقطة التشغيل المنشورة. كويسة للحمام، لكن مفيش طاقة احتياطية لو طلع الدكت أطول من المخطط.</li>
+<li><b>سرعة واحدة، ومش هتعالجها برخص.</b> لو طلعت عالية الصوت أو قوية زيادة لازم تشتري ريجوليتر لكل مروحة أو لكل مجموعة. ولازم يكون محوّل 5 درجات أو ثايرستور حقيقي — <b>الديمر (dimmer) الرخيص بتاع النور هيخلّي الموتور يطنّ ويسخن.</b></li>
+<li><b>الحماية الحرارية بإعادة تشغيل يدوية.</b> لو الموتور فصل من السخونة، لازم حد يطلع السقف ويعمل ريست كهربائي. وعبر 13 سقف دي مشكلة استدعاء حقيقية. (الإعادة التلقائية في ERA أريح، لكنها يمكن أقل أمانًا لأن محدش بيبص ليه فصل.)</li>
+<li><b>الحجم.</b> أسطوانة 218 مم زائد علبة توصيل بارزة 40 مم كمان، والكهربائي محتاج مساحة لإيده حوالين العلبة. في سقف ضحل دي مشكلة تركيب حقيقية.</li>
+<li><b>أعلى صوت في الدكت من الأرقام المنشورة (64 ديسيبل).</b> زي ما اتقال، ده رقم معتمد والمقارنة مش عادلة تمامًا — لكن لو حمام بيشارك حيطة مع أوضة نوم، احسب حساب صامت LDC 100 على المسار ده.</li>
+<li><b>الحامل بيجي غير مركّب.</b> لو الفني مش فارقة معاه يركّبه، المروحة هتفضل معلّقة على الدكت — وده بالظبط العيب الباين في صورة موقعك.</li>
+<li><b>مدة الضمان مش في الكتالوج</b> وSystemair مش ناشراها علنًا. اطلب من المورّد يكتبها.</li>
+<li><b>أعلى سعر</b> — 75 دينار زيادة على 15 نقطة.</li>
+</ul></div>
+</div>
+</div>
+
+<div class="card r">
+<div class="ttl">Risks specific to ERA MARS GDF 100 &nbsp;·&nbsp; مخاطر خاصة بـ ERA</div>
+<div class="bi">
+<div class="en"><ul>
+<li><b>No published duty point. This is the biggest problem.</b> The catalogue gives 245 m³/h and 355 Pa as separate fields — the two ends of the curve, never reached together. You are buying without knowing what it delivers in your ducts.</li>
+<li><b>It will not fit many ceilings.</b> 243 mm diameter, and ERA's own website gives an overall height of 308 mm including the bracket. That is the single most likely reason this option fails on site.</li>
+<li><b>62 W — 2.3× the power of the other two.</b> The electricity cost is trivial in Kuwait, but a motor drawing 62 W runs hotter, and heat is what kills motors in a hot ceiling void.</li>
+<li><b>55 dB(A) with no stated distance.</b> If that is sound pressure at 3 m it is acceptable; if it is at 1 m it is loud; if it is sound power it is the worst of the three. The catalogue does not say, so you cannot know.</li>
+<li><b>Automatic restart after a thermal trip.</b> Convenient, but it means a fan with a developing fault — a seizing bearing, a blocked duct — will keep cycling on and off unattended instead of staying off until somebody looks at it.</li>
+<li><b>The "steel" advantage is partly casing only.</b> The catalogue states steel blades on the 200/250/315 sizes; the 100 has composite plastic blades.</li>
+<li><b>355 Pa is commercial-duty pressure you do not need.</b> On a short 3–5 m bathroom duct this fan sits far left on its curve — an inefficient and potentially rumbly place for a centrifugal fan to operate.</li>
+<li><b>No independent certification</b> of air or sound performance. Every figure is self-declared, and ERA's own datasheet carries a note that the characteristics may change and should be checked with the manufacturer.</li>
+<li><b>Supply and support continuity.</b> It is a Russian-made product. Spares, agent continuity and future warranty service carry more logistical uncertainty than a Spanish or Swedish brand with an established regional presence. This is a commercial risk, not a comment on the engineering.</li>
+<li><b>Weight is NOT in the catalogue</b> (ERA's website gives 2.9 kg net), so the bracket and fixings must be sized on site.</li>
+</ul></div>
+<div class="ar"><ul>
+<li><b>مفيش نقطة تشغيل منشورة. دي أكبر مشكلة.</b> الكتالوج بيدي 245 م³/س و355 باسكال كخانتين منفصلتين — طرفي المنحنى، وعمرهم ما بيتحققوا مع بعض. يعني بتشتري من غير ما تعرف بتدي إيه في دكتك.</li>
+<li><b>مش هتدخل في أسقف كتير.</b> قطر 243 مم، وموقع ERA نفسه بيدي ارتفاع كلي 308 مم بالحامل. وده أكتر سبب محتمل إن الخيار ده يفشل في الموقع.</li>
+<li><b>62 واط — 2.3 ضعف استهلاك التانيين.</b> تكلفة الكهربا تافهة في الكويت، لكن موتور بيسحب 62 واط بيشتغل أسخن، والحرارة هي اللي بتقتل الموتورات في سقف ساخن.</li>
+<li><b>55 ديسيبل من غير مسافة مذكورة.</b> لو ده ضغط صوتي على 3 متر يبقى مقبول؛ ولو على متر يبقى عالي؛ ولو قدرة صوتية يبقى الأسوأ في الثلاثة. والكتالوج مش قايل، فمش هتعرف.</li>
+<li><b>إعادة تشغيل تلقائية بعد الفصل الحراري.</b> مريحة، لكن معناها إن مروحة فيها عيب بيكبر — رمان بلي بيتآكل، دكت مسدود — هتفضل تفصل وترجع من غير متابعة بدل ما تفضل واقفة لحد ما حد يبص فيها.</li>
+<li><b>ميزة «الصاج» جزئيًا للجسم بس.</b> الكتالوج بيقول ريش صاج في مقاسات 200/250/315؛ والمقاس 100 ريشه بلاستيك مركّب.</li>
+<li><b>355 باسكال ضغط تجاري مش محتاجه.</b> على دكت حمام قصير 3–5 متر المروحة دي بتقعد في أقصى شمال منحناها — مكان غير كفء وممكن يعمل هدير لمروحة طرد مركزي.</li>
+<li><b>مفيش اعتماد مستقل</b> لأداء الهواء ولا الصوت. كل رقم مُعلَن ذاتيًا، وداتا شيت ERA نفسها فيها ملاحظة إن الخصائص ممكن تتغير ولازم تتراجع مع المصنّع.</li>
+<li><b>استمرارية التوريد والدعم.</b> ده منتج روسي الصنع. قطع الغيار واستمرارية الوكيل وخدمة الضمان مستقبلاً فيها عدم يقين لوجستي أكتر من ماركة إسبانية أو سويدية ليها وجود إقليمي راسخ. دي مخاطرة تجارية، مش تعليق على الهندسة.</li>
+<li><b>الوزن مش في الكتالوج</b> (موقع ERA بيقول 2.9 كجم صافي)، فالحامل والتثبيت لازم يتحددوا في الموقع.</li>
+</ul></div>
+</div>
+</div>
+
+<!-- ============ 8. BATHROOM REC ============ -->
+<div class="pg"></div>
+<h2>8. Recommendation — the 13 bathrooms <span class="ar">الترشيح — الـ13 حمام</span></h2>
+<div class="clear"></div>
+
+<div class="key"><span class="big">CHOOSE: S&amp;P TD-250/100 — 13 pcs × 15.000 = <b>195.000 KWD</b></span><br>
+<span class="ar big" style="display:inline-block">الاختيار: S&amp;P TD-250/100 — 13 قطعة × 15.000 = <b>195.000 د.ك</b></span></div>
+
+<div class="bi">
+<div class="en">
+<p><b>Why:</b></p>
+<ul>
+<li><b>It fits.</b> 115 mm of void depth against 218 and 243. In a villa false ceiling this alone often decides the job.</li>
+<li><b>Cheapest</b> — level with the ERA, 65 KWD below the Systemair across 13 points.</li>
+<li><b>Quietest at the grille</b> — 58 dB(A) into the duct, which is the noise the person in the bathroom actually hears.</li>
+<li><b>Two speeds built in.</b> A bathroom only needs 54 m³/h. This fan gives 178. Run it on low and it is quieter, gentler on the air conditioning, and still three times the code minimum — with the high speed there when you want it.</li>
+<li><b>Lowest power</b> at 27 W, so the coolest-running motor of the three in a hot ceiling.</li>
+<li><b>Serviceable.</b> The motor and impeller pull out without breaking the duct. With 13 of them, this is the difference between a one-hour clean and a day's work.</li>
+</ul>
+<p><b>Conditions attached:</b></p>
+<ul>
+<li>Confirm it is genuine — carton code 5211320600, agent authorisation.</li>
+<li>Get the warranty term in writing; it is not in the catalogue.</li>
+<li>Ask for the G-mark / Gulf Conformity certificate.</li>
+<li>Specify 2-speed wiring, or you lose the main advantage.</li>
+</ul>
+</div>
+<div class="ar">
+<p><b>ليه:</b></p>
+<ul>
+<li><b>بتدخل.</b> 115 مم عمق مقابل 218 و243. وفي سقف فيلا مستعار دي لوحدها بتحسم الشغلانة كتير.</li>
+<li><b>الأرخص</b> — متعادلة مع ERA، وأقل من Systemair بـ65 دينار على 13 نقطة.</li>
+<li><b>الأهدى عند الفتحة</b> — 58 ديسيبل في الدكت، وده الصوت اللي اللي في الحمام بيسمعه فعلاً.</li>
+<li><b>سرعتين مدمجين.</b> الحمام محتاج 54 م³/س بس. والمروحة دي بتدي 178. شغّلها على البطيء تبقى أهدى وأرحم على التكييف وبرضه 3 أضعاف الحد الأدنى — والسرعة العالية موجودة لما تحتاجها.</li>
+<li><b>أقل استهلاك</b> 27 واط، يعني أبرد موتور في الثلاثة في سقف ساخن.</li>
+<li><b>قابلة للصيانة.</b> الموتور والريشة بيتسحبوا من غير فك الدكت. ومع 13 مروحة، ده الفرق بين ساعة تنظيف ويوم شغل.</li>
+</ul>
+<p><b>الشروط المرفقة:</b></p>
+<ul>
+<li>اتأكد إنها أصلية — كود الكرتونة 5211320600، وتفويض الوكيل.</li>
+<li>خُد مدة الضمان مكتوبة؛ مش موجودة في الكتالوج.</li>
+<li>اطلب شهادة المطابقة الخليجية G-mark.</li>
+<li>حدّد توصيل السرعتين، وإلا هتخسر الميزة الأساسية.</li>
+</ul>
+</div>
+</div>
+
+<h3>The one case where you should switch to Systemair <span class="ar">الحالة الوحيدة اللي تروح فيها لـ Systemair</span></h3>
+<div class="clear"></div>
+<div class="bi">
+<div class="en"><p>If <b>all three</b> of these are true, pay the extra 65 KWD and take the Systemair instead:</p>
+<ul>
+<li>The clear ceiling void is <b>300 mm or more</b>, so the 218 mm drum and its terminal box fit comfortably; <b>and</b></li>
+<li>Build quality and verified data matter more to you than price — it is the only one with AMCA-certified figures, galvanised steel, class C airtightness, an IP55 terminal box and an explicit wet-area rating; <b>and</b></li>
+<li>The bathrooms are internal, so what matters is noise radiating into the ceiling and adjacent rooms (45 dB(A), the best of the three) rather than noise at the grille.</li>
+</ul>
+<p>If any one of those is false, stay with the S&amp;P.</p></div>
+<div class="ar"><p>لو <b>الثلاث حاجات دول</b> صح، ادفع الـ65 دينار الزيادة وخُد Systemair بدلها:</p>
+<ul>
+<li>العمق الصافي للسقف <b>300 مم أو أكتر</b>، فالأسطوانة 218 مم وعلبتها هيدخلوا مرتاحين؛ <b>و</b></li>
+<li>جودة التصنيع والبيانات المتحقَّق منها أهم عندك من السعر — هي الوحيدة بأرقام معتمدة من AMCA وصاج مجلفن وإحكام فئة C وعلبة IP55 وتصنيف صريح للأماكن الرطبة؛ <b>و</b></li>
+<li>الحمامات داخلية، فاللي يهم هو الصوت المنتشر في السقف والأوض المجاورة (45 ديسيبل، الأحسن في الثلاثة) مش الصوت عند الفتحة.</li>
+</ul>
+<p>لو أي واحدة فيهم غلط، فضل مع S&amp;P.</p></div>
+</div>
+
+<!-- ============ 9. KITCHEN REC ============ -->
+<div class="pg"></div>
+<h2>9. Recommendation — the 2 kitchen fans <span class="ar">الترشيح — مروحتين المطبخ</span></h2>
+<div class="clear"></div>
+
+<div class="bi">
+<div class="en"><p>The kitchen is a <b>different problem</b> from the bathrooms, and it deserves a separate answer. Three things change:</p>
+<ul>
+<li><b>You need much more air.</b> 216 m³/h total if these two fans are the kitchen's general extract — four times what one bathroom needs.</li>
+<li><b>Grease.</b> Cooking grease coats the impeller, unbalances it and cuts airflow. Cleaning is not optional, it is scheduled maintenance.</li>
+<li><b>Noise matters less.</b> Nobody sleeps in a kitchen, and extractor noise is expected there.</li>
+</ul></div>
+<div class="ar"><p>المطبخ <b>مشكلة مختلفة</b> عن الحمامات، ويستاهل إجابة منفصلة. تلات حاجات بتتغير:</p>
+<ul>
+<li><b>محتاج هوا أكتر بكتير.</b> 216 م³/س إجمالي لو المروحتين دول هم الشفط العام للمطبخ — أربع أضعاف اللي الحمام الواحد محتاجه.</li>
+<li><b>الشحوم.</b> شحوم الطبخ بتغطي الريشة وتخل اتزانها وتقلل التدفق. والتنظيف مش اختياري، ده صيانة مجدولة.</li>
+<li><b>الصوت أقل أهمية.</b> محدش بينام في المطبخ، وصوت الشفاط متوقع هناك.</li>
+</ul></div>
+</div>
+
+<table>
+<tr><th style="width:26%">Can it meet 216 m³/h with 2 fans?</th><th style="width:26%">هل تحقق 216 م³/س بمروحتين؟</th><th style="width:16%">S&amp;P</th><th style="width:16%">Systemair</th><th style="width:16%">ERA</th></tr>
+<tr><td class="lbl">Per fan at its published duty</td><td class="lblar">للمروحة عند نقطتها المنشورة</td><td class="win">178 m³/h</td><td class="mid">113 m³/h</td><td class="bad"><span class="na">no duty point published<br>مفيش نقطة منشورة</span></td></tr>
+<tr><td class="lbl">Two fans together</td><td class="lblar">المروحتين مع بعض</td><td class="win"><b>356 m³/h</b></td><td class="mid"><b>226 m³/h</b></td><td class="bad">unknown / غير معروف</td></tr>
+<tr><td class="lbl">Margin over the 216 m³/h target</td><td class="lblar">الهامش فوق هدف 216 م³/س</td><td class="win"><b>+65 %</b> — comfortable<br>مريح</td><td class="bad"><b>+5 %</b> — no margin at all<br>مفيش هامش خالص</td><td class="bad">cannot be assessed<br>مش ممكن تقييمه</td></tr>
+</table>
+
+<div class="key"><span class="big">CHOOSE: S&amp;P TD-250/100 — 2 pcs × 15.000 = <b>30.000 KWD</b></span><br>
+<span class="ar big" style="display:inline-block">الاختيار: S&amp;P TD-250/100 — 2 قطعة × 15.000 = <b>30.000 د.ك</b></span></div>
+
+<div class="bi">
+<div class="en"><p><b>Why the S&amp;P again, but for different reasons than the bathrooms:</b></p>
+<ul>
+<li><b>It is the only one with real airflow margin.</b> 356 m³/h against a 216 m³/h target. The Systemair clears the target by 5 % — one unplanned bend and it fails.</li>
+<li><b>Grease cleaning is built into the design.</b> The motor and impeller come out without breaking the duct. In a kitchen that is the difference between a fan that gets cleaned and one that does not.</li>
+<li><b>Two speeds.</b> Low speed for everyday cooking, high speed when frying. The other two are fixed at one speed unless you buy a regulator.</li>
+<li><b>One model for the whole villa</b> — one spare on the shelf, one supplier, one warranty conversation for all 15 points.</li>
+</ul>
+<p><b>Two conditions on the kitchen pair specifically:</b></p>
+<ul>
+<li><b>Ask S&amp;P for the maximum air temperature in writing — it is not in the catalogue.</b> A plastic-bodied fan on a hot kitchen duct needs that figure confirmed. If they cannot confirm it, put the steel-bodied Systemair or ERA on the two kitchen points and keep the S&amp;P for the 13 bathrooms.</li>
+<li><b>Fit a grease filter upstream of the fan</b>, and never put a 100 mm fan directly behind a cooker hood — a hood needs its own larger duct. If these two fans are meant to serve a hob, step up to TD-350/125 or TD-500/150 instead.</li>
+</ul></div>
+<div class="ar"><p><b>ليه S&amp;P تاني، بس لأسباب مختلفة عن الحمامات:</b></p>
+<ul>
+<li><b>هي الوحيدة بهامش تدفق حقيقي.</b> 356 م³/س مقابل هدف 216 م³/س. الـSystemair بتعدّي الهدف بـ5% — كوع واحد غير مخطط وتفشل.</li>
+<li><b>تنظيف الشحوم مبني في التصميم.</b> الموتور والريشة بيخرجوا من غير فك الدكت. وفي المطبخ ده الفرق بين مروحة بتتنضف ومروحة لأ.</li>
+<li><b>سرعتين.</b> البطيئة للطبخ اليومي، والعالية وقت القلي. والتانيين سرعة واحدة ثابتة إلا لو اشتريت ريجوليتر.</li>
+<li><b>موديل واحد للفيلا كلها</b> — قطعة غيار واحدة على الرف، مورّد واحد، ومحادثة ضمان واحدة لكل الـ15 نقطة.</li>
+</ul>
+<p><b>شرطين على مروحتين المطبخ تحديدًا:</b></p>
+<ul>
+<li><b>اطلب من S&amp;P أقصى حرارة هواء مكتوبة — مش موجودة في الكتالوج.</b> مروحة بجسم بلاستيك على دكت مطبخ ساخن محتاجة الرقم ده مؤكد. ولو مش قادرين يأكدوه، حط Systemair أو ERA بالجسم الصاج على نقطتين المطبخ واحتفظ بـS&amp;P للـ13 حمام.</li>
+<li><b>ركّب فلتر شحوم قبل المروحة</b>، وعمرك ما تحط مروحة 100 مم ورا هود بوتاجاز مباشرة — الهود محتاج دكت أكبر خاص بيه. ولو المروحتين دول المفروض يخدموا بوتاجاز، اطلع لـTD-350/125 أو TD-500/150.</li>
+</ul></div>
+</div>
+
+<!-- ============ 10. COST ============ -->
+<h2>10. Cost <span class="ar">التكلفة</span></h2>
+<div class="clear"></div>
+<table>
+<tr><th style="width:24%">&nbsp;</th><th style="width:24%">&nbsp;</th><th style="width:17%">S&amp;P</th><th style="width:17%">Systemair</th><th style="width:18%">ERA</th></tr>
+<tr><td class="lbl">Unit price</td><td class="lblar">سعر الحبة</td><td class="ctr">15.000</td><td class="ctr">20.000</td><td class="ctr">15.000</td></tr>
+<tr><td class="lbl">13 bathroom fans</td><td class="lblar">13 مروحة حمامات</td><td class="ctr">195.000</td><td class="ctr">260.000</td><td class="ctr">195.000</td></tr>
+<tr><td class="lbl">2 kitchen fans</td><td class="lblar">2 مروحة مطبخ</td><td class="ctr">30.000</td><td class="ctr">40.000</td><td class="ctr">30.000</td></tr>
+<tr><td class="lbl"><b>TOTAL — 15 fans</b></td><td class="lblar"><b>الإجمالي — 15 مروحة</b></td><td class="ctr win big">225.000</td><td class="ctr bad big">300.000</td><td class="ctr win big">225.000</td></tr>
+<tr><td class="lbl">Difference vs cheapest</td><td class="lblar">الفرق عن الأرخص</td><td class="ctr">—</td><td class="ctr">+75.000</td><td class="ctr">—</td></tr>
+<tr><td class="lbl">Speed regulators needed?</td><td class="lblar">محتاج ريجوليترات؟</td><td class="win">No — 2 speeds built in<br>لا — سرعتين مدمجين</td><td class="mid">Yes — extra cost<br>أيوه — تكلفة إضافية</td><td class="mid">Yes — extra cost<br>أيوه — تكلفة إضافية</td></tr>
+<tr><td class="lbl">Total power, all 15 running</td><td class="lblar">إجمالي القدرة، الـ15 شغالين</td><td class="ctr win">405 W</td><td class="ctr">450 W</td><td class="ctr bad">930 W</td></tr>
+</table>
+<div class="note">Electricity in Kuwait is heavily subsidised, so running cost is <b>not</b> a deciding factor between these three — the ERA's extra consumption is worth roughly one Dinar a year across all 15 fans. Judge on fit, noise, build and serviceability instead. What the extra 62 W per fan really costs you is <b>heat in the ceiling void</b>, and heat is what shortens motor life.
+<br><span class="ar" style="display:inline-block">الكهربا في الكويت مدعومة بشدة، فتكلفة التشغيل <b>مش</b> عامل حاسم بين الثلاثة — استهلاك ERA الزيادة بيساوي تقريبًا دينار في السنة على الـ15 مروحة كلهم. احكم على الدخول والصوت والتصنيع والصيانة بدل كده. اللي الـ62 واط الزيادة بتكلفك إياه فعلاً هو <b>حرارة في السقف</b>، والحرارة هي اللي بتقصّر عمر الموتور.</span></div>
+
+<!-- ============ 11. CHECKLIST ============ -->
+<h2>11. Before you pay — checklist <span class="ar">قبل ما تدفع — قائمة تحقق</span></h2>
+<div class="clear"></div>
+<div class="bi">
+<div class="en"><p><b>Ask the supplier for:</b></p>
+<ul>
+<li>Warranty period <b>in writing</b> — not in any of the three catalogues except ERA's 2 years.</li>
+<li><b>G-mark / Gulf Conformity certificate</b> — legally required for electric fans entering Kuwait; customs verify it.</li>
+<li>Maximum air temperature for the S&amp;P (for the kitchen pair).</li>
+<li>Confirmation of stock for the full 15 pcs, and whether the 2 kitchen units are included.</li>
+<li>Whether the price includes the mounting bracket.</li>
+<li>Authenticity: carton code, serial label, agent authorisation.</li>
+</ul>
+<p><b>Measure on site before ordering:</b></p>
+<ul>
+<li>Clear ceiling void depth in the tightest bathroom. <b>This decides the brand.</b></li>
+<li>Duct length and number of bends per bathroom.</li>
+<li>Which bathrooms have no window (those need 4 air changes/hour minimum).</li>
+<li>Whether the kitchen has a separate ducted cooker hood.</li>
+</ul></div>
+<div class="ar"><p><b>اطلب من المورّد:</b></p>
+<ul>
+<li>مدة الضمان <b>مكتوبة</b> — مش موجودة في أي من الكتالوجات التلاتة غير سنتين ERA.</li>
+<li><b>شهادة المطابقة الخليجية G-mark</b> — مطلوبة قانونًا للمراوح الكهربائية الداخلة للكويت؛ والجمارك بتتحقق منها.</li>
+<li>أقصى حرارة هواء للـS&amp;P (لمروحتين المطبخ).</li>
+<li>تأكيد توفر المخزون للـ15 قطعة كاملة، وهل مروحتين المطبخ متضمنين.</li>
+<li>هل السعر شامل حامل التركيب.</li>
+<li>الأصالة: كود الكرتونة، ملصق السيريال، تفويض الوكيل.</li>
+</ul>
+<p><b>قِس في الموقع قبل الطلب:</b></p>
+<ul>
+<li>العمق الصافي للسقف في أضيق حمام. <b>ده اللي هيحدد الماركة.</b></li>
+<li>طول الدكت وعدد الكواع لكل حمام.</li>
+<li>أنهي حمامات من غير شباك (دول محتاجين 4 تغييرات هوا/ساعة كحد أدنى).</li>
+<li>هل المطبخ فيه هود منفصل بدكت.</li>
+</ul></div>
+</div>
+
+<h3>Not in any quotation — budget for these <span class="ar">مش في أي عرض — احسب حسابها</span></h3>
+<div class="clear"></div>
+<div class="bi">
+<div class="en"><ul>
+<li>Duct + insulation per point &nbsp;·&nbsp; Ceiling extract valve × 15 &nbsp;·&nbsp; <b>Back-draft damper × 15</b></li>
+<li>Worm-drive clamps and foil tape at every joint</li>
+<li>Anti-vibration mounting brackets</li>
+<li>Run-on timer or humidistat if the fan follows the light switch</li>
+<li>Electrical first fix: junction box, conduit, earth</li>
+<li>External weather louvre at each discharge</li>
+<li><b>Access hatch under every fan</b> — otherwise nothing ever gets cleaned</li>
+<li>In-line silencer for any bathroom next to a bedroom</li>
+</ul></div>
+<div class="ar"><ul>
+<li>دكت + عزل لكل نقطة &nbsp;·&nbsp; فتحة سقف شفط × 15 &nbsp;·&nbsp; <b>دامبر عدم رجوع × 15</b></li>
+<li>كلامبات وشريط ألومنيوم على كل وصلة</li>
+<li>حوامل مانعة للاهتزاز</li>
+<li>تايمر تأخير أو حساس رطوبة لو المروحة مربوطة بمفتاح النور</li>
+<li>تأسيس كهربائي: علبة توصيل، مواسير، أرضي</li>
+<li>شيش خارجي عند كل مخرج</li>
+<li><b>فتحة خدمة تحت كل مروحة</b> — غير كده مفيش حاجة هتتنضف أبدًا</li>
+<li>صامت صوت لأي حمام جنب أوضة نوم</li>
+</ul></div>
+</div>
+
+<h3>From your site photo — five faults to fix now <span class="ar">من صورة موقعك — خمس عيوب تتصلح دلوقتي</span></h3>
+<div class="clear"></div>
+<div class="bi">
+<div class="en"><ol>
+<li><b>Open duct end</b> hanging loose with no grille or terminal — it discharges wherever it happens to point.</li>
+<li><b>Sharp bend immediately at the fan outlet</b> — the worst possible place for it. Allow 2–3 duct diameters of straight run first.</li>
+<li><b>Open wiring</b> — conductors twisted and dangling with no junction box, no conduit, no visible earth. Must be enclosed before anything is energised.</li>
+<li><b>Fan unsupported</b> — it is hanging on its own ductwork and the wall stub. Strap it to the slab with anti-vibration mounts.</li>
+<li><b>Joints not clamped or sealed</b> — fit worm-drive clamps and foil tape at every connection.</li>
+</ol></div>
+<div class="ar"><ol>
+<li><b>طرف الدكت مفتوح</b> ومعلّق من غير فتحة ولا نهاية — بيطرد في أي اتجاه صادف.</li>
+<li><b>كوع حاد على طول عند مخرج المروحة</b> — أسوأ مكان ممكن يتحط فيه. سيب 2–3 أقطار دكت مستقيمة الأول.</li>
+<li><b>أسلاك مكشوفة</b> — موصلات ملفوفة ومعلّقة من غير علبة توصيل ولا مواسير ولا أرضي ظاهر. لازم تتقفل قبل ما يتوصّل أي كهربا.</li>
+<li><b>المروحة غير مدعومة</b> — معلّقة على الدكت بتاعها وعلى ماسورة الحيطة. ثبّتها في السقف بحوامل مانعة للاهتزاز.</li>
+<li><b>الوصلات مش مكلبسة ولا محكمة</b> — ركّب كلامبات وشريط ألومنيوم على كل وصلة.</li>
+</ol></div>
+</div>
+
+<!-- ============ SOURCES ============ -->
+<h2 style="margin-top:4mm">12. Sources <span class="ar">المراجع</span></h2>
+<div class="clear"></div>
+<p><b>Manufacturer documents supplied (all technical figures in this report come from these):</b><br>
+<span class="ar" style="display:inline-block"><b>مستندات الشركات المصنّعة المقدّمة (كل الأرقام الفنية في التقرير ده جاية منها):</b></span></p>
+<ul>
+<li>S&amp;P TD-MIXVENT, TD-250/100 (220-240V 50) RE, code 5211320600 — In-Line Duct Fans datasheet, 2 pages</li>
+<li>Systemair K 100 M sileo, item number 1001, 230V 1~ 50Hz — Product card, 11 pages, created 12/07/26</li>
+<li>ERA PRO, MARS GDF inline centrifugal fans — Commercial fans catalogue, page 71</li>
+<li>FAWAZ Trading &amp; Engineering Services Co. W.L.L. — Quotation for fans, ref. 278/SH/VENT/26 R1, dated 07/12/2026</li>
+</ul>
+<p><b>Background sources used only for company information, warranty practice and regulations — never to fill a missing technical specification:</b><br>
+<span class="ar" style="display:inline-block"><b>مراجع خلفية استُخدمت فقط لمعلومات الشركات وممارسات الضمان واللوائح — ومش لملء أي مواصفة فنية ناقصة:</b></span></p>
+<ul>
+<li>era.trade — ERA MARS GDF 100 product page (overall height, weight, Gulf Type Certificate, company identity)</li>
+<li>solerpalau.com — company profile; S&amp;P TD-Mixvent manual (US/Canada 5-year warranty); S&amp;P UK extended warranty document (2-year standard)</li>
+<li>systemair.com, globaldata.com — Systemair company profile</li>
+<li>BEAMA / gov.wales / Planning Portal — UK Building Regulations Part F extract rates</li>
+<li>GSO, Intertek, SGS, Bureau Veritas — Gulf Technical Regulation on Low Voltage Equipment (G-mark), Kuwait KUCAS requirements</li>
+</ul>
+<div class="note"><b>Method note.</b> Where a manufacturer does not publish a figure, this report says <span class="na">NOT IN CATALOGUE</span> rather than estimating it. Figures marked "read from curve" were taken off the published performance graph and are approximate by nature. Prices are as given: 15.000 KWD for the S&amp;P, 20.000 KWD for the Systemair, 15.000 KWD for the ERA.
+<br><span class="ar" style="display:inline-block"><b>ملاحظة منهجية.</b> لما الشركة متنشرش رقم، التقرير بيقول <span class="na">غير موجود في الكتالوج</span> بدل ما يخمّنه. والأرقام المكتوب عليها «من المنحنى» مأخوذة من الرسم البياني المنشور وتقريبية بطبيعتها. والأسعار زي ما هي: 15.000 د.ك للـS&amp;P، و20.000 د.ك للـSystemair، و15.000 د.ك للـERA.</span></div>
+
+</body>
+</html>
