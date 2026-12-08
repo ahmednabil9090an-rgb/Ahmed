@@ -16,7 +16,7 @@ import { analyze } from './ict.js';
 import { findConfluence } from './confluence.js';
 import { analyzeLiquidity, formatActivity, compactNumber } from './liquidity.js';
 import { backtestPlan, proximityLabel, MIN_SAMPLE } from './backtest.js';
-import { scanAll, SORTS, buildRow, pickNearTrades, NEAR, NEAR_HISTORY, sessionsAr, zoneTrade, roundSmart } from './scanner.js';
+import { scanAll, SORTS, buildRow, pickNearTrades, nearTrade, NEAR, NEAR_HISTORY, sessionsAr, zoneTrade, roundSmart } from './scanner.js';
 import { studyBehavior } from './behavior.js';
 import { liquidityWaves, WAVE_READ, shortAmount } from './waves.js';
 import { isLme, LME_SYMBOL } from './lme.js';
@@ -51,6 +51,9 @@ const TIMEFRAMES = [
   { id: '1wk', label: 'أسبوعي' },
   { id: '1mo', label: 'شهري' },
 ];
+
+/** اسم الفريم في جملة: «على فريم الساعة» */
+const TF_SPOKEN = { '1m': 'الدقيقة', '5m': 'الـ 5 دقايق', '15m': 'الربع ساعة', '30m': 'النص ساعة', '1h': 'الساعة', '4h': 'الـ 4 ساعات', '1d': 'اليومي', '1wk': 'الأسبوعي', '1mo': 'الشهري' };
 
 const LAYERS = [
   { id: 'confluence', label: '⭐ نقاط الالتقاء' },
@@ -552,15 +555,20 @@ async function loadSymbol() {
     renderHeader();
     cm.setBars(state.bars, { focusLast: focusBars() });
     drawIndicators();
+    // أطر التأكيد لسهم سابق لا تُستعمل لهذا السهم (كانت تعطي اتجاهه وصفقته اليومية لسهم آخر حتى تصل أطره)
+    if (state.htfSymbol !== state.symbol) state.htf = {};
     recompute(state.bars);
 
     // الأطر الأعلى للتأكيد (في الخلفية)
     const tfs = ['1d', '1wk'].filter((t) => t !== state.tf);
+    const sym = state.symbol;
     if (tfs.length) {
       api
-        .multi(state.symbol, tfs)
+        .multi(sym, tfs)
         .then((res) => {
+          if (state.symbol !== sym) return; // اختار المستخدم سهمًا آخر قبل وصولها
           state.htf = {};
+          state.htfSymbol = sym;
           Object.entries(res).forEach(([tf, d]) => {
             if (d && d.bars && d.bars.length > 20) state.htf[tf] = { ...analyze(d.bars), bars: d.bars };
           });
@@ -569,6 +577,7 @@ async function loadSymbol() {
         .catch(() => {});
     } else {
       state.htf = {};
+      state.htfSymbol = sym;
     }
 
     checkAlertsFor(state.meta.price ?? state.bars[state.bars.length - 1].close);
@@ -695,6 +704,7 @@ function computeSwing() {
   const daily = state.tf === '1d' ? state.bars : state.htf['1d']?.bars;
   if (!daily || daily.length < 120) {
     state.swing = null;
+    state.near = null;
     state.swingKey = '';
     return;
   }
@@ -708,9 +718,12 @@ function computeSwing() {
     const plan = onDaily ? state.plan : buildPlan(daily, A, {}, conf);
     const bt = onDaily ? state.backtest : backtestPlan(daily);
     const beh = onDaily ? state.behavior : studyBehavior(daily);
-    const row = buildRow(state.symbol, displayName(state.symbol), { bars: daily, meta: state.meta }, { withBacktest: false, withConfluence: true });
+    // صف الماسح نفسه على اليومي: منه صفقة «جدول الفرص القريبة» بأرقامها، أيًّا كان الفريم المعروض
+    const row = buildRow(state.symbol, displayName(state.symbol), { bars: daily, meta: state.meta }, { withBacktest: true, withConfluence: true });
+    state.near = recommendable(state.symbol) ? nearTrade(row) : null;
     state.swing = withPattern(assessSwing({ bars: daily, symbol: state.symbol, plan, bt, row }), beh);
   } catch (err) {
+    state.near = null;
     state.swing = { ok: false, reason: 'تعذّر تقييم السوينج' };
   }
 }
@@ -1126,6 +1139,63 @@ function zoneView() {
   };
 }
 
+/** يفتح السهم على الإطار اليومي: الجدول والفرص محسوبة عليه، فتطابق الخطة أرقامهما */
+function openOnDaily(symbol, view = 'plan') {
+  if (state.tf !== '1d') {
+    state.tf = '1d';
+    save('tf', '1d');
+    buildTimeframes();
+  }
+  if (symbol === state.symbol) loadSymbol();
+  else selectSymbol(symbol);
+  if (isCompact()) setView(view, '');
+}
+
+/** صفقة «جدول الفرص القريبة» للسهم المفتوح — من اليومي دائمًا، بنفس أرقام الجدول */
+function renderNearBox() {
+  const box = $('an-near');
+  if (!box) return;
+  const x = state.near;
+  box.innerHTML = '';
+  box.hidden = !x;
+  if (!x) return;
+  const tfName = TF_SPOKEN[state.tf] || state.tf;
+  box.appendChild(
+    el('div', 'nt-head', `📋 في جدول الفرص القريبة — ${x.kind === 'day' ? 'يوم أو يومين' : 'سوينج'} (على اليومي)`)
+  );
+  const grid = el('div', 'nt-grid');
+  const cell = (label, value, cls = '') => {
+    const c = el('div', 'nt-cell ' + cls);
+    c.appendChild(el('span', 'l', label));
+    const b = document.createElement('bdi');
+    b.className = 'v';
+    b.textContent = value;
+    c.appendChild(b);
+    grid.appendChild(c);
+  };
+  cell(x.inside ? 'ادخل بالسعر الحالي' : 'ادخل عند', fmtPrice(x.entry), 'in');
+  cell('الوقف', fmtPrice(x.stop), 'dn');
+  cell('هدف 1', fmtPrice(x.t1), 'up');
+  cell('هدف 2', x.t2 == null ? '—' : fmtPrice(x.t2), 'up');
+  cell('الربح', x.gainPct.toFixed(1) + '٪', 'up');
+  cell('الخسارة', x.lossPct.toFixed(1) + '٪', 'dn');
+  box.appendChild(grid);
+  const notes = [`وصل لهدفه ${Math.round(x.hit * x.hitSample)} من ${x.hitSample} مرة قبل كده${x.above200 ? ' · فوق متوسط 200 ✓' : ''}.`];
+  if (state.tf !== '1d') {
+    notes.push(`الخطة اللي تحت محسوبة على فريم ${tfName} فأرقامها مختلفة؛ أرقام الصفقة هي اللي فوق.`);
+    if (state.plan?.ok && state.plan.direction !== 'long')
+      notes.push(`فريم ${tfName} هابط دلوقتي: استنى السعر ينزل لرقم الدخول ومتشتريش قبله. الصفقة بتتلغي بس بقفل يومي تحت الوقف.`);
+  } else {
+    notes.push('نفس أرقام جدول «سوينج». لو السعر ما نزلش لرقم الدخول متطاردوش، والوقف إلزامي.');
+  }
+  box.appendChild(el('p', 'nt-note', notes.join(' ')));
+  if (state.tf !== '1d') {
+    const b = el('button', 'ghost sm', 'اعرض الخطة والشارت على اليومي');
+    b.onclick = () => openOnDaily(state.symbol);
+    box.appendChild(b);
+  }
+}
+
 function renderAnalysisPanel() {
   const plan = state.plan;
   const A = state.analysis;
@@ -1138,25 +1208,31 @@ function renderAnalysisPanel() {
   const farPct = buyable && !state.trade && idealTop != null ? ((plan.price - idealTop) / plan.price) * 100 : null;
   const far = farPct != null && farPct > NEAR.maxDistPct;
   grade.textContent = !buyable ? 'لا شراء الآن' : far ? 'انتظار: الدخول بعيد' : 'فرصة شراء';
+  /* صفقة الجدول (يومي) معروضة فوق؟ فكل ما بعدها يخصّ الفريم المفتوح — يُقال ذلك صراحةً حتى لا يتناقضا */
+  const onFrame = state.near && state.tf !== '1d' ? `على فريم ${TF_SPOKEN[state.tf] || state.tf}: ` : '';
+  if (onFrame) grade.textContent = `${TF_SPOKEN[state.tf] || state.tf}: ${grade.textContent}`;
   grade.className = 'badge ' + (buyable && !far ? 'bull' : '');
 
   // البرنامج شراء فقط: إن لم تكن البنية صاعدة نقول ذلك بدل اختراع صفقة
   const noteEl = $('an-shortnote');
   noteEl.hidden = buyable;
-  if (!buyable) noteEl.textContent = plan.standAside || '';
+  if (!buyable) noteEl.textContent = onFrame + (plan.standAside || '');
+
+  renderNearBox();
 
   $('conf-fill').style.width = plan.confidence + '%';
   $('conf-text').textContent = `درجة الثقة ${plan.confidence}% — فرصة ${plan.grade}`;
   const zs = zoneView();
   // ملخص الخطة العامة يسمّي منطقة الارتداد البعيدة؛ إن كان السعر على دعم فالملخص لصفقة الدعم
   $('an-summary').textContent = zs
-    ? `السعر واقف الآن على دعم ${zs.low} – ${zs.high}. ` +
+    ? onFrame +
+      `السعر واقف الآن على دعم ${zs.low} – ${zs.high}. ` +
       (zs.inside ? `الدخول بالسعر الحالي ${zs.entry1}` : `الدخول بأمر معلّق عند ${zs.entry1}`) +
       `، والوقف تحت ${zs.stop}، والهدف الأول ${zs.targets[0].low} – ${zs.targets[0].high}` +
       (zs.targets[1] ? ` ثم ${zs.targets[1].price}` : '') +
       (zs.rr != null ? ` (عائد/مخاطرة ${zs.rr})` : '') +
-      '. هي أرقام قائمة الفرص نفسها، وتُحسب من جديد مع كل سعر.'
-    : plan.summary;
+      (state.tf === '1d' ? '. هي أرقام قائمة الفرص نفسها، وتُحسب من جديد مع كل سعر.' : '. (قائمة الفرص والجدول محسوبين على اليومي.)')
+    : onFrame + plan.summary;
 
   /* المستويات */
   const lv = $('an-levels');
@@ -1214,7 +1290,7 @@ function renderAnalysisPanel() {
       '#17b26a',
       `دعم يقف عنده السعر · قوة ${z.strength} · ارتدّ ${z.reaction.bounces} من ${z.reaction.touches}` +
         (zv.rr != null ? ` · عائد/مخاطرة ${zv.rr}` : '') +
-        ' · نفس أرقام «الفرص»'
+        (state.tf === '1d' ? ' · نفس أرقام «الفرص»' : '')
     );
     addLevel(
       'دخول 1',
@@ -3703,7 +3779,7 @@ function nearTable(list, kind) {
   for (const x of list) {
     const r = x.row;
     const tr = document.createElement('tr');
-    tr.onclick = () => selectSymbol(r.symbol);
+    tr.onclick = () => openOnDaily(r.symbol);
     const name = el('td', 'nm');
     name.appendChild(el('b', '', r.name));
     const sub = el('span', 'sub');
@@ -3806,7 +3882,7 @@ function renderSwingTab() {
     el(
       'p',
       'inv-foot-note',
-      'لو السعر ما نزلش لرقم الدخول متطاردوش. الوقف إلزامي: إغلاق تحته = اخرج. ونص حجمك المعتاد لما السوق ضعيف. اضغط على السهم يفتح الشارت والخطة بنفس الأرقام.'
+      'لو السعر ما نزلش لرقم الدخول متطاردوش. الوقف إلزامي: إغلاق تحته = اخرج. ونص حجمك المعتاد لما السوق ضعيف. اضغط على السهم تفتح خطته على اليومي بنفس الأرقام.'
     )
   );
   // الجدول أولًا، وشرح القاعدة ونتيجتها التاريخية بعده

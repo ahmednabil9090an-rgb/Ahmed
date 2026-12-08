@@ -2328,6 +2328,16 @@ body.chart-max .chart-area {
 .inv-verdict { font-size: 10.5px; color: var(--down); font-weight: 600; }
 
 .ntab-title { margin: 12px 0 6px; font-size: 13.5px; }
+.neartrade { border: 1px solid color-mix(in srgb, var(--up) 45%, var(--line)); border-radius: 10px; padding: 10px; margin: 8px 0; background: color-mix(in srgb, var(--up) 7%, var(--panel)); display: flex; flex-direction: column; gap: 8px; }
+.neartrade .nt-head { font-size: 13px; font-weight: 700; }
+.neartrade .nt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.neartrade .nt-cell { display: flex; flex-direction: column; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.neartrade .nt-cell .l { font-size: 10.5px; color: var(--muted); }
+.neartrade .nt-cell .v { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.neartrade .nt-cell.in .v { color: var(--accent); }
+.neartrade .nt-cell.up .v { color: var(--up); }
+.neartrade .nt-cell.dn .v { color: var(--down); }
+.neartrade .nt-note { margin: 0; font-size: 11.5px; line-height: 1.8; color: var(--muted); }
 .ntab-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .ntab { width: 100%; border-collapse: collapse; font-size: 11.5px; }
 .ntab th { font-size: 10px; font-weight: 600; color: var(--muted); text-align: start; padding: 6px 3px; border-bottom: 1px solid var(--line); line-height: 1.3; }
