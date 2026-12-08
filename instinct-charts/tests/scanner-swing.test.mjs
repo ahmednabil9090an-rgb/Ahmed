@@ -186,3 +186,41 @@ suite('أفضل فرص السوينج القريبة', () => {
     equal(pickSwingOpportunities([m]).length, 1, 'تبقى');
   });
 });
+
+import { zoneTrade, roundSmart } from '../www/js/scanner.js';
+import { analyze } from '../www/js/ict.js';
+import { buildPlan } from '../www/js/strategy.js';
+import { findConfluence } from '../www/js/confluence.js';
+
+suite('أرقام واحدة للسهم: قائمة الفرص = لوحة الخطة', () => {
+  test('صفقة الدعم في الخطة هي صف الفرصة نفسه (الدخول والوقف والهدفان)', () => {
+    let zoned = 0, withT2 = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      for (const drift of [0, 0.002, 0.004]) {
+        const d = series(320, drift, seed);
+        const r = buildRow('Z' + seed, 'اختبار', d, { withBacktest: false });
+        if (!r) continue;
+        const A = analyze(d.bars);
+        const plan = buildPlan(d.bars, A, {}, findConfluence(d.bars, A, {}));
+        const t = zoneTrade(plan, findConfluence(d.bars, A, {}));
+        equal(!!t, r.tradeFromZone, `seed ${seed} drift ${drift}: وجود صفقة الدعم`);
+        if (!t) continue;
+        zoned++;
+        equal(roundSmart(t.entryLow), r.entryLow, 'بداية المنطقة');
+        equal(roundSmart(t.entryHigh), r.entryHigh, 'نهاية المنطقة');
+        equal(roundSmart(t.stop), r.stop, 'الوقف');
+        equal(roundSmart(t.target.low), r.targetLow, 'الهدف 1');
+        equal(t.rr, r.rr, 'العائد/المخاطرة');
+        equal(t.target2 ? roundSmart(t.target2.price) : null, r.target2, 'الهدف 2');
+        assert(t.stop < t.entryLow, 'الوقف تحت المنطقة');
+        assert(t.target.price > t.entryHigh, 'الهدف 1 فوق المنطقة');
+        if (t.target2) {
+          withT2++;
+          assert(t.target2.low > t.target.high, 'الهدف 2 خلف الهدف 1');
+        }
+      }
+    }
+    assert(zoned > 0, 'لا صفقات دعم في العيّنة');
+    assert(withT2 > 0, 'لا هدف ثانٍ في العيّنة');
+  });
+});

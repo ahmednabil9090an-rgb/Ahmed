@@ -861,6 +861,12 @@ button.wide {
 .op .deal .to {
   color: var(--up);
 }
+.op .deal .to2 {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--up);
+  opacity: 0.8;
+}
 .op .deal .stop {
   font-size: 11px;
   font-weight: 600;

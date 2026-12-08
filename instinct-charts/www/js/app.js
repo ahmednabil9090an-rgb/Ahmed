@@ -16,7 +16,7 @@ import { analyze } from './ict.js';
 import { findConfluence } from './confluence.js';
 import { analyzeLiquidity, formatActivity, compactNumber } from './liquidity.js';
 import { backtestPlan, proximityLabel, MIN_SAMPLE } from './backtest.js';
-import { scanAll, SORTS, buildRow, pickSwingOpportunities, HISTORY } from './scanner.js';
+import { scanAll, SORTS, buildRow, pickSwingOpportunities, HISTORY, zoneTrade, roundSmart } from './scanner.js';
 import { studyBehavior } from './behavior.js';
 import { liquidityWaves, WAVE_READ, shortAmount } from './waves.js';
 import { isLme, LME_SYMBOL } from './lme.js';
@@ -659,6 +659,10 @@ function recompute(bars, { light = false } = {}) {
   if (state.tf === '1d' || state.tf === '1wk') htfForPlan[state.tf] = state.analysis;
 
   state.plan = buildPlan(bars, state.analysis, htfForPlan, state.confluence);
+  // إن كان السعر واقفًا على دعم مثبت فالصفقة منه — بالدالة نفسها التي تبني قائمة الفرص
+  state.trade = state.plan?.ok && state.plan.direction === 'long' ? zoneTrade(state.plan, state.confluence) : null;
+  // الحاسبة المملوءة آليًا تتبع الخطة كلما تحدّثت؛ ما عدّله المستخدم بيده لا يُمسّ
+  if (state.calc.auto && state.calc.symbol === state.symbol) fillCalcFromPlan({ quiet: true });
 
   // نحسبه مرة واحدة لكل أداة وفريم: المرور على التاريخ كله ليس رخيصًا،
   // ولا يتغيّر بتغيّر الشمعة الأخيرة تغيّرًا يُذكر.
@@ -1008,7 +1012,39 @@ function drawAnalysisLayers() {
 
   /* --- مستويات خطة التداول كخطوط سعرية على المحور --- */
   cm.clearPriceLines();
-  if (state.layers.has('plan') && plan && plan.ok && plan.direction !== 'none') {
+  const zv = zoneView();
+  if (state.layers.has('plan') && zv) {
+    // السعر على دعم: تُرسم صفقة الدعم نفسها التي في قائمة الفرص ولوحة الخطة
+    zones.push({
+      top: zv.high,
+      bottom: zv.low,
+      fromIndex: Math.max(0, bars.length - 60),
+      toIndex: null,
+      fill: 'rgba(23,178,106,.2)',
+      stroke: 'rgba(23,178,106,.55)',
+      priority: 10,
+      label: `شراء ${zv.low} – ${zv.high}`,
+      labelColor: 'rgba(23,178,106,1)',
+    });
+    cm.addPriceLine({ price: zv.entry1, color: '#f59e0b', title: 'دخول 1', dashed: true });
+    if (zv.entry2 != null) cm.addPriceLine({ price: zv.entry2, color: '#3b82f6', title: 'دخول 2', dashed: true });
+    cm.addPriceLine({ price: zv.stop, color: '#e5484d', title: 'وقف', dashed: false });
+    zv.targets.forEach((t, i) => {
+      cm.addPriceLine({ price: t.price, color: '#17b26a', title: `هدف ${i + 1}`, dashed: true });
+      if (t.high > t.low)
+        zones.push({
+          top: t.high,
+          bottom: t.low,
+          fromIndex: Math.max(0, bars.length - 45),
+          toIndex: null,
+          fill: F('rgba(23,178,106,.12)'),
+          stroke: 'rgba(23,178,106,.35)',
+          priority: 30 + i,
+          label: `هدف ${i + 1}: ${t.low} – ${t.high}`,
+          labelColor: 'rgba(23,178,106,.95)',
+        });
+    });
+  } else if (state.layers.has('plan') && plan && plan.ok && plan.direction !== 'none') {
     const e = plan.entries;
     if (e.ideal) {
       const long = plan.direction === 'long';
@@ -1059,6 +1095,36 @@ function drawAnalysisLayers() {
 /* لوحة التحليل                                                         */
 /* ------------------------------------------------------------------ */
 
+/**
+ * صفقة الدعم الحالي بأرقام معروضة (مقرّبة كقائمة الفرص تمامًا)، أو null إن لم يكن السعر
+ * على دعم. منها تُبنى لوحة الخطة وخطوط الرسم والحاسبة، فلا يختلف رقم بين مكان وآخر.
+ */
+function zoneView() {
+  const p = state.plan;
+  const t = state.trade;
+  if (!t || !p?.ok || p.direction !== 'long') return null;
+  const inside = p.price >= t.entryLow && p.price <= t.entryHigh;
+  const t1 = t.target.price;
+  // الدخول المؤكد (كسر آخر قمة) بديل مفيد ما دام تحت الهدف الأول
+  const conf = p.entries.confirmed;
+  return {
+    zone: t.zone,
+    low: roundSmart(t.entryLow),
+    high: roundSmart(t.entryHigh),
+    inside,
+    entry1: roundSmart(inside ? (t.entryLow + t.entryHigh) / 2 : t.entryHigh),
+    entry2: conf != null && conf > t.entryHigh && conf < t1 ? roundSmart(conf) : null,
+    stop: roundSmart(t.stop),
+    rr: t.rr,
+    targets: [t.target, t.target2].filter(Boolean).map((x) => ({
+      price: roundSmart(x.price),
+      low: roundSmart(x.low ?? x.price),
+      high: roundSmart(x.high ?? x.price),
+      label: x.label,
+    })),
+  };
+}
+
 function renderAnalysisPanel() {
   const plan = state.plan;
   const A = state.analysis;
@@ -1076,7 +1142,16 @@ function renderAnalysisPanel() {
 
   $('conf-fill').style.width = plan.confidence + '%';
   $('conf-text').textContent = `درجة الثقة ${plan.confidence}% — فرصة ${plan.grade}`;
-  $('an-summary').textContent = plan.summary;
+  const zs = zoneView();
+  // ملخص الخطة العامة يسمّي منطقة الارتداد البعيدة؛ إن كان السعر على دعم فالملخص لصفقة الدعم
+  $('an-summary').textContent = zs
+    ? `السعر واقف الآن على دعم ${zs.low} – ${zs.high}. ` +
+      (zs.inside ? `الدخول بأمر معلّق حول ${zs.entry1}` : `الدخول بأمر معلّق عند ${zs.entry1}`) +
+      `، والوقف تحت ${zs.stop}، والهدف الأول ${zs.targets[0].low} – ${zs.targets[0].high}` +
+      (zs.targets[1] ? ` ثم ${zs.targets[1].price}` : '') +
+      (zs.rr != null ? ` (عائد/مخاطرة ${zs.rr})` : '') +
+      '. هي أرقام قائمة الفرص نفسها، وتُحسب من جديد مع كل سعر.'
+    : plan.summary;
 
   /* المستويات */
   const lv = $('an-levels');
@@ -1123,6 +1198,49 @@ function renderAnalysisPanel() {
             : 'السعر وسط القناة')
     );
   }
+  const zv = zoneView();
+  if (zv) {
+    /* السعر واقف على دعم مثبت: الخطة هي صفقة الدعم نفسها التي في قائمة الفرص،
+     * تتحرّك مع السعر كل جلسة. مستويات الساق الكبرى تبقى مرجعًا أسفلها. */
+    const z = zv.zone;
+    addLevel(
+      'منطقة الشراء الآن',
+      `${zv.low} – ${zv.high}`,
+      '#17b26a',
+      `دعم يقف عنده السعر · قوة ${z.strength} · ارتدّ ${z.reaction.bounces} من ${z.reaction.touches}` +
+        (zv.rr != null ? ` · عائد/مخاطرة ${zv.rr}` : '') +
+        ' · نفس أرقام «الفرص»'
+    );
+    addLevel(
+      'دخول 1',
+      zv.entry1,
+      '#f59e0b',
+      zv.inside
+        ? 'السعر داخل المنطقة: أمر معلّق حول منتصفها أفضل تاريخيًا من الشراء بسعر السوق'
+        : 'أمر شراء معلّق عند أعلى المنطقة، يُلغى إن لم يتنفّذ خلال 5 جلسات'
+    );
+    if (zv.entry2 != null) addLevel('دخول 2 (بعد كسر القمة)', zv.entry2, '#3b82f6', 'بديل: الشراء بعد إغلاق فوق آخر قمة، بالوقف نفسه');
+    addLevel(
+      'التوازن',
+      plan.equilibrium,
+      '#94a3b8',
+      plan.equilibrium == null ? '' : plan.price > plan.equilibrium ? 'منتصف الساق — السعر فوقه (منطقة مرتفعة)' : 'منتصف الساق — السعر تحته (منطقة مخفّضة)'
+    );
+    addLevel('وقف الخسارة', zv.stop, '#e5484d', 'تحت الدعم بـ 0.4 من المدى اليومي — إغلاق تحته يلغي الصفقة');
+    // كما في صف الفرصة: الهدف الأول مدى، والثاني رقم واحد (منتصف منطقته) لجني جزء ثانٍ
+    zv.targets.forEach((t, i) =>
+      i === 0
+        ? addLevel('هدف 1', t.high > t.low ? `${t.low} – ${t.high}` : t.price, '#17b26a', t.label)
+        : addLevel('هدف 2', t.price, '#17b26a', `${t.label}${t.high > t.low ? ` (${t.low} – ${t.high})` : ''} · لجني جزء ثانٍ`)
+    );
+    if (e.ideal && Math.max(e.ideal.top, e.ideal.bottom) < zv.stop)
+      addLevel(
+        'إن كُسر الدعم: ارتداد أعمق',
+        `${e.ideal.bottom} – ${e.ideal.top}`,
+        '#64748b',
+        'منطقة الارتداد المثالية للساق الكبرى — صفقة أخرى لا تبدأ إلا بعد ضرب الوقف أعلاه'
+      );
+  } else {
   if (e.ideal)
     addLevel(
       `منطقة ال${plan.sideWord} المثالية`,
@@ -1140,6 +1258,7 @@ function renderAnalysisPanel() {
   addLevel('التوازن', plan.equilibrium, '#94a3b8');
   addLevel('وقف الخسارة', plan.stop, '#e5484d');
   plan.targets.forEach((t, i) => addLevel(`هدف ${i + 1}`, t.price, '#17b26a', t.label));
+  }
 
   /* توافق الأطر */
   const htf = $('an-htf');
@@ -1244,6 +1363,7 @@ function opportunityRow(r) {
     part('from', 'من ', `${r.entryLow} – ${r.entryHigh}`),
     Object.assign(document.createElement('span'), { className: 'arrow', textContent: '←' }),
     part('to', 'إلى ', `${r.targetLow} – ${r.targetHigh}`),
+    ...(r.target2 != null ? [part('to2', 'ثم ', String(r.target2))] : []),
     part('stop', 'وقف ', String(r.stop))
   );
 
@@ -2184,24 +2304,43 @@ function saveTrades() {
   save('trades', state.trades);
 }
 
-/** يملأ الحاسبة من خطة السهم المفتوح الآن */
-function fillCalcFromPlan() {
+/**
+ * يملأ الحاسبة من خطة السهم المفتوح الآن: صفقة الدعم الحالي إن وُجدت (أرقام «الفرص»)،
+ * وإلا منتصف منطقة الخطة العامة. الملء الآلي يتجدّد مع كل تحديث للخطة حتى يعدّل المستخدم خانة بيده.
+ */
+function fillCalcFromPlan({ quiet = false } = {}) {
   const p = state.plan;
-  if (!p?.ok || p.direction !== 'long' || !p.entries?.ideal) {
+  const zv = zoneView();
+  const before = JSON.stringify(state.calc);
+  if (zv) {
+    state.calc = {
+      symbol: state.symbol,
+      auto: true,
+      entry: zv.entry1,
+      stop: zv.stop,
+      t1: zv.targets[0]?.price ?? '',
+      t2: zv.targets[1]?.price ?? '',
+    };
+  } else if (!p?.ok || p.direction !== 'long' || !p.entries?.ideal) {
+    if (quiet) return; // لا تُمسح أرقام الحاسبة بصمت لأن البنية تغيّرت أثناء التحديث
     toast('لا خطة شراء لهذا السهم الآن (بنيته غير صاعدة)؛ وُضع السعر الحالي كدخول، أدخل الوقف والأهداف بنفسك.');
     const px = state.lastPrice ?? state.bars[state.bars.length - 1]?.close ?? '';
-    state.calc = { entry: px === '' ? '' : +roundPrice(px), stop: '', t1: '', t2: '', symbol: state.symbol };
+    state.calc = { entry: px === '' ? '' : +roundPrice(px), stop: '', t1: '', t2: '', symbol: state.symbol, auto: false };
     return;
+  } else {
+    const z = p.entries.ideal;
+    const mid = (z.bottom + z.top) / 2;
+    state.calc = {
+      symbol: state.symbol,
+      auto: true,
+      entry: +roundPrice(mid),
+      stop: +roundPrice(p.stop),
+      t1: p.targets[0] ? +roundPrice(p.targets[0].price) : '',
+      t2: p.targets[1] ? +roundPrice(p.targets[1].price) : '',
+    };
   }
-  const z = p.entries.ideal;
-  const mid = (z.bottom + z.top) / 2;
-  state.calc = {
-    symbol: state.symbol,
-    entry: +roundPrice(mid),
-    stop: +roundPrice(p.stop),
-    t1: p.targets[0] ? +roundPrice(p.targets[0].price) : '',
-    t2: p.targets[1] ? +roundPrice(p.targets[1].price) : '',
-  };
+  // الحاسبة معروضة: تُعاد رسمها إن تغيّر رقم فعلًا (لا مع كل تحديث فيضيع موضع المؤشر)
+  if (quiet && JSON.stringify(state.calc) !== before && document.getElementById('calc-weather')) renderTradesPanel();
 }
 
 function openCalculator() {
@@ -2220,6 +2359,8 @@ function calcInput(label, key, store, { step = 'any', unit = '' } = {}) {
   i.value = store[key] ?? '';
   i.oninput = () => {
     store[key] = i.value === '' ? '' : Number(i.value);
+    // رقم عدّله المستخدم بيده لا يطغى عليه تحديث الخطة
+    if (store === state.calc) store.auto = false;
     if (store === state.tradeSettings) save('tradeSettings', state.tradeSettings);
     renderCalcResult();
   };

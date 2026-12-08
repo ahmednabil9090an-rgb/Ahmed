@@ -99,12 +99,77 @@ export function swingSummary(res, medianBars) {
 }
 
 /** يبني سطر الفرصة لأداة واحدة */
-function roundSmart(p) {
+export function roundSmart(p) {
   if (p == null || !isFinite(p)) return null;
   const a = Math.abs(p);
   if (a >= 100) return +p.toFixed(2);
   if (a >= 1) return +p.toFixed(3);
   return +p.toFixed(4);
+}
+
+/** منطقة الدعم التي يقف عندها السعر الآن (داخلها أو على بعد نصف مدى يومي)، أو null */
+export function currentZone(plan, conf) {
+  if (!conf || !plan?.ok) return null;
+  const side = plan.direction === 'long' ? conf.supports : conf.resistances;
+  const tol = (plan.atr || 0) * REAL.nearAtr;
+  return side.find((z) => plan.price >= z.low - tol && plan.price <= z.high + tol) || null;
+}
+
+/**
+ * الصفقة تُبنى من المستوى الذي يقف عنده السعر الآن.
+ *
+ * الخطة العامة تفترض عودة السعر إلى منطقة ارتداد مثالية قد تكون بعيدة،
+ * أما الفرصة الحقيقية فمعناها أن السهم عند مستوى مثبت هذه اللحظة. فلا
+ * معنى لأن نقول «واقف على دعم 134» ثم «ادخل من 118» — الدخول من هنا،
+ * والوقف خلف المستوى، والهدف أول مستوى بعده.
+ *
+ * دالة واحدة يستعملها الماسح (قائمة الفرص) ولوحة التحليل والرسم والحاسبة،
+ * فلا تختلف أرقام السهم الواحد بين مكان وآخر.
+ *
+ * @returns {null | { zone, entryLow, entryHigh, stop, target, target2, rr }}
+ *   null إن لم يكن السعر عند دعم أو لم يوجد هدف معقول خلفه.
+ */
+export function zoneTrade(plan, conf, zone = currentZone(plan, conf)) {
+  if (!zone || !plan?.ok) return null;
+  const long = plan.direction === 'long';
+  const pad = (plan.atr || 0) * 0.4;
+  const zEntry = (zone.low + zone.high) / 2;
+  const zStop = long ? zone.low - pad : zone.high + pad;
+
+  // الهدف: أول هدف في الخطة يقع خلف المستوى، وإلا أقرب منطقة مقابلة
+  const beyond = (p) => (long ? p > zone.high : p < zone.low);
+  const opposite = (long ? conf.resistances : conf.supports).filter((z) => beyond((z.low + z.high) / 2));
+  opposite.sort((a, b) => (long ? a.low - b.low : b.high - a.high));
+  const zoneTarget = (z) => ({ low: z.low, high: z.high, price: (z.low + z.high) / 2, label: `منطقة التقاء بقوة ${z.strength}` });
+
+  // نجمع كل الأهداف الممكنة ونأخذ الأقرب: امتداد فيبوناتشي لساق كبيرة
+  // قد يبعد عشرات بالمئة، وهدف كهذا ليس صفقة ارتداد بل أمنية.
+  const candidates = [];
+  plan.targets.forEach((x) => {
+    if (beyond(x.price)) candidates.push({ low: x.low, high: x.high, price: x.price, label: x.label });
+  });
+  if (opposite[0]) candidates.push(zoneTarget(opposite[0]));
+  const maxMove = Math.max(0.3, ((plan.atr || 0) * 12) / zEntry); // سقف منطقي للحركة
+  const dist = (c) => Math.abs(c.price - zEntry);
+  const chosen =
+    candidates.filter((c) => dist(c) / zEntry <= maxMove).sort((a, b) => dist(a) - dist(b))[0] || null;
+
+  const risk = Math.abs(zEntry - zStop);
+  if (!chosen || !(risk > 0)) return null;
+
+  // الهدف الثاني: المستوى التالي خلف الأول — من أهداف الخطة أو مناطق المقاومة التالية.
+  // للمعلومة وجني جزء ثانٍ؛ الصفقة وعائدها محسوبان على الأول كما اختُبرت.
+  const past = (c) => (long ? c.low > chosen.high : c.high < chosen.low);
+  const more = [...candidates, ...opposite.slice(1, 3).map(zoneTarget)].filter(past).sort((a, b) => dist(a) - dist(b));
+  return {
+    zone,
+    entryLow: zone.low,
+    entryHigh: zone.high,
+    stop: zStop,
+    target: chosen,
+    target2: more[0] || null,
+    rr: +(dist(chosen) / risk).toFixed(2),
+  };
 }
 
 export function buildRow(symbol, name, data, { withBacktest = true, withConfluence = true } = {}) {
@@ -127,67 +192,20 @@ export function buildRow(symbol, name, data, { withBacktest = true, withConfluen
   const liq = analyzeLiquidity(bars, { symbol, currency: data.meta?.currency });
 
   /* ---- هل السهم واقف الآن عند مستوى مثبت؟ ---- */
-  const side = conf ? (plan.direction === 'long' ? conf.supports : conf.resistances) : [];
-  const tol = (plan.atr || 0) * REAL.nearAtr;
-  const zone = side.find((z) => plan.price >= z.low - tol && plan.price <= z.high + tol) || null;
+  const zone = currentZone(plan, conf);
 
   const adtv = liq.ok ? liq.avg20 : null;
 
-  /* ---- الصفقة تُبنى من المستوى الذي يقف عنده السعر الآن ----
-     الخطة العامة تفترض عودة السعر إلى منطقة ارتداد مثالية قد تكون بعيدة،
-     أما الفرصة الحقيقية فمعناها أن السهم عند مستوى مثبت هذه اللحظة. فلا
-     معنى لأن نقول «واقف على دعم 134» ثم «ادخل من 118» — الدخول من هنا،
-     والوقف خلف المستوى، والهدف أول مستوى بعده. */
+  /* الصفقة من الدعم الحالي إن وُجد، وإلا الخطة العامة — بالدالة نفسها التي تعرضها لوحة التحليل */
+  const zt = zoneTrade(plan, conf, zone);
   let entryLow = Math.min(plan.entries.ideal.bottom, plan.entries.ideal.top);
   let entryHigh = Math.max(plan.entries.ideal.bottom, plan.entries.ideal.top);
   let stop = plan.stop;
   let target = plan.targets[0];
+  let target2 = plan.targets[1] || null;
   let rr = plan.rr.ideal;
-  let fromZone = false;
-
-  if (zone) {
-    const long = plan.direction === 'long';
-    const pad = (plan.atr || 0) * 0.4;
-    const zEntry = (zone.low + zone.high) / 2;
-    const zStop = long ? zone.low - pad : zone.high + pad;
-
-    // الهدف: أول هدف في الخطة يقع خلف المستوى، وإلا أقرب منطقة مقابلة
-    const beyond = (p) => (long ? p > zone.high : p < zone.low);
-    const opposite = long ? conf.resistances : conf.supports;
-    const altZone = opposite.filter((z) => beyond((z.low + z.high) / 2)).sort(
-      (a, b) => (long ? a.low - b.low : b.high - a.high)
-    )[0];
-
-    // نجمع كل الأهداف الممكنة ونأخذ الأقرب: امتداد فيبوناتشي لساق كبيرة
-    // قد يبعد عشرات بالمئة، وهدف كهذا ليس صفقة ارتداد بل أمنية.
-    const candidates = [];
-    plan.targets.forEach((x) => {
-      if (beyond(x.price)) candidates.push({ low: x.low, high: x.high, price: x.price, label: x.label });
-    });
-    if (altZone) {
-      candidates.push({
-        low: altZone.low,
-        high: altZone.high,
-        price: (altZone.low + altZone.high) / 2,
-        label: `منطقة التقاء بقوة ${altZone.strength}`,
-      });
-    }
-    const maxMove = Math.max(0.3, ((plan.atr || 0) * 12) / zEntry); // سقف منطقي للحركة
-    const chosen =
-      candidates
-        .filter((c) => Math.abs(c.price - zEntry) / zEntry <= maxMove)
-        .sort((a, b) => Math.abs(a.price - zEntry) - Math.abs(b.price - zEntry))[0] || null;
-
-    const risk = Math.abs(zEntry - zStop);
-    if (chosen && risk > 0) {
-      entryLow = zone.low;
-      entryHigh = zone.high;
-      stop = zStop;
-      target = chosen;
-      rr = +(Math.abs(chosen.price - zEntry) / risk).toFixed(2);
-      fromZone = true;
-    }
-  }
+  const fromZone = !!zt;
+  if (zt) ({ entryLow, entryHigh, stop, target, target2, rr } = zt);
 
   const isReal =
     !!zone &&
@@ -247,6 +265,7 @@ export function buildRow(symbol, name, data, { withBacktest = true, withConfluen
     entryHigh: roundSmart(entryHigh),
     targetLow: roundSmart(target.low),
     targetHigh: roundSmart(target.high),
+    target2: target2 ? roundSmart(target2.price) : null,
     stop: roundSmart(stop),
     rr,
     tradeFromZone: fromZone,
