@@ -2354,6 +2354,31 @@ body.chart-max .chart-area {
 .ntab td.up { color: var(--up); }
 .ntab td.dn { color: var(--down); }
 .swp-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* ---------- تدفّق الأموال (فئات المستثمرين) ---------- */
+.iflow > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.iflow > summary::-webkit-details-marker { display: none; }
+.iflow > summary b { font-size: 13.5px; }
+.iflow > summary b::after { content: ' ▾'; color: var(--muted); font-weight: 400; }
+.iflow:not([open]) > summary b::after { content: ' ◂'; }
+.iflow-when { font-size: 11.5px; color: var(--muted); }
+.iflow-ix { display: flex; flex-wrap: wrap; gap: 6px; }
+.iflow-chip { display: inline-flex; gap: 6px; align-items: baseline; font-size: 11.5px; padding: 3px 9px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.iflow-chip b { font-size: 11px; color: var(--muted); font-weight: 600; }
+.iflow-chip.up bdi:last-child { color: var(--up); font-weight: 700; }
+.iflow-chip.dn bdi:last-child { color: var(--down); font-weight: 700; }
+.iflow-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 6px; }
+.iflow-stat { display: flex; flex-direction: column; gap: 1px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 7px; }
+.iflow-stat .l { font-size: 10px; color: var(--muted); }
+.iflow-stat .v { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.iflow-stat.up .v { color: var(--up); }
+.iflow-stat.dn .v { color: var(--down); }
+.iflow-unit { font-size: 10.5px; color: var(--muted); }
+.iflow-tab tbody tr { cursor: default; }
+.iflow-tab td.nm { min-width: 52px; font-weight: 700; font-size: 12px; }
+.iflow-tab td.n .w { font-size: 10px; font-weight: 600; opacity: 0.85; }
+.iflow-tab td.n.tot { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.iflow a { color: var(--accent); }
 .swp-prog-txt { font-size: 10.5px; color: var(--muted); }
 
 /* ---------- طقس السوق ---------- */

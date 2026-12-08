@@ -206,6 +206,7 @@ const MODULES = [
   ['picks.js', read('picks.js')],
   ['trading.js', read('trading.js')],
   ['coupons.js', read('coupons.js')],
+  ['investorflow.js', read('investorflow.js')],
   ['api.js', DATA_API],
   ['app.js', read('app.js')],
 ];
@@ -396,6 +397,9 @@ const funda = fs.existsSync(fundaPath) ? fs.readFileSync(fundaPath, 'utf8') : 'n
 // الكوبونات القادمة (tools/coupons.mjs): تنبيه قبل تخفيض السعر بقيمتها
 const couponsPath = path.join(WWW, 'data', 'coupons.json');
 const couponsJson = fs.existsSync(couponsPath) ? fs.readFileSync(couponsPath, 'utf8') : 'null';
+// تدفّق الأموال حسب فئة المستثمر (tools/investorflow.mjs)
+const iflowPath = path.join(WWW, 'data', 'investorflow.json');
+const iflowJson = fs.existsSync(iflowPath) ? fs.readFileSync(iflowPath, 'utf8') : 'null';
 const picksPath = path.join(WWW, 'data', 'picks.json');
 const picksJson = fs.existsSync(picksPath) ? fs.readFileSync(picksPath, 'utf8') : 'null';
 
@@ -444,11 +448,13 @@ html = html.replace(
     <script id="funda-data" type="application/json">${funda.replace(/</g, '\\u003c')}</script>
     <script id="picks-data" type="application/json">${picksJson.replace(/</g, '\\u003c')}</script>
     <script id="coupons-data" type="application/json">${couponsJson.replace(/</g, '\\u003c')}</script>
+    <script id="iflow-data" type="application/json">${iflowJson.replace(/</g, '\\u003c')}</script>
     <script>
       window.__SNAPSHOT__ = JSON.parse(document.getElementById('snapshot-data').textContent);
       window.__FUNDA__ = JSON.parse(document.getElementById('funda-data').textContent);
       window.__PICKS__ = JSON.parse(document.getElementById('picks-data').textContent);
       window.__COUPONS__ = JSON.parse(document.getElementById('coupons-data').textContent);
+      window.__INVESTORFLOW__ = JSON.parse(document.getElementById('iflow-data').textContent);
       const __m = {};
 ${bundled}
       /* التاريخ وحده يوحي بأن آخر شمعة إغلاق نهائي. فإن بُنيت اللقطة أثناء

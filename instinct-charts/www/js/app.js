@@ -17,7 +17,8 @@ import { findConfluence } from './confluence.js';
 import { analyzeLiquidity, formatActivity, compactNumber } from './liquidity.js';
 import { backtestPlan, proximityLabel, MIN_SAMPLE } from './backtest.js';
 import { scanAll, SORTS, buildRow, pickNearTrades, nearTrade, NEAR, NEAR_HISTORY, sessionsAr, zoneTrade, roundSmart } from './scanner.js';
-import { loadCoupons, couponFor, arDay, nextSession } from './coupons.js';
+import { loadCoupons, couponFor, arDay, nextSession, egxSessionsBetween } from './coupons.js';
+import { loadInvestorFlow, latestFlow, lastCloses, sumFlows, byType, NATIONS } from './investorflow.js';
 import { studyBehavior } from './behavior.js';
 import { liquidityWaves, WAVE_READ, shortAmount } from './waves.js';
 import { isLme, LME_SYMBOL } from './lme.js';
@@ -28,7 +29,7 @@ import { assessSwing, withPattern } from './swing.js';
 import { loadFundamentalsData } from './fundadata.js';
 import { loadPicksData, pickMetrics, picksAgeDays, scenarios } from './picks.js';
 import { DEFAULT_SETTINGS, sizePosition, openTrade, trackTrade, closeTrade, journalStats } from './trading.js';
-import { analyzeMoneyFlow, officialFlow } from './moneyflow.js';
+import { analyzeMoneyFlow } from './moneyflow.js';
 import { buildPlan, roundPrice, labelBias } from './strategy.js';
 import { ChartManager, renderSubPanes, renderPriceOverlays } from './chart.js';
 import * as Ind from './indicators.js';
@@ -1792,15 +1793,6 @@ function renderExpectationPanel() {
 /* لوحة تدفّق الأموال                                                  */
 /* ------------------------------------------------------------------ */
 
-const FLOW_KEY = 'officialFlow';
-const flowAll = () => load(FLOW_KEY, {}) || {};
-function saveFlow(rec) {
-  const all = flowAll();
-  if (rec) all[state.symbol] = rec;
-  else delete all[state.symbol];
-  save(FLOW_KEY, all);
-}
-
 function renderMoneyFlowPanel() {
   const el = $('an-moneyflow');
   el.innerHTML = '';
@@ -1907,86 +1899,20 @@ function renderMoneyFlowPanel() {
   renderOfficialFlow(el);
 }
 
-/* الأرقام الرسمية: نشرة البورصة تُدخَل يدويًا، لأن موقعها متعذّر من هنا */
-function renderOfficialFlow(el) {
-  const rec = flowAll()[state.symbol] || null;
-  const res = officialFlow(rec || {});
-
-  const t = document.createElement('div');
-  t.className = 'mf-sub';
-  t.textContent = 'التقسيم الرسمي — مؤسسات وأفراد وجنسيات';
-  el.appendChild(t);
-
-  if (res.ok) {
-    res.rows.forEach((r) => {
-      const row = document.createElement('div');
-      row.className = 'mf-off ' + (r.tone || '');
-      row.innerHTML =
-        `<span class="n">${r.label}</span>` +
-        `<bdi class="v">${r.net >= 0 ? '+' : '−'}${Math.abs(r.net).toLocaleString('en-US')}</bdi>` +
-        `<span class="s">${r.side}</span>`;
-      el.appendChild(row);
-    });
-    res.checks.forEach((c) => {
-      const w = document.createElement('div');
-      w.className = 'mf-warn';
-      w.textContent = c;
-      el.appendChild(w);
-    });
-  } else {
-    const d = document.createElement('div');
-    d.className = 'mf-note';
-    d.textContent =
-      'موقع البورصة متعذّر الوصول من الخادم، فلا تصل هذه الأرقام آليًا. ' +
-      'انقلها من نشرة البورصة اليومية أو من تطبيق وسيطك، وتُحفظ لهذه الورقة.';
-    el.appendChild(d);
-  }
-
-  /* نموذج الإدخال */
-  const form = document.createElement('div');
-  form.className = 'mf-form';
-  const mk = (key, label) => {
-    const w = document.createElement('label');
-    const l = document.createElement('span');
-    l.textContent = label;
-    const i = document.createElement('input');
-    i.type = 'text';
-    i.inputMode = 'numeric';
-    i.placeholder = '—';
-    i.value = rec?.[key] ?? '';
-    i.dataset.key = key;
-    w.append(l, i);
-    return w;
-  };
-  form.append(
-    mk('instBuy', 'مؤسسات شراء'), mk('instSell', 'مؤسسات بيع'),
-    mk('indBuy', 'أفراد شراء'), mk('indSell', 'أفراد بيع'),
-    mk('forBuy', 'أجانب شراء'), mk('forSell', 'أجانب بيع'),
-    mk('date', 'تاريخ النشرة')
+/* فئات المستثمرين: البورصة تنشر التقسيم للسوق كله لا لكل سهم، فتُعرض أرقام السوق آليًا
+ * (tools/investorflow.mjs) بدل خانات الإدخال اليدوي القديمة. */
+function renderOfficialFlow(box) {
+  box.appendChild(el('div', 'mf-sub', 'مين بيشتري في السوق كله؟ مصريين وعرب وأجانب'));
+  const line = investorFlowLine();
+  box.appendChild(
+    el(
+      'div',
+      'mf-note',
+      line
+        ? `${flowWhen(line.s)}: ${line.text}. البورصة بتنشر التقسيم ده للسوق كله مش لكل سهم، والتفاصيل (أفراد ومؤسسات وآخر 5 جلسات) في تبويب «سوينج».`
+        : 'أرقام فئات المستثمرين لسه ما وصلتش.'
+    )
   );
-  const act = document.createElement('div');
-  act.className = 'mf-actions';
-  const ok = document.createElement('button');
-  ok.className = 'primary sm';
-  ok.textContent = 'احفظ';
-  ok.onclick = () => {
-    const next = {};
-    form.querySelectorAll('input').forEach((i) => {
-      if (i.value !== '') next[i.dataset.key] = i.value;
-    });
-    saveFlow(Object.keys(next).length ? next : null);
-    renderMoneyFlowPanel();
-  };
-  act.appendChild(ok);
-  if (rec) {
-    const del = document.createElement('button');
-    del.className = 'ghost sm';
-    del.textContent = 'مسح';
-    del.onclick = () => { saveFlow(null); renderMoneyFlowPanel(); };
-    act.appendChild(del);
-  }
-  form.appendChild(act);
-  el.appendChild(form);
 }
 
 /* ------------------------------------------------------------------ */
@@ -3789,6 +3715,163 @@ loadCoupons().then((d) => {
 });
 const couponOf = (symbol) => couponFor(couponData, symbol);
 
+/* ---- تدفّق الأموال: صافي كل فئة مستثمرين للسوق كله (نشرة البورصة عبر جريدة حابي) ---- */
+let iflowData = null;
+loadInvestorFlow().then((d) => {
+  iflowData = d;
+  if (swingTab.rendered) renderSwingTab();
+  if (state.bars?.length) renderMoneyFlowPanel();
+});
+
+const AR_WEEKDAY = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const weekdayOf = (iso) => AR_WEEKDAY[new Date(iso + 'T12:00:00Z').getUTCDay()];
+const clock12 = (t) => {
+  const [h, m] = t.split(':').map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'ص' : 'م'}`;
+};
+/** مليون جنيه بلا إشارة: الاتجاه بالكلمة واللون (الإشارة تنقلب في النص العربي) */
+const fmtMil = (v) => {
+  const a = Math.abs(v);
+  return a >= 1000 ? nf.format(Math.round(a)) : a.toFixed(2);
+};
+/** «6.72 مليار» / «535 مليون» */
+const fmtValue = (mil) => (mil >= 1000 ? `${(mil / 1000).toFixed(2)} مليار` : `${Math.round(mil)} مليون`);
+
+function flowCell(v) {
+  const td = el('td', 'n');
+  if (v == null || !isFinite(v)) { td.textContent = '—'; return td; }
+  if (Math.abs(v) < 0.005) { td.textContent = 'متعادل'; return td; }
+  td.classList.add(v > 0 ? 'up' : 'dn');
+  td.append(el('span', 'w', v > 0 ? 'شراء ' : 'بيع '), el('bdi', '', fmtMil(v)));
+  return td;
+}
+
+/** عنوان الجلسة: «ختام الثلاثاء 8 ديسمبر» أو «بداية جلسة الثلاثاء (حتى 10:46 ص)» */
+function flowWhen(s) {
+  const day = `${weekdayOf(s.date)} ${arDay(s.date)}`;
+  if (s.kind === 'close') return `ختام ${day}`;
+  return `${s.kind === 'midday' ? 'منتصف' : 'بداية'} جلسة ${day} (حتى ${clock12(s.time)})`;
+}
+
+/** قسم «تدفّق الأموال» في تبويب سوينج */
+function renderInvestorFlow(box) {
+  const s = latestFlow(iflowData);
+  if (!s) return;
+  const open = load('iflowOpen', true) !== false;
+  const card = el('details', 'weather compact iflow');
+  card.open = open;
+  card.addEventListener('toggle', () => save('iflowOpen', card.open));
+  const sum = el('summary', 'iflow-sum');
+  sum.append(el('b', '', '💰 تدفّق الأموال'), el('span', 'iflow-when', flowWhen(s)));
+  card.appendChild(sum);
+
+  // تنبيه لو البيانات قديمة (مثلًا الجريدة ما نشرتش)
+  const ageDays = Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(s.date)) / 864e5);
+  if (ageDays > 4) card.appendChild(el('p', 'wx-drop', `آخر أرقام متاحة من ${arDay(s.date)} — ما اتنشرش جديد من ساعتها.`));
+
+  // المؤشرات
+  const ix = s.indices || {};
+  const chips = el('div', 'iflow-ix');
+  const chip = (name, o) => {
+    if (!o || o.pct == null) return;
+    const c = el('span', 'iflow-chip ' + (o.pct > 0 ? 'up' : o.pct < 0 ? 'dn' : ''));
+    c.append(el('b', '', name));
+    if (o.level) c.append(el('bdi', '', nf.format(o.level)));
+    c.append(el('bdi', '', `${o.pct > 0 ? '▲' : o.pct < 0 ? '▼' : ''}${Math.abs(o.pct).toFixed(2)}٪`));
+    chips.appendChild(c);
+  };
+  chip('EGX30', ix.egx30);
+  chip('EGX70', ix.egx70);
+  chip('EGX100', ix.egx100);
+  if (chips.childNodes.length) card.appendChild(chips);
+
+  // إحصائيات السوق
+  if (s.up != null || s.down != null) {
+    const g = el('div', 'iflow-stats');
+    const st = (l, v, tone) => {
+      const c = el('div', 'iflow-stat ' + (tone || ''));
+      c.append(el('span', 'l', l), el('bdi', 'v', v));
+      g.appendChild(c);
+    };
+    if (s.up != null) st('صاعد', String(s.up), 'up');
+    if (s.down != null) st('هابط', String(s.down), 'dn');
+    if (s.flat != null) st('ثابت', String(s.flat));
+    if (s.value != null) st('قيمة التداول', fmtValue(s.value));
+    if (s.trades != null) st('العمليات', `${Math.round(s.trades / 1000)} ألف`);
+    card.appendChild(g);
+  }
+
+  // جدول الفئات
+  const prev = lastCloses(iflowData, 5, s.kind === 'close' ? s.date : undefined).filter((x) => s.kind === 'close' || x.date < s.date);
+  const five = prev.length >= 2 ? sumFlows(prev) : null;
+  const wrap = el('div', 'ntab-wrap');
+  const t = el('table', 'ntab iflow-tab');
+  const hr = el('tr');
+  const heads = ['', 'أفراد', 'مؤسسات', 'الإجمالي'];
+  if (five) heads.push(`آخر ${prev.length} جلسات`);
+  heads.forEach((h) => hr.appendChild(el('th', '', h)));
+  const thead = el('thead');
+  thead.appendChild(hr);
+  const tb = el('tbody');
+  for (const n of NATIONS) {
+    const f = s.flows?.[n.key];
+    const tr = el('tr');
+    tr.appendChild(el('td', 'nm', n.name));
+    tr.append(flowCell(f?.ok ? f.ind : null), flowCell(f?.ok ? f.inst : null), flowCell(f?.total));
+    tr.lastChild.classList.add('tot');
+    if (five) tr.appendChild(flowCell(five[n.key].total));
+    tb.appendChild(tr);
+  }
+  t.append(thead, tb);
+  wrap.appendChild(t);
+  card.appendChild(el('div', 'iflow-unit', 'صافي بالمليون جنيه'));
+  card.appendChild(wrap);
+
+  // الخلاصة: المؤسسات مقابل الأفراد
+  const bt = byType(s);
+  const lines = [];
+  if (bt && Math.abs(bt.inst) >= 0.01) {
+    lines.push(
+      bt.inst > 0
+        ? `المؤسسات (مصرية وعربية وأجنبية) اشترت بصافي ${fmtMil(bt.inst)} مليون، والأفراد باعوا بنفس الرقم.`
+        : `المؤسسات (مصرية وعربية وأجنبية) باعت بصافي ${fmtMil(bt.inst)} مليون، والأفراد اشتروا بنفس الرقم.`
+    );
+  }
+  if (five) {
+    const fr = five.fr.total;
+    const from = prev[prev.length - 1].date, to = prev[0].date;
+    // جلسة ما اتنشرتش أرقامها (أو إجازة) بين أول وآخر يوم
+    const gap = egxSessionsBetween(from, to) - (prev.length - 1);
+    if (Math.abs(fr) >= 0.01) {
+      lines.push(
+        `الأجانب في آخر ${prev.length} جلسات (${arDay(from)} – ${arDay(to)}): صافي ${fr > 0 ? 'شراء' : 'بيع'} ${fmtMil(fr)} مليون` +
+          (gap > 0 ? ` — ناقص ${gap === 1 ? 'جلسة واحدة' : gap + ' جلسات'} ما لقيناش أرقامها.` : '.')
+      );
+    }
+  }
+  lines.forEach((l) => card.appendChild(el('p', 'wx-adv', l)));
+
+  const foot = el('p', 'wx-sub');
+  foot.append(
+    'المصدر: أرقام البورصة زي ما نشرتها ',
+    Object.assign(el('a', '', 'جريدة حابي'), { href: s.url, target: '_blank', rel: 'noopener' }),
+    ' · بتتحدّث كل يوم بعد الإغلاق. دي بتقول مين اشترى ومين باع، ومش إشارة دخول لوحدها.'
+  );
+  card.appendChild(foot);
+  box.appendChild(card);
+}
+
+/** سطر للسوق كله داخل لوحة السهم (البورصة لا تنشر التقسيم لكل سهم) */
+function investorFlowLine() {
+  const s = latestFlow(iflowData);
+  if (!s) return null;
+  const part = (k, name) => {
+    const v = s.flows?.[k]?.total;
+    return v == null ? '' : `${name} ${v > 0 ? 'شراء' : 'بيع'} ${fmtMil(v)}`;
+  };
+  return { s, text: [part('eg', 'المصريين'), part('ar', 'العرب'), part('fr', 'الأجانب')].filter(Boolean).join(' · ') + ' مليون' };
+}
+
 /** سطر قصير للجدول */
 function couponShort(c) {
   if (!c) return '';
@@ -3875,6 +3958,7 @@ function renderSwingTab() {
   wx.id = 'weather-swing';
   box.appendChild(wx);
   renderWeather(wx, { compact: true });
+  renderInvestorFlow(box);
   box.appendChild(el('h4', 'inv-title', '🎯 الفرص القريبة: يوم أو يومين، وسوينج'));
 
   const note = el('div', 'inv-note');
