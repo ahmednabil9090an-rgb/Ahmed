@@ -2338,6 +2338,7 @@ body.chart-max .chart-area {
 .neartrade .nt-cell.up .v { color: var(--up); }
 .neartrade .nt-cell.dn .v { color: var(--down); }
 .neartrade .nt-note { margin: 0; font-size: 11.5px; line-height: 1.8; color: var(--muted); }
+.neartrade .nt-note.cpn, .ntab td.nm .sub.cpn { color: var(--gold, #d4a017); font-weight: 600; }
 .ntab-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .ntab { width: 100%; border-collapse: collapse; font-size: 11.5px; }
 .ntab th { font-size: 10px; font-weight: 600; color: var(--muted); text-align: start; padding: 6px 3px; border-bottom: 1px solid var(--line); line-height: 1.3; }

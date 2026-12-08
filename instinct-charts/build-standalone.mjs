@@ -205,6 +205,7 @@ const MODULES = [
   ['lme.js', read('lme.js')],
   ['picks.js', read('picks.js')],
   ['trading.js', read('trading.js')],
+  ['coupons.js', read('coupons.js')],
   ['api.js', DATA_API],
   ['app.js', read('app.js')],
 ];
@@ -392,6 +393,9 @@ const snapshot = JSON.stringify({ builtAt, series, quotes });
 // القوائم المالية مضمَّنة في الصفحة: القيمة العادلة تُحسب بلا شبكة
 const fundaPath = path.join(WWW, 'data', 'fundamentals.json');
 const funda = fs.existsSync(fundaPath) ? fs.readFileSync(fundaPath, 'utf8') : 'null';
+// الكوبونات القادمة (tools/coupons.mjs): تنبيه قبل تخفيض السعر بقيمتها
+const couponsPath = path.join(WWW, 'data', 'coupons.json');
+const couponsJson = fs.existsSync(couponsPath) ? fs.readFileSync(couponsPath, 'utf8') : 'null';
 const picksPath = path.join(WWW, 'data', 'picks.json');
 const picksJson = fs.existsSync(picksPath) ? fs.readFileSync(picksPath, 'utf8') : 'null';
 
@@ -439,10 +443,12 @@ html = html.replace(
   `<script id="snapshot-data" type="application/json">${snapshot.replace(/</g, '\\u003c')}</script>
     <script id="funda-data" type="application/json">${funda.replace(/</g, '\\u003c')}</script>
     <script id="picks-data" type="application/json">${picksJson.replace(/</g, '\\u003c')}</script>
+    <script id="coupons-data" type="application/json">${couponsJson.replace(/</g, '\\u003c')}</script>
     <script>
       window.__SNAPSHOT__ = JSON.parse(document.getElementById('snapshot-data').textContent);
       window.__FUNDA__ = JSON.parse(document.getElementById('funda-data').textContent);
       window.__PICKS__ = JSON.parse(document.getElementById('picks-data').textContent);
+      window.__COUPONS__ = JSON.parse(document.getElementById('coupons-data').textContent);
       const __m = {};
 ${bundled}
       /* التاريخ وحده يوحي بأن آخر شمعة إغلاق نهائي. فإن بُنيت اللقطة أثناء

@@ -17,6 +17,7 @@ import { findConfluence } from './confluence.js';
 import { analyzeLiquidity, formatActivity, compactNumber } from './liquidity.js';
 import { backtestPlan, proximityLabel, MIN_SAMPLE } from './backtest.js';
 import { scanAll, SORTS, buildRow, pickNearTrades, nearTrade, NEAR, NEAR_HISTORY, sessionsAr, zoneTrade, roundSmart } from './scanner.js';
+import { loadCoupons, couponFor, arDay, nextSession } from './coupons.js';
 import { studyBehavior } from './behavior.js';
 import { liquidityWaves, WAVE_READ, shortAmount } from './waves.js';
 import { isLme, LME_SYMBOL } from './lme.js';
@@ -192,6 +193,14 @@ function fmtPrice(p) {
   if (p == null || !isFinite(p)) return '—';
   const a = Math.abs(p);
   return a >= 1000 ? nf.format(+p.toFixed(1)) : a >= 1 ? p.toFixed(2) : p.toFixed(4);
+}
+
+/** أرقام الصفقة (دخول، وقف، أهداف) بدقّة واحدة في كل مكان: جدول، لوحة، قائمة.
+ *  من 10 فأكثر رقمان عشريان، ومن 1 إلى 10 ثلاثة (فرق 0.005 في سهم بجنيه ونص يُحسب). */
+function fmtLvl(p) {
+  if (p == null || !isFinite(p)) return '—';
+  const a = Math.abs(p);
+  return a >= 1000 ? nf.format(+(+p).toFixed(1)) : a >= 10 ? (+p).toFixed(2) : a >= 1 ? (+p).toFixed(3) : (+p).toFixed(4);
 }
 
 function toast(message, kind = '') {
@@ -1173,10 +1182,10 @@ function renderNearBox() {
     c.appendChild(b);
     grid.appendChild(c);
   };
-  cell(x.inside ? 'ادخل بالسعر الحالي' : 'ادخل عند', fmtPrice(x.entry), 'in');
-  cell('الوقف', fmtPrice(x.stop), 'dn');
-  cell('هدف 1', fmtPrice(x.t1), 'up');
-  cell('هدف 2', x.t2 == null ? '—' : fmtPrice(x.t2), 'up');
+  cell(x.inside ? 'ادخل بالسعر الحالي' : 'ادخل عند', fmtLvl(x.entry), 'in');
+  cell('الوقف', fmtLvl(x.stop), 'dn');
+  cell('هدف 1', fmtLvl(x.t1), 'up');
+  cell('هدف 2', x.t2 == null ? '—' : fmtLvl(x.t2), 'up');
   cell('الربح', x.gainPct.toFixed(1) + '٪', 'up');
   cell('الخسارة', x.lossPct.toFixed(1) + '٪', 'dn');
   box.appendChild(grid);
@@ -1189,6 +1198,8 @@ function renderNearBox() {
     notes.push('نفس أرقام جدول «سوينج». لو السعر ما نزلش لرقم الدخول متطاردوش، والوقف إلزامي.');
   }
   box.appendChild(el('p', 'nt-note', notes.join(' ')));
+  const cp = couponOf(state.symbol);
+  if (cp) box.appendChild(el('p', 'nt-note cpn', couponAdvice(cp, x)));
   if (state.tf !== '1d') {
     const b = el('button', 'ghost sm', 'اعرض الخطة والشارت على اليومي');
     b.onclick = () => openOnDaily(state.symbol);
@@ -1226,10 +1237,10 @@ function renderAnalysisPanel() {
   // ملخص الخطة العامة يسمّي منطقة الارتداد البعيدة؛ إن كان السعر على دعم فالملخص لصفقة الدعم
   $('an-summary').textContent = zs
     ? onFrame +
-      `السعر واقف الآن على دعم ${zs.low} – ${zs.high}. ` +
-      (zs.inside ? `الدخول بالسعر الحالي ${zs.entry1}` : `الدخول بأمر معلّق عند ${zs.entry1}`) +
-      `، والوقف تحت ${zs.stop}، والهدف الأول ${zs.targets[0].low} – ${zs.targets[0].high}` +
-      (zs.targets[1] ? ` ثم ${zs.targets[1].price}` : '') +
+      `السعر واقف الآن على دعم ${fmtLvl(zs.low)} – ${fmtLvl(zs.high)}. ` +
+      (zs.inside ? `الدخول بالسعر الحالي ${fmtLvl(zs.entry1)}` : `الدخول بأمر معلّق عند ${fmtLvl(zs.entry1)}`) +
+      `، والوقف تحت ${fmtLvl(zs.stop)}، والهدف الأول ${fmtLvl(zs.targets[0].low)} – ${fmtLvl(zs.targets[0].high)}` +
+      (zs.targets[1] ? ` ثم ${fmtLvl(zs.targets[1].price)}` : '') +
       (zs.rr != null ? ` (عائد/مخاطرة ${zs.rr})` : '') +
       (state.tf === '1d' ? '. هي أرقام قائمة الفرص نفسها، وتُحسب من جديد مع كل سعر.' : '. (قائمة الفرص والجدول محسوبين على اليومي.)')
     : onFrame + plan.summary;
@@ -1262,6 +1273,17 @@ function renderAnalysisPanel() {
 
   const e = plan.entries;
   addLevel('السعر الحالي', fmtPrice(plan.price), '#64748b');
+  const cpn = couponOf(state.symbol);
+  if (cpn)
+    addLevel(
+      cpn.state === 'upcoming' ? '🎟️ كوبون قادم' : '🎟️ كوبون (السعر اتخفّض)',
+      `${cpn.amount} جنيه`,
+      '#d4a017',
+      cpn.state === 'upcoming'
+        ? `آخر يوم شراء بالحق ${arDay(cpn.lastDay)} · يوم ${arDay(nextSession(cpn.lastDay))} السعر بينزل بقيمته` +
+            (cpn.payFrom ? ` · الصرف ${arDay(cpn.payFrom)}` : '')
+        : `اتخفّض يوم ${arDay(nextSession(cpn.lastDay))} — النزول ده مش كسر`
+    );
 
   /* الترند العام أول ما يُقرأ: هو سياق كل رقم بعده */
   const tr = cm.trend;
@@ -1286,7 +1308,7 @@ function renderAnalysisPanel() {
     const z = zv.zone;
     addLevel(
       'منطقة الشراء الآن',
-      `${zv.low} – ${zv.high}`,
+      `${fmtLvl(zv.low)} – ${fmtLvl(zv.high)}`,
       '#17b26a',
       `دعم يقف عنده السعر · قوة ${z.strength} · ارتدّ ${z.reaction.bounces} من ${z.reaction.touches}` +
         (zv.rr != null ? ` · عائد/مخاطرة ${zv.rr}` : '') +
@@ -1294,25 +1316,25 @@ function renderAnalysisPanel() {
     );
     addLevel(
       'دخول 1',
-      zv.entry1,
+      fmtLvl(zv.entry1),
       '#f59e0b',
       zv.inside
         ? 'السعر داخل المنطقة: الشراء بالسعر الحالي — انتظار منتصفها كان أسوأ تاريخيًا (لا يتنفّذ غالبًا إلا والسهم بيضعف)'
         : 'أمر شراء معلّق عند أعلى المنطقة، يُلغى إن لم يتنفّذ خلال 5 جلسات'
     );
-    if (zv.entry2 != null) addLevel('دخول 2 (بعد كسر القمة)', zv.entry2, '#3b82f6', 'بديل: الشراء بعد إغلاق فوق آخر قمة، بالوقف نفسه');
+    if (zv.entry2 != null) addLevel('دخول 2 (بعد كسر القمة)', fmtLvl(zv.entry2), '#3b82f6', 'بديل: الشراء بعد إغلاق فوق آخر قمة، بالوقف نفسه');
     addLevel(
       'التوازن',
       plan.equilibrium,
       '#94a3b8',
       plan.equilibrium == null ? '' : plan.price > plan.equilibrium ? 'منتصف الساق — السعر فوقه (منطقة مرتفعة)' : 'منتصف الساق — السعر تحته (منطقة مخفّضة)'
     );
-    addLevel('وقف الخسارة', zv.stop, '#e5484d', 'تحت الدعم بـ 0.4 من متوسط مدى الشمعة — إغلاق تحته يلغي الصفقة');
+    addLevel('وقف الخسارة', fmtLvl(zv.stop), '#e5484d', 'تحت الدعم بـ 0.4 من متوسط مدى الشمعة — إغلاق تحته يلغي الصفقة');
     // كما في صف الفرصة: الهدف الأول مدى، والثاني رقم واحد (منتصف منطقته) لجني جزء ثانٍ
     zv.targets.forEach((t, i) =>
       i === 0
-        ? addLevel('هدف 1', t.high > t.low ? `${t.low} – ${t.high}` : t.price, '#17b26a', t.label)
-        : addLevel('هدف 2', t.price, '#17b26a', `${t.label}${t.high > t.low ? ` (${t.low} – ${t.high})` : ''} · لجني جزء ثانٍ`)
+        ? addLevel('هدف 1', t.high > t.low ? `${fmtLvl(t.low)} – ${fmtLvl(t.high)}` : fmtLvl(t.price), '#17b26a', t.label)
+        : addLevel('هدف 2', fmtLvl(t.price), '#17b26a', `${t.label}${t.high > t.low ? ` (${fmtLvl(t.low)} – ${fmtLvl(t.high)})` : ''} · لجني جزء ثانٍ`)
     );
     if (e.ideal && Math.max(e.ideal.top, e.ideal.bottom) < zv.stop)
       addLevel(
@@ -1448,11 +1470,11 @@ function opportunityRow(r) {
     return w;
   };
   deal.append(
-    part('from', 'من ', `${r.entryLow} – ${r.entryHigh}`),
+    part('from', 'من ', `${fmtLvl(r.entryLow)} – ${fmtLvl(r.entryHigh)}`),
     Object.assign(document.createElement('span'), { className: 'arrow', textContent: '←' }),
-    part('to', 'إلى ', `${r.targetLow} – ${r.targetHigh}`),
-    ...(r.target2 != null ? [part('to2', 'ثم ', String(r.target2))] : []),
-    part('stop', 'وقف ', String(r.stop))
+    part('to', 'إلى ', `${fmtLvl(r.targetLow)} – ${fmtLvl(r.targetHigh)}`),
+    ...(r.target2 != null ? [part('to2', 'ثم ', fmtLvl(r.target2))] : []),
+    part('stop', 'وقف ', fmtLvl(r.stop))
   );
 
   el.append(r1, deal);
@@ -3758,6 +3780,43 @@ async function loadSwingTab(force = false) {
   }
 }
 
+/* ---- الكوبونات: البورصة تخفّض السعر بقيمة الكوبون في أول جلسة بعد آخر يوم شراء بالحق ---- */
+let couponData = null;
+loadCoupons().then((d) => {
+  couponData = d;
+  if (swingTab.rendered) renderSwingTab();
+  if (state.plan?.ok) renderAnalysisPanel();
+});
+const couponOf = (symbol) => couponFor(couponData, symbol);
+
+/** سطر قصير للجدول */
+function couponShort(c) {
+  if (!c) return '';
+  return c.state === 'upcoming'
+    ? `🎟️ كوبون ${c.amount} — آخر يوم ${arDay(c.lastDay)}`
+    : `🎟️ نزل ${c.amount} بالكوبون يوم ${arDay(nextSession(c.lastDay))}`;
+}
+
+/** شرح الكوبون لصفقة: متى تخرج، وأرقامها بعد التخفيض */
+function couponAdvice(c, x) {
+  if (!c) return '';
+  const a = c.amount;
+  const ex = arDay(nextSession(c.lastDay));
+  if (c.state === 'recent')
+    return `🎟️ السعر اتخفّض ${a} جنيه يوم ${ex} بسبب الكوبون — النزول ده مش كسر دعم.`;
+  const left = c.sessionsLeft === 0 ? 'النهارده آخر يوم' : `فاضل ${sessionsAr(c.sessionsLeft)}`;
+  let t =
+    `🎟️ كوبون ${a} جنيه: آخر يوم شراء بالحق ${arDay(c.lastDay)} (${left})، ويوم ${ex} السعر بينزل ${a}` +
+    (c.payFrom ? `، والصرف من ${arDay(c.payFrom)}` : '') + '. ';
+  if (x) {
+    const m = (v) => (v == null ? null : fmtLvl(v - a));
+    t +=
+      `اخرج قبل إغلاق ${arDay(c.lastDay)}، وإلا الوقف هيضرب من التخفيض. لو هتكمّل وتاخد الكوبون، من ${ex} الأرقام تبقى: ` +
+      `الوقف ${m(x.stop)}، هدف 1 ${m(x.t1)}` + (x.t2 != null ? `، هدف 2 ${m(x.t2)}` : '') + '.';
+  }
+  return t;
+}
+
 /** جدول فرص قريبة: سطر لكل سهم، الربح والخسارة في عمودين منفصلين بلا إشارات */
 function nearTable(list, kind) {
   const wrap = el('div', 'ntab-wrap');
@@ -3788,12 +3847,14 @@ function nearTable(list, kind) {
     if (x.above200) bits.push('فوق متوسط 200 ✓');
     sub.textContent = bits.join(' · ');
     name.appendChild(sub);
+    const cp = couponOf(r.symbol);
+    if (cp) name.appendChild(el('span', 'sub cpn', couponShort(cp)));
     tr.append(
       name,
-      num(x.inside ? `${fmtPrice(x.entry)} (الآن)` : fmtPrice(x.entry), 'in'),
-      num(fmtPrice(x.stop), 'dn'),
-      num(fmtPrice(x.t1), 'up'),
-      num(x.t2 == null ? null : fmtPrice(x.t2), 'up'),
+      num(x.inside ? `${fmtLvl(x.entry)} (الآن)` : fmtLvl(x.entry), 'in'),
+      num(fmtLvl(x.stop), 'dn'),
+      num(fmtLvl(x.t1), 'up'),
+      num(x.t2 == null ? null : fmtLvl(x.t2), 'up'),
       num(x.gainPct.toFixed(1) + '٪', 'up'),
       num(x.lossPct.toFixed(1) + '٪', 'dn'),
       num(`${Math.round(x.hit * x.hitSample)} من ${x.hitSample}`)

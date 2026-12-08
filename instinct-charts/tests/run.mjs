@@ -21,6 +21,7 @@ await import('./fairvalue.test.mjs');
 await import('./swing.test.mjs');
 await import('./trading.test.mjs');
 await import('./scanner-swing.test.mjs');
+await import('./coupons.test.mjs');
 await import('./picks.test.mjs');
 await import('./waves.test.mjs');
 await import('./lme.test.mjs');
