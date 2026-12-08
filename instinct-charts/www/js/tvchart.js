@@ -1,0 +1,188 @@
+/*
+ * شموع داخل اليوم للبورصة المصرية — من بثّ الشارت في TradingView
+ *
+ * لماذا؟
+ * ------
+ * المزوّد الأساسي لا يعطي الأسهم المصرية إلا شمعة واحدة لكل جلسة حتى حين
+ * يُطلب فريم الساعة، فكان فريم الساعة والأربع ساعات والدقائق يعرض شموعًا
+ * يومية بعنوان «ساعة». هذا المصدر يعطي شموعًا حقيقية بكل الدقّات: ساعة
+ * الأسهم المصرية فيه خمس شموع لكل جلسة (10:00 … 14:00 بتوقيت القاهرة).
+ *
+ * حدوده — تُقال صراحةً:
+ *   • مؤجّل ربع ساعة كبقية مصادر التطبيق المجانية.
+ *   • الاستخدام الشخصي شيء والنشر التجاري شيء آخر: للنشر على المتاجر
+ *     يلزم مزوّد مرخّص. انظر PUBLISHING.md.
+ *   • فريم الأربع ساعات كما يعرضه المصدر: الجلسة أربع ساعات ونصف، فتأتي
+ *     شمعة 10:00–14:00 ثم شمعة قصيرة 14:00–14:30.
+ *
+ * البروتوكول: WebSocket نصّي، كل رسالة «~m~<الطول>~m~<JSON>»، ونبض
+ * «~h~<رقم>» يُعاد كما هو وإلا أُغلق الاتصال.
+ */
+
+const URL_WS = 'wss://data.tradingview.com/socket.io/websocket?from=chart%2F&type=chart';
+
+/** دقّة المصدر لكل فريم في التطبيق */
+export const TV_RES = { '1m': '1', '5m': '5', '15m': '15', '30m': '30', '1h': '60', '4h': '240' };
+
+/** عدد الشموع المطلوبة: الساعة ≈ 400 جلسة، والدقائق ما يكفي للرسم والتحليل */
+export const TV_BARS = { '1m': 1500, '5m': 2000, '15m': 2000, '30m': 2000, '1h': 2000, '4h': 800 };
+
+/** رمز السهم المصري بصيغة المصدر: COMI.CA ← EGX:COMI */
+export function tvSymbol(symbol) {
+  return 'EGX:' + String(symbol || '').replace(/\.CA$/i, '').toUpperCase();
+}
+
+/** رسالة بصيغة البروتوكول */
+export function frame(m, p) {
+  const s = JSON.stringify({ m, p });
+  return `~m~${s.length}~m~${s}`;
+}
+
+/**
+ * يفكّ رسالة قد تحمل عدة أجزاء متلاصقة، بالطول المعلن لا بالبحث عن الفاصل
+ * (الفاصل قد يظهر داخل نصّ JSON).
+ * @returns {{ payloads: object[], beats: string[] }}
+ */
+export function parseMessage(raw) {
+  const payloads = [];
+  const beats = [];
+  let i = 0;
+  const s = String(raw);
+  while (i < s.length) {
+    const m = /^~m~(\d+)~m~/.exec(s.slice(i, i + 20));
+    if (!m) break;
+    const len = +m[1];
+    const body = s.substr(i + m[0].length, len);
+    i += m[0].length + len;
+    if (body.startsWith('~h~')) {
+      beats.push(body);
+      continue;
+    }
+    try {
+      payloads.push(JSON.parse(body));
+    } catch {
+      /* جزء غير مفهوم: يُتجاهل */
+    }
+  }
+  return { payloads, beats };
+}
+
+/** شموع المصدر [الوقت، فتح، أعلى، أدنى، إغلاق، حجم] ← شكل التطبيق، مرتّبة بلا تكرار */
+export function barsFromSeries(points) {
+  const byTime = new Map();
+  for (const x of points || []) {
+    const v = x?.v;
+    if (!Array.isArray(v) || v.length < 5) continue;
+    const [time, open, high, low, close, volume] = v;
+    if (![time, open, high, low, close].every(Number.isFinite) || close <= 0) continue;
+    byTime.set(time, { time, open, high, low, close, volume: Number.isFinite(volume) ? volume : 0 });
+  }
+  return [...byTime.values()].sort((a, b) => a.time - b.time);
+}
+
+/**
+ * يجلب شموع سهم مصري بفريم داخل اليوم.
+ *
+ * @param {string} symbol  رمز التطبيق، مثل AALR.CA
+ * @param {string} tf      فريم من TV_RES
+ * @param {object} [o]
+ * @param {number} [o.n]               عدد الشموع
+ * @param {number} [o.timeoutMs=15000]
+ * @param {Function} [o.WebSocketImpl] للاختبار؛ الافتراضي WebSocket العام
+ * @returns {Promise<{ bars: object[], info: { description?: string, timezone?: string, delaySeconds?: number } }>}
+ */
+export function fetchTvBars(symbol, tf, { n = TV_BARS[tf] || 1000, timeoutMs = 15000, WebSocketImpl = globalThis.WebSocket } = {}) {
+  const res = TV_RES[tf];
+  if (!res) return Promise.reject(new Error(`فريم غير مدعوم: ${tf}`));
+  if (typeof WebSocketImpl !== 'function') return Promise.reject(new Error('WebSocket غير متاح في هذه البيئة'));
+
+  return new Promise((resolve, reject) => {
+    /* المصدر يرفض اتصالًا بلا Origin. المتصفح وWebView يرسلانه وحدهما؛
+     * Node لا يرسله إلا إن مُرّر صراحةً — ولا يقبل المتصفح هذا الوسيط. */
+    const inBrowser = typeof window !== 'undefined' && typeof document !== 'undefined';
+    const ws = inBrowser
+      ? new WebSocketImpl(URL_WS)
+      : new WebSocketImpl(URL_WS, { headers: { Origin: 'https://www.tradingview.com' } });
+    const cs = 'cs_' + Math.random().toString(36).slice(2, 14);
+    const points = [];
+    const info = {};
+    let done = false;
+
+    const finish = (err, value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try {
+        ws.close();
+      } catch {
+        /* مغلق أصلًا */
+      }
+      if (err) reject(err);
+      else resolve(value);
+    };
+    const timer = setTimeout(() => finish(new Error('انتهت مهلة جلب شموع داخل اليوم')), timeoutMs);
+
+    ws.onopen = () => {
+      ws.send(frame('set_auth_token', ['unauthorized_user_token']));
+      ws.send(frame('chart_create_session', [cs, '']));
+      ws.send(frame('resolve_symbol', [cs, 'sym_1', '=' + JSON.stringify({ symbol: tvSymbol(symbol), adjustment: 'splits', session: 'regular' })]));
+      ws.send(frame('create_series', [cs, 's1', 's1', 'sym_1', res, n, '']));
+    };
+    ws.onmessage = (ev) => {
+      const { payloads, beats } = parseMessage(ev.data);
+      for (const b of beats) ws.send(`~m~${b.length}~m~${b}`);
+      for (const j of payloads) {
+        if (j.m === 'symbol_resolved') {
+          const d = j.p?.[2] || {};
+          info.description = d.description;
+          info.timezone = d.timezone;
+          info.delaySeconds = d.delay ?? null;
+        } else if (j.m === 'timescale_update' || j.m === 'du') {
+          const s = j.p?.[1]?.s1?.s;
+          if (Array.isArray(s)) points.push(...s);
+        } else if (j.m === 'series_completed') {
+          const bars = barsFromSeries(points);
+          if (!bars.length) finish(new Error('لا شموع داخل اليوم لهذا السهم'));
+          else finish(null, { bars, info });
+        } else if (/error/.test(j.m || '')) {
+          finish(new Error(`رفض المصدر الطلب (${j.m})`));
+        }
+      }
+    };
+    ws.onerror = () => finish(new Error('تعذّر الاتصال بمصدر شموع داخل اليوم'));
+    ws.onclose = () => finish(new Error('أُغلق الاتصال قبل اكتمال الشموع'));
+  });
+}
+
+/** طول الشمعة بالثواني لكل فريم من فريمات المصدر */
+const RES_SECONDS = { '1m': 60, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400 };
+
+/**
+ * يبني بيانات الفريم بشكل التطبيق: الشموع من المصدر، والوصف (الاسم والعملة وتغيّر اليوم)
+ * من السلسلة اليومية إن توفّرت. يستعمله الخادم وتطبيق الهاتف معًا.
+ */
+export function intradayData(symbol, tf, { bars, info = {} }, dailyMeta = {}) {
+  const meta = { ...dailyMeta };
+  const last = bars[bars.length - 1];
+  // التغيّر مقابل إغلاق الأمس نفسه الذي يقيس عليه اليومي، بآخر سعر من شموع داخل اليوم
+  const prevClose =
+    meta.price != null && meta.changePercent != null ? meta.price / (1 + meta.changePercent / 100) : null;
+  return {
+    meta: {
+      ...meta,
+      symbol,
+      name: meta.name || info.description || symbol,
+      currency: meta.currency || 'EGP',
+      price: last.close,
+      changePercent: prevClose ? (last.close / prevClose - 1) * 100 : (meta.changePercent ?? null),
+      intradayFrom: 'TradingView',
+      delaySeconds: info.delaySeconds ?? 900,
+      /* الدقّة هنا حقيقية بالتعريف. لا يُقاس الفارق الوسيط بين الشموع: في فريم
+       * الأربع ساعات تتناوب فجوة 4 ساعات وفجوة الليل، فيُظنّ الفريم يوميًا خطأً. */
+      resolutionNote: null,
+      actualIntervalSeconds: RES_SECONDS[tf] ?? null,
+    },
+    bars,
+    timeframe: tf,
+  };
+}

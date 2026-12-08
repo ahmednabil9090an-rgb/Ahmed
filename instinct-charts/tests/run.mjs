@@ -12,6 +12,7 @@ await import('./corporate.test.mjs');
 await import('./trend.test.mjs');
 await import('./fundamentals.test.mjs');
 await import('./egxlive.test.mjs');
+await import('./tvchart.test.mjs');
 await import('./packbars.test.mjs');
 await import('./marketindex.test.mjs');
 await import('./moneyflow.test.mjs');

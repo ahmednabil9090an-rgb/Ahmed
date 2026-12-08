@@ -8,12 +8,27 @@ let currentSuite = '';
 export function suite(name, fn) {
   currentSuite = name;
   console.log(`\n\x1b[1m${name}\x1b[0m`);
-  fn();
+  // تُعاد قيمة الدالة: المجموعة غير المتزامنة تُنتظَر بـ await suite(...)
+  return fn();
 }
 
 export function test(name, fn) {
   try {
     fn();
+    passed++;
+    console.log(`  \x1b[32m✓\x1b[0m ${name}`);
+  } catch (err) {
+    failed++;
+    failures.push({ suite: currentSuite, name, message: err.message });
+    console.log(`  \x1b[31m✗ ${name}\x1b[0m`);
+    console.log(`      ${err.message.split('\n').join('\n      ')}`);
+  }
+}
+
+/** اختبار غير متزامن: يُنتظَر بـ await داخل مجموعة غير متزامنة */
+export async function testAsync(name, fn) {
+  try {
+    await fn();
     passed++;
     console.log(`  \x1b[32m✓\x1b[0m ${name}`);
   } catch (err) {

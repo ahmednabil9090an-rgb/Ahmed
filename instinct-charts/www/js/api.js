@@ -22,6 +22,7 @@ import {
   createCache,
 } from './provider.js';
 import { fetchEgxSnapshotNative, appendTodayBar, isEgx, bareSymbol } from './egxlive.js';
+import { fetchTvBars, intradayData, TV_RES } from './tvchart.js';
 import { isLme, lmeYearUrl, parseWestmetall, mergeRows, lmeSeries, lmeYearsFor } from './lme.js';
 
 export const isNative = !!(
@@ -145,6 +146,25 @@ async function lmeNative(tf) {
   return lmeSeries(mergeRows(lists), tf);
 }
 
+/**
+ * على الهاتف: شموع داخل اليوم للأسهم المصرية من مصدرها مباشرة (WebSocket من الـWebView).
+ * يُرجع null عند الفشل فيكمل المسار المعتاد بالمزوّد الأساسي وتنبيه الدقّة.
+ */
+async function egxIntradayNative(symbol, tf) {
+  try {
+    const tv = await fetchTvBars(symbol, tf);
+    let daily = {};
+    try {
+      daily = (await series(symbol, '1d')).meta;
+    } catch {
+      /* بلا وصف يومي */
+    }
+    return intradayData(symbol, tf, tv, daily);
+  } catch {
+    return null;
+  }
+}
+
 async function webGetJson(url) {
   const res = await fetch(url);
   const data = await res.json().catch(() => ({ error: 'رد غير صالح' }));
@@ -180,6 +200,8 @@ async function series(symbol, tf) {
     let data;
     if (isNative && isLme(symbol)) {
       data = await lmeNative(tf);
+    } else if (isNative && isEgx(symbol) && TV_RES[tf] && (data = await egxIntradayNative(symbol, tf))) {
+      /* شموع داخل اليوم الحقيقية للأسهم المصرية — كما يفعل الخادم */
     } else if (isNative) {
       data = normalizeChart(await getJson(chartUrl(symbol, tf)));
 

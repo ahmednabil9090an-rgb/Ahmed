@@ -1,0 +1,135 @@
+/* اختبارات شموع داخل اليوم للأسهم المصرية (tvchart.js) — بلا شبكة: WebSocket مزيّف */
+
+import { suite, test, testAsync, assert, equal, close } from './harness.mjs';
+import { tvSymbol, frame, parseMessage, barsFromSeries, fetchTvBars, intradayData, TV_RES } from '../www/js/tvchart.js';
+
+const T = 1796716800; // 8 ديسمبر 2026 08:00 UTC = 10:00 القاهرة
+
+suite('شموع داخل اليوم — البروتوكول', () => {
+  test('الرمز بصيغة المصدر', () => {
+    equal(tvSymbol('aalr.ca'), 'EGX:AALR');
+    equal(tvSymbol('COMI.CA'), 'EGX:COMI');
+  });
+  test('الطول المعلن يطابق النص', () => {
+    const f = frame('set_auth_token', ['x']);
+    const body = f.replace(/^~m~\d+~m~/, '');
+    equal(+f.match(/^~m~(\d+)~m~/)[1], body.length);
+  });
+  test('رسالة بعدة أجزاء ونبض، وفاصل داخل نصّ JSON لا يربك الفكّ', () => {
+    const a = frame('du', ['cs', { s1: { s: [] } }]);
+    const tricky = JSON.stringify({ m: 'note', p: ['~m~5~m~hello'] });
+    const raw = a + `~m~${tricky.length}~m~${tricky}` + '~m~4~m~~h~7';
+    const { payloads, beats } = parseMessage(raw);
+    equal(payloads.length, 2);
+    equal(payloads[1].p[0], '~m~5~m~hello');
+    equal(beats.join(','), '~h~7');
+  });
+  test('الشموع مرتّبة بلا تكرار، والفاسد مُسقَط', () => {
+    const bars = barsFromSeries([
+      { v: [T + 3600, 11, 12, 10, 11.5, 200] },
+      { v: [T, 10, 11, 9.5, 10.5, 100] },
+      { v: [T + 3600, 11, 12.5, 10, 12, 300] }, // تحديث للشمعة نفسها: الأحدث يغلب
+      { v: [T + 7200, 12, 13, 11, 0, 10] }, // إغلاق صفري
+      { v: [T + 9000, 12] }, // ناقصة
+    ]);
+    equal(bars.length, 2);
+    equal(bars[0].time, T);
+    equal(bars[1].close, 12);
+  });
+  test('الفريمات المدعومة', () => {
+    equal(TV_RES['1h'], '60');
+    equal(TV_RES['4h'], '240');
+    equal(TV_RES['1d'], undefined);
+  });
+});
+
+/* WebSocket مزيّف يردّ كما يردّ المصدر */
+function fakeWs(script) {
+  return class {
+    constructor(url, opts) {
+      this.url = url;
+      this.opts = opts;
+      this.sent = [];
+      fakeWs.last = this;
+      setTimeout(() => this.onopen?.(), 0);
+    }
+    send(m) {
+      this.sent.push(m);
+      if (/create_series/.test(m)) setTimeout(() => script(this), 0);
+    }
+    close() {
+      this.closed = true;
+    }
+  };
+}
+
+await suite('شموع داخل اليوم — الجلب', async () => {
+  await testAsync('يرسل الرمز والدقّة ويعيد الشموع ويردّ النبض', async () => {
+    const Ws = fakeWs((ws) => {
+      ws.onmessage({ data: frame('symbol_resolved', ['cs', 'sym_1', { description: 'Land Reclamation', timezone: 'Africa/Cairo', delay: 900 }]) });
+      ws.onmessage({ data: '~m~4~m~~h~3' });
+      ws.onmessage({ data: frame('timescale_update', ['cs', { s1: { s: [{ v: [T, 10, 11, 9, 10.5, 5] }, { v: [T + 3600, 10.5, 11, 10, 10.8, 7] }] } }]) });
+      ws.onmessage({ data: frame('series_completed', ['cs', 's1']) });
+    });
+    const r = await fetchTvBars('AALR.CA', '1h', { WebSocketImpl: Ws, n: 50 });
+    equal(r.bars.length, 2);
+    equal(r.info.delaySeconds, 900);
+    const w = fakeWs.last;
+    assert(w.sent.some((m) => m.includes('EGX:AALR')), 'الرمز');
+    assert(w.sent.some((m) => m.includes('"create_series"') && m.includes('"60",50')), 'الدقّة والعدد');
+    assert(w.sent.includes('~m~4~m~~h~3'), 'ردّ النبض');
+    equal(w.opts?.headers?.Origin, 'https://www.tradingview.com');
+    assert(w.closed, 'أُغلق الاتصال');
+  });
+  await testAsync('رمز مرفوض = خطأ لا شموع فارغة', async () => {
+    const Ws = fakeWs((ws) => ws.onmessage({ data: frame('symbol_error', ['cs', 'sym_1', 'invalid symbol']) }));
+    let err = null;
+    try {
+      await fetchTvBars('XXXX.CA', '1h', { WebSocketImpl: Ws });
+    } catch (e) {
+      err = e;
+    }
+    assert(err && /رفض المصدر/.test(err.message), 'رسالة الخطأ');
+  });
+  await testAsync('فريم غير مدعوم يُرفض قبل الاتصال', async () => {
+    let err = null;
+    try {
+      await fetchTvBars('AALR.CA', '1d', { WebSocketImpl: fakeWs(() => {}) });
+    } catch (e) {
+      err = e;
+    }
+    assert(err, 'خطأ');
+  });
+  await testAsync('مهلة بلا رد', async () => {
+    let err = null;
+    try {
+      await fetchTvBars('AALR.CA', '1h', { WebSocketImpl: fakeWs(() => {}), timeoutMs: 30 });
+    } catch (e) {
+      err = e;
+    }
+    assert(err && /مهلة/.test(err.message), 'المهلة');
+  });
+});
+
+suite('شموع داخل اليوم — الوصف', () => {
+  const bars = [
+    { time: T, open: 220, high: 226, low: 219, close: 224, volume: 10 },
+    { time: T + 3600, open: 224, high: 227, low: 222, close: 222.91, volume: 5 },
+  ];
+  test('السعر من آخر شمعة والتغيّر مقابل إغلاق الأمس نفسه', () => {
+    // اليومي: 220 بتغيّر +10٪ ⇒ إغلاق الأمس 200
+    const d = intradayData('AALR.CA', '1h', { bars, info: {} }, { name: 'العامة', currency: 'EGP', price: 220, changePercent: 10 });
+    equal(d.meta.price, 222.91);
+    close(d.meta.changePercent, 11.455, 1e-6);
+    equal(d.meta.name, 'العامة');
+    equal(d.meta.resolutionNote, null);
+    equal(d.meta.actualIntervalSeconds, 3600);
+    equal(d.timeframe, '1h');
+  });
+  test('بلا وصف يومي: الاسم من المصدر والعملة جنيه', () => {
+    const d = intradayData('AALR.CA', '4h', { bars, info: { description: 'Land' } });
+    equal(d.meta.name, 'Land');
+    equal(d.meta.currency, 'EGP');
+    equal(d.meta.changePercent, null);
+  });
+});

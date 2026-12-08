@@ -28,6 +28,7 @@ import {
   createCache,
 } from './www/js/provider.js';
 import { fetchEgxSnapshot, appendTodayBar, isEgx, bareSymbol } from './www/js/egxlive.js';
+import { fetchTvBars, intradayData, TV_RES } from './www/js/tvchart.js';
 import { MARKETS, MARKET_INDEX } from './www/js/symbols.js';
 import { isLme, lmeYearUrl, parseWestmetall, mergeRows, lmeSeries, lmeYearsFor } from './www/js/lme.js';
 import { buildEqualWeightIndex, breadthHistory, ANCHOR_TIME } from './www/js/marketindex.js';
@@ -193,6 +194,18 @@ async function getLme(tf) {
   return data;
 }
 
+/** سهم مصري بفريم داخل اليوم: الشموع من مصدرها، والوصف (الاسم والعملة وتغيّر اليوم) من اليومي */
+async function egxIntraday(symbol, tf) {
+  const tv = await fetchTvBars(symbol, tf);
+  let daily = {};
+  try {
+    daily = (await getSeries(symbol, '1d')).meta;
+  } catch {
+    /* بلا وصف يومي: يكفي ما يعطيه المصدر */
+  }
+  return intradayData(symbol, tf, tv, daily);
+}
+
 async function getSeries(symbol, tf) {
   if (isLme(symbol)) return getLme(tf);
   if (String(symbol).toUpperCase() === MARKET_INDEX) {
@@ -205,6 +218,19 @@ async function getSeries(symbol, tf) {
   const key = `c:${symbol}:${tf}`;
   const hit = cache.get(key);
   if (hit) return hit;
+
+  /* المزوّد الأساسي لا يعطي الأسهم المصرية إلا شمعة لكل جلسة حتى في فريم
+   * الساعة، فتُجلب فريمات داخل اليوم من مصدرها الحقيقي. إن تعذّر بقي
+   * المزوّد الأساسي احتياطًا، ومعه تنبيه الدقّة المعتاد. */
+  if (isEgx(symbol) && TV_RES[tf]) {
+    try {
+      const data = await egxIntraday(symbol, tf);
+      cache.set(key, data, conf.ttl);
+      return data;
+    } catch (err) {
+      console.log(`  شموع داخل اليوم تعذّرت لـ ${symbol} ${tf}: ${err.message}`);
+    }
+  }
 
   const data = normalizeChart(await fetchJson(chartUrl(symbol, tf)));
 

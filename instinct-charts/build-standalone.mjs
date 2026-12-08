@@ -132,9 +132,20 @@ export const api = {
   platform: 'web',
 
   async chart(symbol, tf) {
-    const d = get(symbol, tf) || get(symbol, '1d');
-    if (!d) throw new Error('هذه الأداة غير متاحة في النسخة المحزومة');
-    return d;
+    const d = get(symbol, tf);
+    if (d) return d;
+    /* الفريم غير محفوظ في اللقطة (الدقائق مثلًا): يُعرض اليومي مع تنبيه صريح
+     * بدل شموع يومية تحت عنوان «ساعة» أو «15 دقيقة». */
+    const daily = get(symbol, '1d');
+    if (!daily) throw new Error('هذه الأداة غير متاحة في النسخة المحزومة');
+    if (tf === '1d') return daily;
+    return {
+      ...daily,
+      meta: {
+        ...daily.meta,
+        resolutionNote: 'هذا الفريم غير محفوظ في النسخة المحزومة — المعروض شموع يومية. المتاح هنا: ساعة، 4 ساعات، يومي، أسبوعي',
+      },
+    };
   },
 
   async multi(symbol, tfs) {
@@ -275,8 +286,10 @@ for (const s of symbols) {
    * نحو عشرين طفرة، وهي عيّنة تُنتج دلالة هزيلة على كل سهم تقريبًا. */
   await grab(s, '1d', 1100);
   await grab(s, '1wk', 220);
-  // الفريمات الداخلية حقيقية للمعادن فقط
-  if (/=F$/.test(s) || s === 'COPA.L') {
+  /* فريمات داخل اليوم: المعادن من مزوّدها، والأسهم المصرية من بثّ الشارت
+   * (tvchart.js) — كانت تُترك فيعرض فريم الساعة شموعًا يومية. 500 ساعة
+   * ≈ 100 جلسة، و400 شمعة أربع ساعات ≈ 200 جلسة. */
+  if (/=F$/.test(s) || s === 'COPA.L' || /\.CA$/i.test(s)) {
     await grab(s, '1h', 500);
     await grab(s, '4h', 400);
   }
