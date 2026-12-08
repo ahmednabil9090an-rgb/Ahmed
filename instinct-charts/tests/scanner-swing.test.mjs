@@ -127,63 +127,76 @@ suite('«الخطة الأنظف»: فوق متوسط 200 وعائد/مخاطر�
   });
 });
 
-import { pickSwingOpportunities } from '../www/js/scanner.js';
+import { nearTrade, pickNearTrades, NEAR } from '../www/js/scanner.js';
 
+/* سهم بالسعر 100، منطقة الشراء 97–99 (أعلاها تحته بـ 1٪)، وقف 96، الهدف الأول 103–105 */
 const mk = (o) => ({
-  symbol: 'S', name: 'اختبار', currency: 'EGP', direction: 'long', price: 100, entryLow: 94, entryHigh: 96, targetLow: 108, targetHigh: 112,
-  stop: 90, rr: 2.2, inside: false, sessions: 1.5, adtv: 20e6, aboveTrend: true, isClean: true, quality: 70,
-  swing: { fit: true, level: 'yes', label: 'تنفع سوينج', hold: { label: 'أسبوع' } }, ...o,
+  symbol: 'S', name: 'اختبار', currency: 'EGP', direction: 'long', price: 100, entryLow: 97, entryHigh: 99,
+  targetLow: 103, targetHigh: 105, target2: 108, stop: 96, rr: 2, adtv: 20e6, aboveTrend: true, atrPct: 3,
+  hitRate: 0.5, hitSample: 10, swing: { fit: true, level: 'yes', hold: { sessions: 6 } }, ...o,
 });
 
-suite('أفضل فرص السوينج القريبة', () => {
-  test('تستبعد: غير الشراء، وما لا ينفع سوينج، والبعيد، وضعيف السيولة', () => {
-    const rows = [
-      mk({ symbol: 'OK' }),
-      mk({ symbol: 'SELL', direction: 'short' }),
-      mk({ symbol: 'NOFIT', swing: { fit: false, level: 'no' } }),
-      mk({ symbol: 'FAR', sessions: 7 }),
-      mk({ symbol: 'ILLIQ', adtv: 1e6 }),
-    ];
-    equal(pickSwingOpportunities(rows).map((x) => x.row.symbol).join(), 'OK', 'الباقي');
+suite('الفرص القريبة: دخول قريب وهدف يتلمس', () => {
+  test('الدخول عند أعلى المنطقة لو السعر فوقها، والربح والخسارة منه', () => {
+    const x = nearTrade(mk({}));
+    equal(x.entry, 99);
+    equal(x.inside, false);
+    close(x.distPct, 1, 1e-9);
+    equal(x.t1, 103, 'الهدف = بداية مدى الهدف الأول');
+    close(x.gainPct, (103 / 99 - 1) * 100, 1e-9);
+    close(x.lossPct, (1 - 96 / 99) * 100, 1e-9);
+    assert(x.gainPct > 0 && x.lossPct > 0, 'الاثنان موجبان: الإشارة لا تُكتب');
   });
-  test('«النظيفة» تتقدّم على غيرها مهما كان القرب والحكم', () => {
-    const rows = [
-      mk({ symbol: 'PLAIN', isClean: false, rr: 1.0, inside: true, sessions: 0, quality: 100 }),
-      mk({ symbol: 'CLEAN', sessions: 3.5, swing: { fit: true, level: 'caution', label: 'بحذر', hold: { label: 'أسبوعان' } } }),
-    ];
-    const r = pickSwingOpportunities(rows);
-    equal(r[0].row.symbol, 'CLEAN', 'الأولى');
-    equal(r[0].tier, 'clean', 'فئة');
-    equal(r[1].tier, 'plain', 'فئة الثانية');
+  test('السعر داخل المنطقة: الدخول بالسعر الحالي لا منتصفها', () => {
+    const x = nearTrade(mk({ price: 98.5 }));
+    equal(x.inside, true);
+    equal(x.entry, 98.5);
+    equal(x.distPct, 0);
   });
-  test('الحدّ الأقصى عشرة، والترتيب يبدأ من 1', () => {
-    const rows = Array.from({ length: 14 }, (_, i) => mk({ symbol: 'S' + i, quality: i }));
-    const r = pickSwingOpportunities(rows);
-    equal(r.length, 10, 'عشرة');
-    equal(r[0].rank, 1, 'أول');
-    equal(r[9].rank, 10, 'عاشر');
-    assert(r.every((x, i) => i === 0 || r[i - 1].score >= x.score), 'مرتّبة تنازليًا');
+  test('أمر بعيد يُستبعد (مثل منطقة تحت السعر بـ 16٪)', () => {
+    equal(nearTrade(mk({ price: 50.63, entryLow: 39.02, entryHigh: 42.44, stop: 33.87, targetLow: 51.94, targetHigh: 53.54 })), null);
+    equal(nearTrade(mk({ price: 102.1 })), null, 'أعلى المنطقة تحت السعر بأكثر من 3٪');
+    assert(nearTrade(mk({ price: 102 })), 'على بعد 2.9٪ تبقى');
   });
-  test('لا تُملأ القائمة بفرص لا تستوفي الشروط', () => {
-    equal(pickSwingOpportunities([mk({}), mk({ swing: { fit: false, level: 'caution' } })]).length, 1, 'واحدة فقط');
-    equal(pickSwingOpportunities([]).length, 0, 'فارغة');
+  test('يُستبعد: مكسب أقل من الخسارة، ووقف بعيد، وهدف بعيد', () => {
+    equal(nearTrade(mk({ targetLow: 101.5 })), null, 'مكسب 2.5٪ مقابل خسارة 3٪');
+    equal(nearTrade(mk({ stop: 93, targetLow: 106.5, targetHigh: 108 })), null, 'خسارة أكثر من 5٪');
+    equal(nearTrade(mk({ targetLow: 108, targetHigh: 110, target2: 112 })), null, 'هدف أبعد من 8٪');
   });
-  test('السعر داخل المنطقة: أمر معلّق حول منتصفها، وخارجها: أمر عند أعلاها', () => {
-    const a = pickSwingOpportunities([mk({ inside: true, price: 95, sessions: 0 })])[0];
-    equal(a.action.kind, 'inside', 'داخل');
-    close(a.action.price, 95, 0.01, 'منتصف 94–96');
-    const b = pickSwingOpportunities([mk({})])[0];
-    equal(b.action.kind, 'limit', 'معلّق');
-    close(b.action.price, 96, 0.01, 'أعلى المنطقة');
+  test('يُستبعد: سجل ضعيف أو عينة صغيرة، وسيولة ضعيفة، وغير الشراء', () => {
+    equal(nearTrade(mk({ hitRate: 0.3 })), null);
+    equal(nearTrade(mk({ hitSample: 5 })), null);
+    equal(nearTrade(mk({ hitRate: null, hitSample: null })), null);
+    equal(nearTrade(mk({ adtv: 1e6 })), null);
+    equal(nearTrade(mk({ direction: 'short' })), null);
+    assert(nearTrade(mk({ symbol: 'GC=F', currency: 'USD', adtv: 5 })), 'المعادن بلا حدّ سيولة نقدي');
   });
-  test('المخاطرة والمكسب بالنسبة من نقطة الدخول', () => {
-    const x = pickSwingOpportunities([mk({})])[0];
-    close(x.riskPct, ((96 - 90) / 96) * 100, 1e-6, 'مخاطرة حتى الوقف');
-    close(x.rewardPct, ((110 - 96) / 96) * 100, 1e-6, 'مكسب حتى منتصف الهدف');
+  test('يوم أو يومين = الهدف في حدود مدى جلسة ونص، وإلا سوينج', () => {
+    equal(nearTrade(mk({ atrPct: 3 })).kind, 'day', '4٪ ÷ 3٪ = 1.35');
+    equal(nearTrade(mk({ atrPct: 2 })).kind, 'swing', '4٪ ÷ 2٪ = 2');
+    equal(nearTrade(mk({ atrPct: 2, swing: { level: 'no' } })), null, 'سوينج لا ينفع يُستبعد');
+    equal(nearTrade(mk({ atrPct: 3, swing: { level: 'no' } })).kind, 'day', 'حكم السوينج لا يخصّ صفقة اليومين');
   });
-  test('المعادن (غير الجنيه) لا يُطبَّق عليها حدّ السيولة النقدي', () => {
-    const m = mk({ symbol: 'GC=F', currency: 'USD', adtv: 5 });
-    equal(pickSwingOpportunities([m]).length, 1, 'تبقى');
+  test('الهدف الثاني يظهر فقط لو قريب وبعد الأول', () => {
+    equal(nearTrade(mk({})).t2, 108);
+    equal(nearTrade(mk({ target2: 115 })).t2, null, 'أبعد من 12٪');
+    equal(nearTrade(mk({ target2: null })).t2, null);
+  });
+  test('الجدول: قسمان، وفوق متوسط 200 أولًا ثم السجل الأعلى', () => {
+    const t = pickNearTrades([
+      mk({ symbol: 'A', aboveTrend: false, hitRate: 0.9 }),
+      mk({ symbol: 'B', aboveTrend: true, hitRate: 0.4 }),
+      mk({ symbol: 'C', aboveTrend: true, hitRate: 0.6 }),
+      mk({ symbol: 'D', atrPct: 2 }),
+      mk({ symbol: 'FAR', price: 120 }),
+    ]);
+    equal(t.day.map((x) => x.row.symbol).join(), 'C,B,A');
+    equal(t.swing.map((x) => x.row.symbol).join(), 'D');
+    equal(pickNearTrades([]).day.length, 0);
+  });
+  test('الحدود المعلنة', () => {
+    equal(NEAR.maxDistPct, 3);
+    equal(NEAR.minRatio, 1);
   });
 });
 

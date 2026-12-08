@@ -2327,19 +2327,21 @@ body.chart-max .chart-area {
 .inv-rev p { margin: 0; font-size: 11.5px; line-height: 1.9; }
 .inv-verdict { font-size: 10.5px; color: var(--down); font-weight: 600; }
 
-.swp { border: 1px solid var(--line); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--panel); }
-.swp.clean { border-inline-start: 3px solid var(--up); }
-.swp-head { display: flex; align-items: center; gap: 8px; }
-.swp-tier { font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
-.swp-tier.clean { color: var(--up); background: color-mix(in srgb, var(--up) 14%, transparent); }
-.swp-tier.plain { color: var(--muted); background: color-mix(in srgb, var(--text) 8%, transparent); }
-.swp .op { margin: 0; }
-.swp-why { display: flex; flex-wrap: wrap; gap: 4px; }
-.swp-why .chip { font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 10px; padding: 1px 7px; }
-.swp-act { font-size: 11.5px; line-height: 1.8; }
-.swp-risk { font-size: 11px; line-height: 1.8; color: var(--muted); }
-.swp-risk .dn { color: var(--down); }
-.swp-risk .up { color: var(--up); }
+.ntab-title { margin: 12px 0 6px; font-size: 13.5px; }
+.ntab-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.ntab { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.ntab th { font-size: 10px; font-weight: 600; color: var(--muted); text-align: start; padding: 6px 3px; border-bottom: 1px solid var(--line); line-height: 1.3; }
+.ntab td { padding: 7px 2px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+.ntab tbody tr { cursor: pointer; }
+.ntab tbody tr:last-child td { border-bottom: 0; }
+.ntab tbody tr:hover td { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.ntab td.nm { position: sticky; inset-inline-start: 0; background: var(--panel); min-width: 84px; padding-inline-start: 6px; white-space: normal; }
+.ntab td.nm b { display: block; font-size: 12.5px; }
+.ntab td.nm .sub { display: block; font-size: 10px; color: var(--muted); line-height: 1.6; }
+.ntab td.n { font-variant-numeric: tabular-nums; font-weight: 600; }
+.ntab td.in { color: var(--accent, #f59e0b); }
+.ntab td.up { color: var(--up); }
+.ntab td.dn { color: var(--down); }
 .swp-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .swp-prog-txt { font-size: 10.5px; color: var(--muted); }
 

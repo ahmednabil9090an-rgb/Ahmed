@@ -16,7 +16,7 @@ import { analyze } from './ict.js';
 import { findConfluence } from './confluence.js';
 import { analyzeLiquidity, formatActivity, compactNumber } from './liquidity.js';
 import { backtestPlan, proximityLabel, MIN_SAMPLE } from './backtest.js';
-import { scanAll, SORTS, buildRow, pickSwingOpportunities, HISTORY, zoneTrade, roundSmart } from './scanner.js';
+import { scanAll, SORTS, buildRow, pickNearTrades, NEAR, NEAR_HISTORY, sessionsAr, zoneTrade, roundSmart } from './scanner.js';
 import { studyBehavior } from './behavior.js';
 import { liquidityWaves, WAVE_READ, shortAmount } from './waves.js';
 import { isLme, LME_SYMBOL } from './lme.js';
@@ -1112,7 +1112,8 @@ function zoneView() {
     low: roundSmart(t.entryLow),
     high: roundSmart(t.entryHigh),
     inside,
-    entry1: roundSmart(inside ? (t.entryLow + t.entryHigh) / 2 : t.entryHigh),
+    // داخل المنطقة: بالسعر الحالي؛ فوقها: أمر عند أعلاها (انتظار منتصفها كان أسوأ تاريخيًا — NEAR في scanner.js)
+    entry1: roundSmart(Math.min(p.price, t.entryHigh)),
     entry2: conf != null && conf > t.entryHigh && conf < t1 ? roundSmart(conf) : null,
     stop: roundSmart(t.stop),
     rr: t.rr,
@@ -1132,8 +1133,12 @@ function renderAnalysisPanel() {
 
   const grade = $('an-grade');
   const buyable = plan.direction === 'long';
-  grade.textContent = buyable ? 'فرصة شراء' : 'لا شراء الآن';
-  grade.className = 'badge ' + (buyable ? 'bull' : '');
+  /* الدخول البعيد ليس صفقة الآن: أمر على بعد أيام نادرًا ما يتنفّذ (NEAR_HISTORY.farFill) */
+  const idealTop = plan.entries.ideal ? Math.max(plan.entries.ideal.top, plan.entries.ideal.bottom) : null;
+  const farPct = buyable && !state.trade && idealTop != null ? ((plan.price - idealTop) / plan.price) * 100 : null;
+  const far = farPct != null && farPct > NEAR.maxDistPct;
+  grade.textContent = !buyable ? 'لا شراء الآن' : far ? 'انتظار: الدخول بعيد' : 'فرصة شراء';
+  grade.className = 'badge ' + (buyable && !far ? 'bull' : '');
 
   // البرنامج شراء فقط: إن لم تكن البنية صاعدة نقول ذلك بدل اختراع صفقة
   const noteEl = $('an-shortnote');
@@ -1146,7 +1151,7 @@ function renderAnalysisPanel() {
   // ملخص الخطة العامة يسمّي منطقة الارتداد البعيدة؛ إن كان السعر على دعم فالملخص لصفقة الدعم
   $('an-summary').textContent = zs
     ? `السعر واقف الآن على دعم ${zs.low} – ${zs.high}. ` +
-      (zs.inside ? `الدخول بأمر معلّق حول ${zs.entry1}` : `الدخول بأمر معلّق عند ${zs.entry1}`) +
+      (zs.inside ? `الدخول بالسعر الحالي ${zs.entry1}` : `الدخول بأمر معلّق عند ${zs.entry1}`) +
       `، والوقف تحت ${zs.stop}، والهدف الأول ${zs.targets[0].low} – ${zs.targets[0].high}` +
       (zs.targets[1] ? ` ثم ${zs.targets[1].price}` : '') +
       (zs.rr != null ? ` (عائد/مخاطرة ${zs.rr})` : '') +
@@ -1216,7 +1221,7 @@ function renderAnalysisPanel() {
       zv.entry1,
       '#f59e0b',
       zv.inside
-        ? 'السعر داخل المنطقة: أمر معلّق حول منتصفها أفضل تاريخيًا من الشراء بسعر السوق'
+        ? 'السعر داخل المنطقة: الشراء بالسعر الحالي — انتظار منتصفها كان أسوأ تاريخيًا (لا يتنفّذ غالبًا إلا والسهم بيضعف)'
         : 'أمر شراء معلّق عند أعلى المنطقة، يُلغى إن لم يتنفّذ خلال 5 جلسات'
     );
     if (zv.entry2 != null) addLevel('دخول 2 (بعد كسر القمة)', zv.entry2, '#3b82f6', 'بديل: الشراء بعد إغلاق فوق آخر قمة، بالوقف نفسه');
@@ -1241,6 +1246,13 @@ function renderAnalysisPanel() {
         'منطقة الارتداد المثالية للساق الكبرى — صفقة أخرى لا تبدأ إلا بعد ضرب الوقف أعلاه'
       );
   } else {
+  if (far)
+    addLevel(
+      'دخول قريب',
+      'لا يوجد الآن',
+      '#e5484d',
+      `أقرب منطقة شراء تحت السعر بـ ${farPct.toFixed(0)}٪ — أمر بالبعد ده اتنفّذ ${NEAR_HISTORY.farFill}٪ بس من المرات تاريخيًا. استنى السهم يقرب، أو شوف تبويب «سوينج» للفرص القريبة.`
+    );
   if (e.ideal)
     addLevel(
       `منطقة ال${plan.sideWord} المثالية`,
@@ -3632,7 +3644,7 @@ function renderInvestPanel() {
 
 
 /* ------------------------------------------------------------------ */
-/* سوينج: أفضل 10 فرص قريبة من الشراء                                    */
+/* سوينج: جدول الفرص القريبة — يوم أو يومين، وسوينج                       */
 /* ------------------------------------------------------------------ */
 
 const swingTab = { loading: false, rendered: false, progress: null, error: null };
@@ -3670,42 +3682,50 @@ async function loadSwingTab(force = false) {
   }
 }
 
-function swingCard(x) {
-  const r = x.row;
-  const wrap = el('div', 'swp ' + x.tier);
-  const head = el('div', 'swp-head');
-  head.appendChild(el('span', 'inv-rank', String(x.rank)));
-  head.appendChild(
-    el('span', 'swp-tier ' + x.tier, x.tier === 'clean' ? '✓ نظيفة تاريخيًا' : 'عادية — الأضعف تاريخيًا')
-  );
-  wrap.appendChild(head);
-
-  wrap.appendChild(opportunityRow(r));
-
-  const why = el('div', 'swp-why');
-  x.reasons.forEach((t) => why.appendChild(el('span', 'chip', t)));
-  wrap.appendChild(why);
-
-  const fmtP = (v) => (v == null ? '—' : fmtPrice(v));
-  const act = el('div', 'swp-act');
-  if (x.action.kind === 'inside') {
-    act.innerHTML =
-      `<b>السعر داخل منطقة الدخول.</b> الاختبار التاريخي وجد الشراء بسعر السوق بعد الوصول أضعف من أمر معلّق، ` +
-      `فالأفضل أمر معلّق حول <bdi>${fmtP(x.action.price)}</bdi> بدل الشراء الفوري.`;
-  } else {
-    act.innerHTML =
-      `<b>أمر شراء معلّق عند <bdi>${fmtP(x.action.price)}</bdi></b> (أعلى المنطقة) — ` +
-      `يُلغى إن لم يتنفّذ خلال 5 جلسات.`;
+/** جدول فرص قريبة: سطر لكل سهم، الربح والخسارة في عمودين منفصلين بلا إشارات */
+function nearTable(list, kind) {
+  const wrap = el('div', 'ntab-wrap');
+  const t = document.createElement('table');
+  t.className = 'ntab';
+  const head = ['السهم', 'ادخل عند', 'الوقف', 'هدف 1', 'هدف 2', 'الربح', 'الخسارة', 'وصل لهدفه'];
+  const tr0 = document.createElement('tr');
+  head.forEach((h) => tr0.appendChild(el('th', '', h)));
+  const thead = document.createElement('thead');
+  thead.appendChild(tr0);
+  const tbody = document.createElement('tbody');
+  const num = (v, cls = '') => {
+    const td = el('td', 'n ' + cls);
+    const b = document.createElement('bdi');
+    b.textContent = v == null ? '—' : String(v);
+    td.appendChild(b);
+    return td;
+  };
+  for (const x of list) {
+    const r = x.row;
+    const tr = document.createElement('tr');
+    tr.onclick = () => selectSymbol(r.symbol);
+    const name = el('td', 'nm');
+    name.appendChild(el('b', '', r.name));
+    const sub = el('span', 'sub');
+    const bits = [`الآن ${fmtPrice(r.price)}`, x.inside ? 'جوه منطقة الشراء' : `الدخول أقل بـ ${x.distPct.toFixed(1)}٪`];
+    if (kind === 'swing' && x.hold) bits.push(`عادةً ${sessionsAr(x.hold)}`);
+    if (x.above200) bits.push('فوق متوسط 200 ✓');
+    sub.textContent = bits.join(' · ');
+    name.appendChild(sub);
+    tr.append(
+      name,
+      num(x.inside ? `${fmtPrice(x.entry)} (الآن)` : fmtPrice(x.entry), 'in'),
+      num(fmtPrice(x.stop), 'dn'),
+      num(fmtPrice(x.t1), 'up'),
+      num(x.t2 == null ? null : fmtPrice(x.t2), 'up'),
+      num(x.gainPct.toFixed(1) + '٪', 'up'),
+      num(x.lossPct.toFixed(1) + '٪', 'dn'),
+      num(`${Math.round(x.hit * x.hitSample)} من ${x.hitSample}`)
+    );
+    tbody.appendChild(tr);
   }
-  wrap.appendChild(act);
-
-  const risk = el('div', 'swp-risk');
-  const rk = x.riskPct == null ? '—' : x.riskPct.toFixed(1) + '٪';
-  const rw = x.rewardPct == null ? '—' : x.rewardPct.toFixed(1) + '٪';
-  risk.innerHTML =
-    `الوقف <bdi>${fmtP(r.stop)}</bdi> يعني خسارة <b class="dn">${rk}</b> ` +
-    `مقابل مكسب <b class="up">${rw}</b> عند الهدف. الوقف إلزامي — لا تدخل بدونه.`;
-  wrap.appendChild(risk);
+  t.append(thead, tbody);
+  wrap.appendChild(t);
   return wrap;
 }
 
@@ -3718,25 +3738,29 @@ function renderSwingTab() {
   wx.id = 'weather-swing';
   box.appendChild(wx);
   renderWeather(wx, { compact: true });
-  box.appendChild(el('h4', 'inv-title', '🎯 أفضل 10 فرص سوينج قريبة من الشراء'));
+  box.appendChild(el('h4', 'inv-title', '🎯 الفرص القريبة: يوم أو يومين، وسوينج'));
 
   const note = el('div', 'inv-note');
   note.appendChild(
     el(
       'p',
       '',
-      'فرص تنفع سوينج أسبوع–أسبوعين، والسعر فيها داخل منطقة الدخول أو على بُعد أربع جلسات منها. الفحص على الإطار اليومي ويُحسب من أحدث سعر محفوظ عندك.'
+      `أرقام قريبة بس: الدخول عند أعلى منطقة الشراء (أو بالسعر الحالي لو السهم جواها) وعلى بعد ${NEAR.maxDistPct}٪ تحت السعر على الأكثر، ` +
+        `والهدف أول رقم في منطقة الهدف الأول، ومكسبه أكبر من خسارة الوقف، وأقل من ${NEAR.maxGainPct}٪. ` +
+        `«يوم أو يومين» = الهدف في حدود مدى جلسة ونص من حركة السهم المعتادة. والسهم لازم يكون وصل لهدفه في أكتر من تلت خططه اللي فاتت. ` +
+        'بيتحسب من آخر إغلاق، فبيتحدّث لوحده كل يوم بعد الجلسة.'
     )
   );
+  const H = NEAR_HISTORY;
   note.appendChild(
     el(
       'p',
       '',
-      `صراحةً: اختبرنا الماسح رجعيًا على نحو ${HISTORY.trades.toLocaleString('en')} صفقة محاكاة فكان متوسط كل الخطط خاسرًا قليلًا ` +
-        `(${HISTORY.all.r} من المخاطرة للصفقة)، وفئة «النظيفة» فقط وصلت إلى التعادل تقريبًا. فالترتيب هنا يقدّم الأقل سوءًا تاريخيًا، وليس إشارة ربح مضمون.`
+      `صراحةً: جرّبنا القاعدة دي على صفقات من ${H.since}: الهدف الأول اتلمس في ${H.all.tgt}٪ والوقف ضرب في ${H.all.stop}٪ — يعني قريب من التعادل، مش ربح مضمون. ` +
+        `الأسهم اللي فوق متوسط 200 يوم كانت أحسن (هدف ${H.above200.tgt}٪ مقابل وقف ${H.above200.stop}٪) فبتيجي الأول. ` +
+        `ودخول أعمق من كده مش بيتنفّذ غالبًا: الأوامر البعيدة اتنفّذت ${H.farFill}٪ بس من المرات.`
     )
   );
-  box.appendChild(note);
 
   if (swingTab.loading) {
     const p = swingTab.progress || { done: 0, total: 1 };
@@ -3770,21 +3794,24 @@ function renderSwingTab() {
   bar.appendChild(refresh);
   box.appendChild(bar);
 
-  box.appendChild(el('p', 'inv-foot-note', bankExclusionNote()));
-  const picks = pickSwingOpportunities(rows.filter((r) => recommendable(r.symbol)));
-  if (!picks.length) {
-    box.appendChild(
-      el('div', 'none', 'لا توجد فرصة تنفع سوينج وقريبة من الدخول الآن. هذه إجابة صحيحة لا خلل — انتظر أو افتح تبويب «الفرص» لرؤية الخطط الأبعد.')
-    );
-    return;
-  }
-  if (picks.length < 10) {
-    box.appendChild(el('p', 'inv-foot-note', `لا يوجد إلا ${picks.length} فرصة تستوفي الشروط الآن (لم أملأ القائمة بفرص أضعف).`));
-  }
-  picks.forEach((x) => box.appendChild(swingCard(x)));
+  const picks = pickNearTrades(rows.filter((r) => recommendable(r.symbol)));
+  const section = (title, list, kind, empty) => {
+    box.appendChild(el('h4', 'ntab-title', `${title} (${list.length})`));
+    if (!list.length) box.appendChild(el('div', 'none', empty));
+    else box.appendChild(nearTable(list, kind));
+  };
+  section('⚡ يوم أو يومين', picks.day, 'day', 'مفيش النهارده فرصة يوم أو يومين بأرقام قريبة. دي إجابة صحيحة مش خلل.');
+  section('📈 سوينج', picks.swing, 'swing', 'مفيش النهارده سوينج بدخول قريب وهدف قريب.');
   box.appendChild(
-    el('p', 'inv-foot-note', 'لا تضع في كل الفرص معًا: كل صفقة بمخاطرة محسوبة من «صفقاتي»، ولا تتجاوز خسارتك الإجمالية المتفق عليها.')
+    el(
+      'p',
+      'inv-foot-note',
+      'لو السعر ما نزلش لرقم الدخول متطاردوش. الوقف إلزامي: إغلاق تحته = اخرج. ونص حجمك المعتاد لما السوق ضعيف. اضغط على السهم يفتح الشارت والخطة بنفس الأرقام.'
+    )
   );
+  // الجدول أولًا، وشرح القاعدة ونتيجتها التاريخية بعده
+  box.appendChild(note);
+  box.appendChild(el('p', 'inv-foot-note', bankExclusionNote()));
 }
 
 /* ------------------------------------------------------------------ */

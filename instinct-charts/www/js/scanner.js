@@ -273,6 +273,7 @@ export function buildRow(symbol, name, data, { withBacktest = true, withConfluen
     confidence: plan.confidence,
     distancePct: ((entryMidFinal - plan.price) / plan.price) * 100,
     sessions: plan.atr ? Math.abs(entryMidFinal - plan.price) / plan.atr : null,
+    atrPct: plan.atr && plan.price ? (plan.atr / plan.price) * 100 : null,
     inside: plan.price >= entryLow && plan.price <= entryHigh,
     movePct: ((target.price - entryMidFinal) / entryMidFinal) * 100,
     hitRate: bt && bt.ok && bt.enough && bt.targets[0] ? bt.targets[0].rate : null,
@@ -321,53 +322,84 @@ export async function scanAll(items, getSeries, { tf = '1d', withBacktest = true
 }
 
 /**
- * أفضل فرص السوينج القريبة من الشراء.
+ * الفرص القريبة: دخول قريب وهدف يتلمس — جدول «يوم أو يومين» و«سوينج».
  *
- * المرشَّحة: شراء، وتنفع سوينج (أسبوع–أسبوعان)، والسعر داخل منطقة الدخول أو على بُعد
- * maxSessions جلسات من أعلاها، وسيولة تسمح بالدخول والخروج (للأسهم).
- *
- * الترتيب يتّبع ما أظهره الاختبار الرجعي لا الحدس (tools/validate-scanner.mjs):
- *   • «الأنظف» (فوق متوسط 200 وعائد/مخاطرة ≥ 2) الأقل سوءًا بفارق، فتتقدّم بدرجة كبيرة.
- *   • عائد/مخاطرة أعلى أفضل تاريخيًا، والاتجاه الصاعد أفضل من الهابط.
- *   • الشراء بسعر السوق بعد وصول السعر للمنطقة أضعف من أمر معلّق، فالقرب يُكافَأ قليلًا
- *     والسعر داخل المنطقة لا يُكافأ أكثر من القريب منها.
- * لا شيء من هذا يثبت ربحًا: هو ترتيب لما كان أقلّ سوءًا في التاريخ.
+ * القواعد كلها من محاكاة تاريخية بلا نظر للمستقبل (2018–2026، كل 5 جلسات، أسهم سائلة):
+ *   • الدخول = أعلى منطقة الشراء، أو السعر الحالي إن كان داخلها. الشراء من منتصف المنطقة
+ *     كان أسوأ بوضوح (−0.24R إلى −0.31R مقابل −0.08R إلى −0.12R حين يكون السعر داخلها):
+ *     الأمر الأعمق لا يتنفّذ إلا والسعر يضعف، فيضرب الوقف أكثر.
+ *   • الأمر البعيد نادرًا ما يتنفّذ: أوامر على بعد 1–4 جلسات اتنفّذت 8٪ فقط من المرات.
+ *     فالدخول هنا على بعد 3٪ تحت السعر على الأكثر.
+ *   • الهدف = بداية مدى الهدف الأول (أول رقم يتلمس)، والمكسب حتاه ≥ الخسارة حتى الوقف.
+ *   • «يوم أو يومين» = الهدف في حدود 1.5 من متوسط مدى الجلسة؛ أبعد من ذلك حتى 8٪ = «سوينج».
+ * لا شيء من هذا يثبت ربحًا: النتيجة قريبة من التعادل (انظر NEAR_HISTORY).
  */
-export function pickSwingOpportunities(rows, { limit = 10, maxSessions = 4, minAdtv = 5e6 } = {}) {
-  const near = (r) => r.inside || (r.sessions != null && r.sessions <= maxSessions);
-  const liquid = (r) => r.currency !== 'EGP' || r.adtv == null || r.adtv >= minAdtv;
-  const out = [];
-  for (const r of rows || []) {
-    if (r.direction !== 'long' || !r.swing?.fit || !near(r) || !liquid(r)) continue;
-    const rr = r.rr ?? 0;
-    const nearBonus = r.inside ? 6 : r.sessions <= 2 ? 8 : 5;
-    const score =
-      (r.isClean ? 100 : 0) +
-      (r.swing.level === 'yes' ? 20 : 0) +
-      Math.min(rr, 3) * 8 +
-      (r.aboveTrend === true ? 10 : 0) +
-      nearBonus +
-      (r.quality ?? 0) * 0.1;
+export const NEAR = {
+  maxDistPct: 3, // أعلى منطقة الشراء على بعد 3٪ تحت السعر على الأكثر
+  minRatio: 1, // المكسب حتى بداية الهدف الأول ≥ الخسارة حتى الوقف
+  maxLossPct: 5,
+  maxGainPct: 8,
+  dayReachAtr: 1.5, // هدف في حدود مدى جلسة ونصف = يوم أو يومين
+  maxT2Pct: 12, // الهدف الثاني يُعرض فقط إن كان قريبًا
+  minHit: 0.35, // السهم بلغ هدفه الأول في أكثر من ثلث خططه السابقة
+  minHitSample: 8,
+  minAdtv: 5e6,
+};
 
-    const reasons = [];
-    reasons.push(r.aboveTrend === true ? 'فوق متوسط 200 يوم' : r.aboveTrend === false ? 'تحت متوسط 200 يوم' : 'الاتجاه الطويل غير معروف');
-    reasons.push(`عائد/مخاطرة ${rr.toFixed(2)}`);
-    reasons.push(r.swing.level === 'yes' ? 'تنفع سوينج' : 'تنفع سوينج بحذر');
-    if (r.swing.hold?.label) reasons.push(`المدة المعتادة: ${r.swing.hold.label}`);
+/** نتيجة المحاكاة لهذه القاعدة بالأرقام، تُعرض كما هي (tgt/stop = نسبة الصفقات المنفّذة) */
+export const NEAR_HISTORY = {
+  since: 2018,
+  all: { tgt: 38, stop: 54, r: -0.11 },
+  above200: { tgt: 44, stop: 45, r: 0.05 },
+  farFill: 8,
+};
 
-    const entryTop = Math.max(r.entryLow, r.entryHigh);
-    const entryMid = (r.entryLow + r.entryHigh) / 2;
-    const ref = r.inside ? r.price : entryTop;
-    const riskPct = ref > 0 ? ((ref - r.stop) / ref) * 100 : null;
-    const rewardPct = ref > 0 ? (((r.targetLow + r.targetHigh) / 2 - ref) / ref) * 100 : null;
-    const action = r.inside
-      ? { kind: 'inside', price: roundSmart(entryMid) }
-      : { kind: 'limit', price: roundSmart(entryTop) };
+/** صفقة قريبة لسطر الجدول، أو null إن لم تستوفِ الشروط */
+export function nearTrade(r, o = NEAR) {
+  if (!r || r.direction !== 'long' || !(r.price > 0)) return null;
+  if (r.currency === 'EGP' && !((r.adtv ?? 0) >= o.minAdtv)) return null;
+  const low = Math.min(r.entryLow, r.entryHigh);
+  const top = Math.max(r.entryLow, r.entryHigh);
+  const inside = r.price >= low && r.price <= top;
+  const distPct = ((r.price - top) / r.price) * 100; // موجب = السعر فوق المنطقة
+  if (!inside && distPct > o.maxDistPct) return null;
+  const entry = Math.min(r.price, top);
+  const t1 = r.targetLow;
+  const gainPct = (t1 / entry - 1) * 100;
+  const lossPct = (1 - r.stop / entry) * 100;
+  if (!(lossPct > 0) || !(gainPct >= o.minRatio * lossPct)) return null;
+  if (lossPct > o.maxLossPct || gainPct > o.maxGainPct) return null;
+  if (!(r.hitRate >= o.minHit && r.hitSample >= o.minHitSample)) return null;
+  const reach = r.atrPct > 0 ? gainPct / r.atrPct : null;
+  const kind = reach != null && reach <= o.dayReachAtr ? 'day' : 'swing';
+  if (kind === 'swing' && r.swing?.level === 'no') return null;
+  const t2Pct = r.target2 != null ? (r.target2 / entry - 1) * 100 : null;
+  return {
+    kind,
+    row: r,
+    inside,
+    distPct: Math.max(0, distPct),
+    entry: roundSmart(entry),
+    stop: r.stop,
+    t1,
+    t2: t2Pct != null && t2Pct > gainPct && t2Pct <= o.maxT2Pct ? r.target2 : null,
+    gainPct,
+    lossPct,
+    hit: r.hitRate,
+    hitSample: r.hitSample,
+    above200: r.aboveTrend === true,
+    hold: kind === 'swing' ? r.swing?.hold?.sessions ?? null : null,
+  };
+}
 
-    out.push({ row: r, tier: r.isClean ? 'clean' : 'plain', score, reasons, action, riskPct, rewardPct });
-  }
-  out.sort((a, b) => b.score - a.score || (b.row.quality ?? 0) - (a.row.quality ?? 0));
-  return out.slice(0, limit).map((x, i) => ({ ...x, rank: i + 1 }));
+/** جدول الفرص القريبة: { day, swing }، فوق متوسط 200 أولًا (الأفضل تاريخيًا)، ثم سجل السهم */
+export function pickNearTrades(rows, o = NEAR) {
+  const all = (rows || []).map((r) => nearTrade(r, o)).filter(Boolean);
+  const order = (a, b) => b.above200 - a.above200 || b.hit - a.hit || b.gainPct / b.lossPct - a.gainPct / a.lossPct;
+  return {
+    day: all.filter((x) => x.kind === 'day').sort(order),
+    swing: all.filter((x) => x.kind === 'swing').sort(order),
+  };
 }
 
 export const SORTS = {
