@@ -223,4 +223,12 @@ suite('أرقام واحدة للسهم: قائمة الفرص = لوحة الخ
     assert(zoned > 0, 'لا صفقات دعم في العيّنة');
     assert(withT2 > 0, 'لا هدف ثانٍ في العيّنة');
   });
+  test('الهدف الثاني في كل صف خلف مدى الهدف الأول', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      for (const drift of [0, 0.002, 0.004]) {
+        const r = buildRow('Q' + seed, 'اختبار', series(320, drift, seed), { withBacktest: false });
+        if (r?.target2 != null) assert(r.target2 > r.targetHigh, `seed ${seed}: ${r.target2} ≤ ${r.targetHigh}`);
+      }
+    }
+  });
 });

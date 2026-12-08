@@ -202,7 +202,8 @@ export function buildRow(symbol, name, data, { withBacktest = true, withConfluen
   let entryHigh = Math.max(plan.entries.ideal.bottom, plan.entries.ideal.top);
   let stop = plan.stop;
   let target = plan.targets[0];
-  let target2 = plan.targets[1] || null;
+  // الهدف الثاني خلف مدى الأول لا داخله (أهداف الخطة قد تتجاور فيقع الثاني داخل منطقة الأول)
+  let target2 = plan.targets.slice(1).find((t) => t.price > plan.targets[0].high) || null;
   let rr = plan.rr.ideal;
   const fromZone = !!zt;
   if (zt) ({ entryLow, entryHigh, stop, target, target2, rr } = zt);

@@ -75,7 +75,8 @@ export function barsFromSeries(points) {
     if (!Array.isArray(v) || v.length < 5) continue;
     const [time, open, high, low, close, volume] = v;
     if (![time, open, high, low, close].every(Number.isFinite) || close <= 0) continue;
-    byTime.set(time, { time, open, high, low, close, volume: Number.isFinite(volume) ? volume : 0 });
+    // الحجم المعدَّل بالتجزئة يأتي بكسور: يُقرَّب لأسهم كاملة كبقية مصادر التطبيق
+    byTime.set(time, { time, open, high, low, close, volume: Number.isFinite(volume) ? Math.round(volume) : 0 });
   }
   return [...byTime.values()].sort((a, b) => a.time - b.time);
 }
