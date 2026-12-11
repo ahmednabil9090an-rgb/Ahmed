@@ -195,9 +195,15 @@ await suite('الشموع اليومية الاحتياطية', async () => {
     equal(d.timeframe, '1d');
     equal(d.bars.length, 2);
   });
-  test('بنيان وفالمور في قائمة الأسهم', () => {
+  test('العملة من المصدر — خط الدولار لا يُعرض بالجنيه', () => {
+    equal(dailyData('VLMR.CA', '1d', { bars: daily, info: { currency: 'USD' } }).meta.currency, 'USD');
+    equal(dailyData('BONY.CA', '1d', { bars: daily, info: {} }).meta.currency, 'EGP');
+    equal(intradayData('VLMR.CA', '1h', { bars: daily, info: { currency: 'USD' } }).meta.currency, 'USD');
+  });
+  test('بنيان وفالمور (خط الجنيه) في قائمة الأسهم', () => {
     const all = MARKETS.flatMap((m) => m.items.map((i) => i.symbol));
-    assert(all.includes('BONY.CA') && all.includes('VLMR.CA'), 'موجودان');
+    assert(all.includes('BONY.CA') && all.includes('VLMRA.CA'), 'موجودان');
+    assert(!all.includes('VLMR.CA'), 'لا خط الدولار');
     equal(new Set(all).size, all.length); // بلا تكرار
     equal(describe('bony.ca').ar, 'بنيان للتنمية والتجارة');
   });

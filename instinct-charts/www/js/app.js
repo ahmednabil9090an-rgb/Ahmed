@@ -156,11 +156,16 @@ const state = {
       }
       save('watch:lmeAdded', true);
     }
-    /* بنيان وفالمور أُضيفا بطلب المستخدم: يدخلان المتابعة مرة واحدة، ولو حُذفا لا يعودان. */
-    if (!load('watch:bonyVlmrAdded', false)) {
-      for (const s of ['BONY.CA', 'VLMR.CA']) if (!w.includes(s)) w.push(s);
+    /* بنيان وفالمور أُضيفا بطلب المستخدم: يدخلان المتابعة مرة واحدة، ولو حُذفا لا يعودان.
+     * نسخة سابقة أضافت خط الدولار لفالمور (VLMR.CA) خطأً، فيُستبدل بخط الجنيه. */
+    if (!load('watch:bonyVlmraAdded', false)) {
+      const old = w.indexOf('VLMR.CA');
+      if (old >= 0) w.splice(old, 1);
+      const before = load('watch:bonyVlmrAdded', false);
+      const add = !before ? ['BONY.CA', 'VLMRA.CA'] : old >= 0 ? ['VLMRA.CA'] : [];
+      for (const s of add) if (!w.includes(s)) w.push(s);
       save('watchlist', w);
-      save('watch:bonyVlmrAdded', true);
+      save('watch:bonyVlmraAdded', true);
     }
     return w;
   })(),

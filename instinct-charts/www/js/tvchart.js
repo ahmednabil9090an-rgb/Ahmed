@@ -145,6 +145,8 @@ export function fetchTvBars(symbol, tf, { res = TV_RES[tf], n = TV_BARS[tf] || 1
           info.description = d.description;
           info.timezone = d.timezone;
           info.delaySeconds = d.delay ?? null;
+          // بعض أسهم البورصة المصرية مقوّمة بالدولار (فالمور — المصرية الكويتية سابقًا)
+          info.currency = d.currency_code || null;
         } else if (j.m === 'timescale_update' || j.m === 'du') {
           const s = j.p?.[1]?.s1?.s;
           if (Array.isArray(s)) points.push(...s);
@@ -181,7 +183,7 @@ export function dailyData(symbol, tf, { bars, info = {} }) {
     meta: {
       symbol,
       name: info.description || symbol,
-      currency: 'EGP',
+      currency: info.currency || 'EGP',
       exchange: 'EGX',
       timezone: info.timezone || 'Africa/Cairo',
       price: last.close,
@@ -224,7 +226,7 @@ export function intradayData(symbol, tf, { bars, info = {} }, dailyMeta = {}) {
       ...meta,
       symbol,
       name: meta.name || info.description || symbol,
-      currency: meta.currency || 'EGP',
+      currency: meta.currency || info.currency || 'EGP',
       price: last.close,
       changePercent: prevClose ? (last.close / prevClose - 1) * 100 : (meta.changePercent ?? null),
       intradayFrom: 'TradingView',

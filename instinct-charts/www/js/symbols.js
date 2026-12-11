@@ -158,9 +158,11 @@ export const MARKETS = [
       { symbol: 'MOIL.CA', ar: 'ماريديف لخدمات البترول', en: 'Maridive and Oil Services' },
       { symbol: 'NEDA.CA', ar: 'شمال الصعيد للتنمية الزراعية', en: 'Northern Upper Egypt For Development & Agricultural Production Co.' },
       /* أُضيفا بطلب المستخدم (ليسا في ترتيب السيولة). المزوّد الأساسي لا يعطيهما
-       * سلسلة يومية، فتأتي شموعهما اليومية والأسبوعية والشهرية من المصدر الاحتياطي. */
+       * سلسلة يومية، فتأتي شموعهما اليومية والأسبوعية والشهرية من المصدر الاحتياطي.
+       * فالمور (المصرية الكويتية سابقًا) لها خطّان: VLMR.CA مقوّم بالدولار وشبه بلا
+       * تداول، وVLMRA.CA بالجنيه وهو المتداول فعلًا — فالقائمة على خط الجنيه. */
       { symbol: 'BONY.CA', ar: 'بنيان للتنمية والتجارة', en: 'Bonyan for Development and Trade' },
-      { symbol: 'VLMR.CA', ar: 'فالمور القابضة', en: 'Valmore Holding' },
+      { symbol: 'VLMRA.CA', ar: 'فالمور القابضة — المصرية الكويتية سابقًا', en: 'Valmore Holding (formerly Egypt Kuwait Holding) — EGP line' },
     ],
   },
   {
