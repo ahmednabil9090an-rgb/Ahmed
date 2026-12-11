@@ -1,7 +1,19 @@
 /* اختبارات شموع داخل اليوم للأسهم المصرية (tvchart.js) — بلا شبكة: WebSocket مزيّف */
 
 import { suite, test, testAsync, assert, equal, close } from './harness.mjs';
-import { tvSymbol, frame, parseMessage, barsFromSeries, fetchTvBars, intradayData, TV_RES } from '../www/js/tvchart.js';
+import {
+  tvSymbol,
+  frame,
+  parseMessage,
+  barsFromSeries,
+  fetchTvBars,
+  intradayData,
+  TV_RES,
+  TV_DAILY_RES,
+  fetchTvDaily,
+  dailyData,
+} from '../www/js/tvchart.js';
+import { MARKETS, describe } from '../www/js/symbols.js';
 
 const T = 1796716800; // 8 ديسمبر 2026 08:00 UTC = 10:00 القاهرة
 
@@ -134,5 +146,59 @@ suite('شموع داخل اليوم — الوصف', () => {
     equal(d.meta.name, 'Land');
     equal(d.meta.currency, 'EGP');
     equal(d.meta.changePercent, null);
+  });
+});
+
+/* الاحتياطي اليومي: لأسهم لا يعطيها المزوّد الأساسي سلسلة يومية (بنيان، فالمور) */
+await suite('الشموع اليومية الاحتياطية', async () => {
+  const D = 86400;
+  const daily = [
+    { time: T - D, open: 3.9, high: 4.1, low: 3.85, close: 3.95, volume: 1000 },
+    { time: T, open: 3.95, high: 4.05, low: 3.9, close: 4, volume: 2000 },
+  ];
+  test('دقّات منفصلة عن دقّات داخل اليوم', () => {
+    equal(TV_DAILY_RES['1d'], 'D');
+    equal(TV_DAILY_RES['1wk'], 'W');
+    equal(TV_DAILY_RES['1mo'], 'M');
+    equal(TV_DAILY_RES['1h'], undefined);
+    equal(TV_RES['1d'], undefined); // لا يُوجَّه اليومي لمسار داخل اليوم
+  });
+  await testAsync('يطلب الدقّة اليومية بتاريخ طويل', async () => {
+    const Ws = fakeWs((ws) => {
+      ws.onmessage({ data: frame('symbol_resolved', ['cs', 'sym_1', { description: 'Bonyan', timezone: 'Africa/Cairo', delay: 900 }]) });
+      ws.onmessage({ data: frame('timescale_update', ['cs', { s1: { s: daily.map((b) => ({ v: [b.time, b.open, b.high, b.low, b.close, b.volume] })) } }]) });
+      ws.onmessage({ data: frame('series_completed', ['cs', 's1']) });
+    });
+    const r = await fetchTvDaily('BONY.CA', '1d', { WebSocketImpl: Ws });
+    equal(r.bars.length, 2);
+    const w = fakeWs.last;
+    assert(w.sent.some((m) => m.includes('EGX:BONY')), 'الرمز');
+    assert(w.sent.some((m) => m.includes('"create_series"') && m.includes('"D",3000')), 'الدقّة والعدد');
+  });
+  await testAsync('فريم داخل اليوم يُرفض في المسار اليومي', async () => {
+    let err = null;
+    try {
+      await fetchTvDaily('BONY.CA', '1h', { WebSocketImpl: fakeWs(() => {}) });
+    } catch (e) {
+      err = e;
+    }
+    assert(err, 'خطأ');
+  });
+  test('الوصف: السعر والتغيّر من آخر شمعتين، والمصدر مذكور', () => {
+    const d = dailyData('BONY.CA', '1d', { bars: daily, info: { description: 'Bonyan', delaySeconds: 900 } });
+    equal(d.meta.price, 4);
+    equal(d.meta.previousClose, 3.95);
+    close(d.meta.changePercent, ((4 - 3.95) / 3.95) * 100, 1e-9);
+    equal(d.meta.currency, 'EGP');
+    equal(d.meta.dailyFrom, 'TradingView');
+    equal(d.meta.quoteStale, false);
+    equal(d.timeframe, '1d');
+    equal(d.bars.length, 2);
+  });
+  test('بنيان وفالمور في قائمة الأسهم', () => {
+    const all = MARKETS.flatMap((m) => m.items.map((i) => i.symbol));
+    assert(all.includes('BONY.CA') && all.includes('VLMR.CA'), 'موجودان');
+    equal(new Set(all).size, all.length); // بلا تكرار
+    equal(describe('bony.ca').ar, 'بنيان للتنمية والتجارة');
   });
 });

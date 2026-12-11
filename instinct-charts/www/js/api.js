@@ -22,7 +22,7 @@ import {
   createCache,
 } from './provider.js';
 import { fetchEgxSnapshotNative, appendTodayBar, isEgx, bareSymbol } from './egxlive.js';
-import { fetchTvBars, intradayData, TV_RES } from './tvchart.js';
+import { fetchTvBars, intradayData, TV_RES, TV_DAILY_RES, fetchTvDaily, dailyData } from './tvchart.js';
 import { isLme, lmeYearUrl, parseWestmetall, mergeRows, lmeSeries, lmeYearsFor } from './lme.js';
 
 export const isNative = !!(
@@ -165,6 +165,36 @@ async function egxIntradayNative(symbol, tf) {
   }
 }
 
+/* ما عُرف في الجلسة عن كل سهم مصري: هل يعطيه المزوّد الأساسي سلسلة يومية أم
+ * لا — كي لا يُسأل عنه مرّة إضافية مع كل فريم. */
+const primaryDaily = new Map();
+
+/**
+ * على الهاتف: إن لم يعطِ المزوّد الأساسي سلسلة يومية لسهم مصري، تُجلب من مصدر
+ * شموع داخل اليوم بدقّته اليومية. يُرجع null لكل ما عدا ذلك فيكمل المسار
+ * المعتاد. السؤال الأول للمزوّد الأساسي يجري مرّة واحدة لكل سهم في الجلسة.
+ */
+async function egxDailyFallbackNative(symbol, tf) {
+  if (!isEgx(symbol) || !TV_DAILY_RES[tf]) return null;
+  const sym = String(symbol).toUpperCase();
+  if (!primaryDaily.has(sym)) {
+    let ok = false;
+    try {
+      ok = normalizeChart(await getJson(chartUrl(symbol, '1d'), { tries: 1 })).bars.length > 0;
+    } catch {
+      /* المزوّد الأساسي لا يعرف السهم (وإن كان انقطاعًا عابرًا فالمصدر
+       * الاحتياطي يعطي شموعًا حقيقية أيضًا) */
+    }
+    primaryDaily.set(sym, ok);
+  }
+  if (primaryDaily.get(sym)) return null;
+  try {
+    return dailyData(symbol, tf, await fetchTvDaily(symbol, tf));
+  } catch {
+    return null;
+  }
+}
+
 async function webGetJson(url) {
   const res = await fetch(url);
   const data = await res.json().catch(() => ({ error: 'رد غير صالح' }));
@@ -202,6 +232,8 @@ async function series(symbol, tf) {
       data = await lmeNative(tf);
     } else if (isNative && isEgx(symbol) && TV_RES[tf] && (data = await egxIntradayNative(symbol, tf))) {
       /* شموع داخل اليوم الحقيقية للأسهم المصرية — كما يفعل الخادم */
+    } else if (isNative && (data = await egxDailyFallbackNative(symbol, tf))) {
+      /* سهم مصري لا يعطيه المزوّد الأساسي سلسلة يومية — كما يفعل الخادم */
     } else if (isNative) {
       data = normalizeChart(await getJson(chartUrl(symbol, tf)));
 

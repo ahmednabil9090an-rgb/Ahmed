@@ -28,7 +28,7 @@ import {
   createCache,
 } from './www/js/provider.js';
 import { fetchEgxSnapshot, appendTodayBar, isEgx, bareSymbol } from './www/js/egxlive.js';
-import { fetchTvBars, intradayData, TV_RES } from './www/js/tvchart.js';
+import { fetchTvBars, intradayData, TV_RES, TV_DAILY_RES, fetchTvDaily, dailyData } from './www/js/tvchart.js';
 import { MARKETS, MARKET_INDEX } from './www/js/symbols.js';
 import { isLme, lmeYearUrl, parseWestmetall, mergeRows, lmeSeries, lmeYearsFor } from './www/js/lme.js';
 import { buildEqualWeightIndex, breadthHistory, ANCHOR_TIME } from './www/js/marketindex.js';
@@ -232,7 +232,18 @@ async function getSeries(symbol, tf) {
     }
   }
 
-  const data = normalizeChart(await fetchJson(chartUrl(symbol, tf)));
+  let data;
+  try {
+    data = normalizeChart(await fetchJson(chartUrl(symbol, tf)));
+    if (!data.bars.length) throw new Error('سلسلة فارغة من المزوّد الأساسي');
+  } catch (err) {
+    /* سهم مصري لا يعطيه المزوّد الأساسي سلسلة يومية (حديث القيد مثلًا):
+     * تُجلب الشموع اليومية من مصدر داخل اليوم بدقّته اليومية. */
+    if (!(isEgx(symbol) && TV_DAILY_RES[tf])) throw err;
+    const out = dailyData(symbol, tf, await fetchTvDaily(symbol, tf));
+    cache.set(key, out, conf.ttl);
+    return out;
+  }
 
   /* المزوّد الأساسي يتأخّر يومًا على البورصة المصرية، فتُلحق جلسة اليوم
    * من لقطة مكمّلة. تُجلب مرة واحدة للسوق كلّه وتُخزَّن، فمسح مئة سهم

@@ -156,6 +156,12 @@ const state = {
       }
       save('watch:lmeAdded', true);
     }
+    /* بنيان وفالمور أُضيفا بطلب المستخدم: يدخلان المتابعة مرة واحدة، ولو حُذفا لا يعودان. */
+    if (!load('watch:bonyVlmrAdded', false)) {
+      for (const s of ['BONY.CA', 'VLMR.CA']) if (!w.includes(s)) w.push(s);
+      save('watchlist', w);
+      save('watch:bonyVlmrAdded', true);
+    }
     return w;
   })(),
   lastPrice: null,

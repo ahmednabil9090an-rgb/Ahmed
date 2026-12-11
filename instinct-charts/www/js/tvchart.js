@@ -27,6 +27,13 @@ export const TV_RES = { '1m': '1', '5m': '5', '15m': '15', '30m': '30', '1h': '6
 /** عدد الشموع المطلوبة: الساعة ≈ 400 جلسة، والدقائق ما يكفي للرسم والتحليل */
 export const TV_BARS = { '1m': 1500, '5m': 2000, '15m': 2000, '30m': 2000, '1h': 2000, '4h': 800 };
 
+/* الفريمات اليومية فما فوق: احتياط فقط. بعض الأسهم المصرية (الحديثة القيد
+ * خاصةً، مثل بنيان) لا يعطيها المزوّد الأساسي أي سلسلة يومية، فتُجلب من هنا.
+ * منفصلة عن TV_RES عمدًا: TV_RES هو ما يوجّه فريمات داخل اليوم إلى هذا
+ * المصدر دائمًا، أما اليومي فيبقى من المزوّد الأساسي متى توفّر. */
+export const TV_DAILY_RES = { '1d': 'D', '1wk': 'W', '1mo': 'M' };
+const TV_DAILY_BARS = { '1d': 3000, '1wk': 700, '1mo': 200 };
+
 /** رمز السهم المصري بصيغة المصدر: COMI.CA ← EGX:COMI */
 export function tvSymbol(symbol) {
   return 'EGX:' + String(symbol || '').replace(/\.CA$/i, '').toUpperCase();
@@ -87,13 +94,13 @@ export function barsFromSeries(points) {
  * @param {string} symbol  رمز التطبيق، مثل AALR.CA
  * @param {string} tf      فريم من TV_RES
  * @param {object} [o]
+ * @param {string} [o.res]             دقّة المصدر؛ الافتراضي من TV_RES (اليومي عبر fetchTvDaily)
  * @param {number} [o.n]               عدد الشموع
  * @param {number} [o.timeoutMs=15000]
  * @param {Function} [o.WebSocketImpl] للاختبار؛ الافتراضي WebSocket العام
  * @returns {Promise<{ bars: object[], info: { description?: string, timezone?: string, delaySeconds?: number } }>}
  */
-export function fetchTvBars(symbol, tf, { n = TV_BARS[tf] || 1000, timeoutMs = 15000, WebSocketImpl = globalThis.WebSocket } = {}) {
-  const res = TV_RES[tf];
+export function fetchTvBars(symbol, tf, { res = TV_RES[tf], n = TV_BARS[tf] || 1000, timeoutMs = 15000, WebSocketImpl = globalThis.WebSocket } = {}) {
   if (!res) return Promise.reject(new Error(`فريم غير مدعوم: ${tf}`));
   if (typeof WebSocketImpl !== 'function') return Promise.reject(new Error('WebSocket غير متاح في هذه البيئة'));
 
@@ -153,6 +160,50 @@ export function fetchTvBars(symbol, tf, { n = TV_BARS[tf] || 1000, timeoutMs = 1
     ws.onerror = () => finish(new Error('تعذّر الاتصال بمصدر شموع داخل اليوم'));
     ws.onclose = () => finish(new Error('أُغلق الاتصال قبل اكتمال الشموع'));
   });
+}
+
+/** شموع يومية/أسبوعية/شهرية لسهم مصري من المصدر نفسه — الاحتياط حين يخلو المزوّد الأساسي */
+export function fetchTvDaily(symbol, tf, opts = {}) {
+  const res = TV_DAILY_RES[tf];
+  if (!res) return Promise.reject(new Error(`فريم غير مدعوم: ${tf}`));
+  return fetchTvBars(symbol, tf, { n: TV_DAILY_BARS[tf], ...opts, res });
+}
+
+/**
+ * بيانات الفريم اليومي بشكل التطبيق من شموع المصدر، بنفس حقول وصف المزوّد
+ * الأساسي (normalizeChart) كي لا يفرّق باقي التطبيق بين المصدرين.
+ * الافتتاح هنا حقيقي، لا مساوٍ لإغلاق الجلسة السابقة كما في المزوّد الأساسي.
+ */
+export function dailyData(symbol, tf, { bars, info = {} }) {
+  const last = bars[bars.length - 1];
+  const prev = bars[bars.length - 2];
+  return {
+    meta: {
+      symbol,
+      name: info.description || symbol,
+      currency: 'EGP',
+      exchange: 'EGX',
+      timezone: info.timezone || 'Africa/Cairo',
+      price: last.close,
+      changePercent: prev && prev.close ? (last.close / prev.close - 1) * 100 : null,
+      previousClose: prev ? prev.close : null,
+      lastBarTime: last.time,
+      marketTime: last.time,
+      quoteStale: false,
+      repairedBars: 0,
+      adjustments: [],
+      phantomBars: 0,
+      adjustedEvents: 0,
+      syntheticOpen: false,
+      dayHigh: last.high,
+      dayLow: last.low,
+      dailyFrom: 'TradingView',
+      delaySeconds: info.delaySeconds ?? 900,
+      resolutionNote: null,
+    },
+    bars,
+    timeframe: tf,
+  };
 }
 
 /** طول الشمعة بالثواني لكل فريم من فريمات المصدر */

@@ -18,6 +18,9 @@ const MIRROR_KEYS = [
   'bolbol:symbol',
   'bolbol:tf',
   'bolbol:watchlist',
+  // علامات «أُضيف مرة واحدة» — بدونها يعود السهم المحذوف إن مسح النظام التخزين
+  'bolbol:watch:lmeAdded',
+  'bolbol:watch:bonyVlmrAdded',
   'bolbol:alerts',
   'bolbol:indicators',
   'bolbol:layers',
