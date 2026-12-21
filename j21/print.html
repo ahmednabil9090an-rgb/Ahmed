@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>مقترحات فرش وحدة J21 — B3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FFFFFF; --surface:#FAF9F5; --surface2:#F3F1EA;
+  --ink:#15181B; --ink2:#4A525B; --ink3:#767F89; --line:#D3CEC1;
+  --accent:#15635E; --accent-soft:#DAE7E4;
+  --warm:#A3541D; --warm-soft:#F1E0CF;
+  --cool:#3C5080; --cool-soft:#DCE1EE;
+  --zone0:rgba(21,99,94,.075); --zone1:rgba(163,84,29,.075); --zone2:rgba(60,80,128,.075);
+  --disp:"Readex Pro","IBM Plex Sans Arabic",sans-serif;
+  --body:"IBM Plex Sans Arabic",sans-serif;
+  color-scheme:light;
+}
+@page{ size:A4 landscape; margin:9mm 10mm; }
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#fff;color:var(--ink);
+  font-family:var(--body); font-size:7.6pt; line-height:1.55;
+  -webkit-print-color-adjust:exact; print-color-adjust:exact}
+h1,h2,h3,h4{font-family:var(--disp); font-weight:600; margin:0; line-height:1.25}
+b,strong{font-weight:600; color:var(--ink)}
+ul{margin:0; padding-inline-start:3.4mm}
+li{margin-bottom:1.3mm; color:var(--ink2)}
+p{margin:0; color:var(--ink2)}
+
+.page{width:277mm; height:191mm; overflow:hidden; page-break-after:always;
+  break-after:page; display:flex; flex-direction:column}
+.page:last-child{page-break-after:auto; break-after:auto}
+
+/* ترويسة الصفحة */
+.ph{display:flex; align-items:baseline; gap:3mm; border-bottom:.35mm solid var(--line);
+  padding-bottom:1.6mm; margin-bottom:2.6mm; flex:0 0 auto}
+.ph .num{font-family:var(--disp); font-size:6.6pt; color:#fff; background:var(--warm);
+  border-radius:50%; width:5mm; height:5mm; display:flex; align-items:center;
+  justify-content:center; flex:0 0 auto}
+.ph h2{font-size:13pt; letter-spacing:-.01em}
+.ph .sub{color:var(--ink3); font-size:7.2pt; margin-inline-start:auto; text-align:left}
+.tag{font-size:6.6pt; font-weight:600; padding:.5mm 2.2mm; border-radius:3mm; white-space:nowrap}
+.tag.none{background:var(--accent-soft); color:var(--accent)}
+.tag.some{background:var(--warm-soft); color:var(--warm)}
+
+/* صفحة الغلاف */
+.cover{justify-content:center; text-align:center}
+.cover .eyebrow{font-size:8pt; letter-spacing:.18em; color:var(--warm); font-weight:600}
+.cover h1{font-size:30pt; margin:4mm 0 0; letter-spacing:-.02em}
+.cover .lede{max-width:170mm; margin:4mm auto 0; font-size:9.4pt; line-height:1.8; color:var(--ink2)}
+.stats{display:grid; grid-template-columns:repeat(6,1fr); gap:.35mm; background:var(--line);
+  border:.35mm solid var(--line); margin:7mm 0 0; text-align:right}
+.stat{background:var(--surface); padding:2.4mm 3mm}
+.stat b{display:block; font-family:var(--disp); font-size:12pt; line-height:1.2}
+.stat em{display:block; font-style:normal; font-size:7.4pt; color:var(--ink2); margin-top:.6mm}
+.stat span{display:block; font-size:6.6pt; color:var(--ink3)}
+.toc{display:grid; grid-template-columns:repeat(4,1fr); gap:3mm; margin-top:7mm; text-align:right}
+.toc .t{border:.35mm solid var(--line); border-top:.9mm solid var(--accent);
+  background:var(--surface); padding:3mm 3.4mm}
+.toc h4{font-size:9pt; margin-bottom:1.4mm}
+.toc .k{font-family:var(--disp); font-size:6.6pt; color:var(--warm); display:block; margin-bottom:1mm}
+.toc p{font-size:7.2pt}
+
+/* المسقط */
+.planbox{background:var(--surface2); border:.35mm solid var(--line); padding:1.6mm}
+svg.plan{display:block; width:100%; height:auto}
+.legend{display:flex; flex-wrap:wrap; gap:1mm 4mm; font-size:6.4pt; color:var(--ink2);
+  padding:1.4mm .5mm 0; justify-content:center}
+.legend i{display:inline-block; width:3mm; height:2.1mm; border-radius:.6mm;
+  margin-left:1.2mm; vertical-align:0; border:.3mm solid var(--ink3)}
+.lg-route{width:4.4mm!important; height:0!important; border:0!important;
+  border-top:.7mm dashed var(--warm)!important; border-radius:0!important; vertical-align:.6mm!important}
+.lg-glz{width:4.4mm!important; height:0!important; border:0!important;
+  border-top:.7mm solid var(--accent)!important; border-radius:0!important; vertical-align:.6mm!important}
+
+/* صفحة مقترح */
+.p-idea{font-size:8.4pt; color:var(--ink2); margin-bottom:2.4mm; max-width:230mm; flex:0 0 auto}
+.p-main{display:grid; grid-template-columns:181mm 1fr; gap:4.5mm; flex:0 0 auto}
+.side h4, .fcol h4{font-size:7.4pt; letter-spacing:.05em; color:var(--warm);
+  border-bottom:.3mm solid var(--line); padding-bottom:.9mm; margin-bottom:1.8mm}
+.side li{margin-bottom:2.2mm}
+.side li .zt{display:block; color:var(--ink); font-weight:600; margin-bottom:.3mm}
+.p-foot{display:grid; grid-template-columns:repeat(3,1fr); gap:4.5mm; margin-top:3mm;
+  padding-top:2.6mm; border-top:.35mm solid var(--line); flex:1 1 auto}
+.fcol .who{background:var(--surface); border-inline-start:.8mm solid var(--accent);
+  padding:1.8mm 2.4mm; margin-top:2mm}
+.fcol .who b{display:block; color:var(--warm); font-size:6.8pt; letter-spacing:.05em}
+
+/* ملاحظات */
+.notes{display:grid; gap:2.6mm 4mm}
+.n3{grid-template-columns:repeat(3,1fr)}
+.note{border-inline-start:.7mm solid var(--line); padding-inline-start:2.4mm}
+.note h4{font-size:7.8pt; margin-bottom:.8mm}
+.note h4 span{font-family:var(--disp); font-size:6.2pt; color:var(--warm)}
+.note p{font-size:7.2pt}
+.num{font-variant-numeric:tabular-nums}
+
+/* بطاقات */
+.grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:3.4mm}
+.grid3.fill{flex:1 1 auto; grid-auto-rows:1fr}
+.grid3.fill .item{display:flex; flex-direction:column; justify-content:center; padding:4mm 4.4mm}
+.grid3.fill .item h4{font-size:9.4pt; margin-bottom:2.2mm}
+.grid3.fill .item p{font-size:8.4pt; line-height:1.7}
+.closer{margin-top:3.4mm; padding:3mm 4mm; background:var(--surface2);
+  border-inline-start:1mm solid var(--accent); font-size:8.4pt; flex:0 0 auto}
+.grid2{display:grid; grid-template-columns:repeat(2,1fr); gap:3.4mm}
+.grid4{display:grid; grid-template-columns:repeat(4,1fr); gap:3.4mm; margin-top:5mm}
+.q{background:var(--surface); border:.35mm solid var(--line); border-top:.9mm solid var(--warm); padding:3.4mm 3.8mm}
+.q .qq{font-family:var(--disp); font-size:8.6pt; color:var(--ink); font-weight:600; display:block; margin-bottom:1.6mm}
+.q .qa{font-size:8pt}
+.q .qa b{color:var(--accent)}
+.pfill > .grid3, .pfill > .grid2{flex:1 1 auto; grid-auto-rows:1fr}
+.pfill .item{display:flex; flex-direction:column; justify-content:center; padding:4mm 4.4mm}
+.pfill .item h4{font-size:9.4pt; margin-bottom:2mm}
+.pfill .item li{font-size:8.1pt; line-height:1.7; margin-bottom:1.8mm}
+.item{background:var(--surface); border:.35mm solid var(--line); padding:2.8mm 3.2mm}
+.item h4{font-size:8.2pt; margin-bottom:1.4mm}
+.item p, .item li{font-size:7.3pt}
+
+/* جدول */
+table{border-collapse:collapse; width:100%; font-size:8.2pt}
+th,td{text-align:right; padding:3.2mm 2.8mm; border-bottom:.3mm solid var(--line); vertical-align:top}
+thead th{background:var(--surface2); font-weight:600; font-size:7pt; color:var(--ink2)}
+tbody td:first-child{font-weight:600; color:var(--ink); white-space:nowrap}
+tbody tr:nth-child(even){background:var(--surface)}
+.good{color:var(--accent); font-weight:600}
+.mid{color:var(--warm); font-weight:600}
+.foot-note{margin-top:auto; padding-top:3mm; border-top:.35mm solid var(--line);
+  color:var(--ink3); font-size:6.9pt; display:grid; grid-template-columns:1fr 1fr; gap:5mm}
+
+/* ستايل الرسم */
+.room{fill:var(--surface)}
+.zone{stroke:none}
+.zone.z0{fill:var(--zone0)} .zone.z1{fill:var(--zone1)} .zone.z2{fill:var(--zone2)}
+.wall{stroke:var(--ink); stroke-width:17; stroke-linecap:square}
+.glz-bg{stroke:var(--surface); stroke-width:19; stroke-linecap:butt}
+.glz{stroke:var(--accent); stroke-width:6; stroke-linecap:butt}
+.opening{stroke:var(--warm); stroke-width:5; stroke-dasharray:20 13; stroke-linecap:butt}
+.swing{fill:none; stroke:var(--line); stroke-width:3.5}
+.leaf{stroke:var(--ink3); stroke-width:7; stroke-linecap:butt}
+.f{stroke-width:3}
+.f-seat,.f-bed{fill:var(--accent-soft); stroke:var(--accent)}
+.f-tab{fill:var(--warm-soft); stroke:var(--warm)}
+.f-isl{fill:var(--warm-soft); stroke:var(--warm); stroke-width:5}
+.f-sto,.f-cab{fill:var(--surface2); stroke:var(--ink3)}
+.f-app,.f-fix{fill:var(--cool-soft); stroke:var(--cool)}
+.f-rug{fill:none; stroke:var(--ink3); stroke-dasharray:14 10; stroke-width:3}
+.route{fill:none; stroke:var(--warm); stroke-width:7; stroke-dasharray:26 17;
+  stroke-linecap:round; stroke-linejoin:round}
+.route-head{fill:var(--warm)}
+.mk-removed{stroke:var(--warm); stroke-width:17; stroke-dasharray:9 13; stroke-linecap:butt}
+.mk-hatch{stroke:var(--warm); stroke-width:17; stroke-linecap:butt; opacity:.5}
+.mk-partition{stroke:var(--cool); stroke-width:9; stroke-dasharray:30 16; stroke-linecap:butt}
+.room-name{fill:var(--ink3); font-family:var(--body); font-weight:600;
+  paint-order:stroke; stroke:var(--surface); stroke-width:4px; stroke-linejoin:round; stroke-opacity:.9}
+.f-lbl{fill:var(--ink2); font-family:var(--body); font-weight:500;
+  paint-order:stroke; stroke:var(--surface); stroke-width:3px; stroke-linejoin:round; stroke-opacity:.85}
+.scalebar{stroke:var(--ink3); stroke-width:4}
+.scale-lbl{fill:var(--ink3); font-family:var(--body); font-weight:500}
+.northarrow{fill:var(--ink3)}
+</style>
+</head>
+<body>
+
+<!-- ١ — الغلاف -->
+<section class="page cover">
+  <div class="eyebrow">وحدة J21 · عمارة B3 — مراجعة فرش ومقترحات بديلة</div>
+  <h1>٤ مقترحات بديلة لفرش الوحدة</h1>
+  <p class="lede">
+    الأبعاد كلها مرفوعة من ملف الفرش الأصلي بمقياس اتحدد من الأجهزة القياسية في المطبخ
+    ومن البُعد المكتوب في الرسم. تحت ده قراءة نقدية للوضع الحالي، وبعدها أربعة مقترحات
+    مختلفة في <b>الفكرة</b> مش في لون الكنب — كل واحد مرسوم بمقياس ومعاه مسار الحركة،
+    وتحته الشرح والمكسب والتنازل.
+  </p>
+  <div class="stats">
+    <div class="stat"><b>١٠١ م²</b><em>صافي المساحات</em><span>بدون الحوائط والبلكونة</span></div>
+    <div class="stat"><b>٣٫٣٧ × ٩٫٣٠</b><em>الشريط المفتوح</em><span>≈ ٣١ م² ريسبشن + سفرة + معيشة</span></div>
+    <div class="stat"><b>٣</b><em>غرف نوم</em><span>١١٫٣ و ١٢٫٣ و ١٢٫٦ م²</span></div>
+    <div class="stat"><b>٢</b><em>حمام</em><span>٥٫٦ م² و ٤٫٣ م² + حوض لوبي</span></div>
+    <div class="stat"><b>٩٫١ م²</b><em>المطبخ</em><span>٣٫٤٨ × ٢٫٦٢ م</span></div>
+    <div class="stat"><b>٤٫٢ م²</b><em>البلكونة</em><span>مصدر النهار الوحيد للريسبشن</span></div>
+  </div>
+  <div class="toc">
+    <div class="t"><span class="k">مقترح ١ · صفر هدم</span><h4>الضيافة عند المدخل</h4>
+      <p>الضيوف في أول الشقة، السفرة في النص، والمعيشة اليومية تاخد البلكونة والنهار.</p></div>
+    <div class="t"><span class="k">مقترح ٢ · فتحة ٨٠ سم</span><h4>المحور القصير للخدمة</h4>
+      <p>السفرة ملاصقة للمطبخ وفتحة تقديم، المعيشة في النص، وصالون الضيافة عند البلكونة.</p></div>
+    <div class="t"><span class="k">مقترح ٣ · صفر هدم</span><h4>معيشة واحدة + مكتب</h4>
+      <p>مجموعة جلوس واحدة كبيرة بدل طقمين، والمساحة المتوفرة تبقى مكتب ومكتبة.</p></div>
+    <div class="t"><span class="k">مقترح ٤ · هدم محدود</span><h4>المطبخ المفتوح</h4>
+      <p>شيل ٢٫٠٣ م من حائط المطبخ تحت الكمرة الموجودة، وجزيرة ١٩٠×٩٠ بار إفطار.</p></div>
+  </div>
+</section>
+
+<!-- ٢ — الوضع الحالي -->
+<section class="page">
+  <div class="ph"><span class="num">١</span><h2>الوضع الحالي</h2>
+    <span class="sub">الفرش اللي في الملف، مرسوم من تاني بنفس الأبعاد والمواقع — والخط البرتقالي هو مسار الحركة الحقيقي</span></div>
+  <div style="display:grid;grid-template-columns:1fr 60mm;gap:4.5mm">
+    <div>
+      <div class="planbox"><div id="plan-now"></div></div>
+      <div class="legend" id="lg-now"></div>
+    </div>
+    <div class="side">
+      <h4>اللي اتقاس</h4>
+      <ul>
+        <li><span class="zt">الشريط المفتوح</span>عرض ٣٫٣٧ م وطول ٩٫٣٠ م — غرفة واحدة فيها صالون وسفرة وركنة.</li>
+        <li><span class="zt">الحائط الغربي</span>٩ م مصمت تمامًا من غير شباك واحد. البلكونة ٤٫٢ م² هي مصدر النهار الوحيد.</li>
+        <li><span class="zt">باب الشقة</span>بيفتح على ممر ١٫٣٤ × ٣٫٩٠ م بينتهي في ضهر الركنة.</li>
+        <li><span class="zt">فتحة جناح النوم</span>١٫٦٥ م على الحائط الشرقي — البوابة الوحيدة للتلات غرف.</li>
+        <li><span class="zt">باب المطبخ</span>على ممر المدخل، والسفرة على بُعد ٦ م تقريبًا منه.</li>
+        <li><span class="zt">أضيق نقطة في المسار</span>حوالي ٧٥ سم بين كراسي السفرة والحائط الشرقي.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="notes n3" style="margin-top:3mm;padding-top:2.6mm;border-top:.35mm solid var(--line)" id="notes-a"></div>
+</section>
+
+<!-- ٣ — باقي الملاحظات + القواعد -->
+<section class="page">
+  <div class="ph"><span class="num">٢</span><h2>باقي ملاحظات الوضع الحالي، والقواعد المشتركة</h2>
+    <span class="sub">القرار الأساسي اللي اتبنت عليه الأربع مقترحات</span></div>
+  <div class="notes n3" id="notes-b"></div>
+  <h4 style="margin:4.5mm 0 2.4mm;font-size:10pt">القواعد المشتركة بين الأربع مقترحات</h4>
+  <p style="margin-bottom:2.6mm;max-width:230mm">
+    عرض <b>٣٫٣٧ م</b> مش بيسمح بمجموعة جلوس متقابلة <em>و</em> ممر في نفس الوقت
+    (المجموعة المتقابلة محتاجة ٢٫٧٠–٣٫٠٥ م). فالقرار واحد في كل المقترحات:
+  </p>
+  <div class="grid3 fill">
+    <div class="item"><h4>ممر واحد على الحائط الغربي</h4><p>
+      شريط حركة نضيف <b>٨٥–١١٥ سم</b> بطول الشقة من الباب لحد البلكونة، والأثاث كله في الشريط
+      الشرقي (<b>٢٫٣٧ م</b>). المجموعات حرف L على الحائط الشرقي بدل ما تتقابل.</p></div>
+    <div class="item"><h4>كل منطقة ليها بؤرة</h4><p>
+      تلفزيون أو سفرة أو مكتب. أي مجموعة جلوس من غير بؤرة بترجع تبقى «كنب مرصوص».</p></div>
+    <div class="item"><h4>فتحة جناح النوم تفضل فاضية</h4><p>
+      الفتحة <b>١٫٦٥ م</b> على الحائط الشرقي ممنوع يتحط قدامها أي حاجة — دي البوابة الوحيدة لجناح النوم.</p></div>
+    <div class="item"><h4>المدخل يبقى مدخل</h4><p>
+      كونسول <b>٣٥ سم</b> ومرآة وإضاءة جوه ممر المدخل نفسه (بيفضل ممر <b>٩٩ سم</b>)،
+      وتغيير أرضية عند أول الريسبشن بدل أي حائط.</p></div>
+    <div class="item"><h4>البلكونة تتفرش وما تتقفلش</h4><p>
+      كرسيين وطاولة ٦٠ ونباتات. قفلها بالزجاج بيكسب ٤٫٢ م² وبيخسّر الشقة مصدر نهارها الوحيد.</p></div>
+    <div class="item"><h4>تقسيم بالفرش مش بالحوائط</h4><p>
+      سجاد وتغيير أرضية ووحدات منخفضة (أقل من ١١٠ سم) بدل الفواصل العالية، عشان الضوء الجاي
+      من البلكونة يوصل لآخر الشريط.</p></div>
+  </div>
+  <div class="closer">
+    <b>الخلاصة:</b> الأربع مقترحات كلهم بيحترموا القواعد دي بالحرف. الفرق الحقيقي بينهم مش في نوع
+    الكنب ولا لونه — الفرق هو <b>ترتيب المناطق التلاتة</b> جوه الشريط المفتوح (ضيافة / سفرة / معيشة
+    أو مكتب)، و<b>مين فيهم بياخد البلكونة</b>، لأن دي النقطة الوحيدة اللي بيدخل منها نهار للشريط كله.
+  </div>
+</section>
+
+<!-- ٤–٧ — المقترحات -->
+<div id="proposals"></div>
+
+<!-- ٨ — المقارنة -->
+<section class="page">
+  <div class="ph"><span class="num">٧</span><h2>المقارنة</h2>
+    <span class="sub">مش كل مقترح أحسن في كل حاجة — الجدول ده يساعدك تختار</span></div>
+  <table>
+    <thead><tr>
+      <th>المقترح</th><th>راحة الضيوف</th><th>خدمة الأكل</th><th>التلفزيون</th>
+      <th>اللي بياخد البلكونة</th><th>التدخل</th><th>مناسب لمين</th>
+    </tr></thead>
+    <tbody>
+      <tr><td>الحالي</td><td>ضعيف — الضيف بيعدّي على المعيشة والسفرة</td><td>ضعيف — ٦ م من المطبخ</td>
+        <td>مفيش حائط تلفزيون</td><td>الصالون الرسمي (بيتستعمل نادر)</td><td class="good">صفر</td><td>—</td></tr>
+      <tr><td>١ — الضيافة عند المدخل</td><td class="good">ممتاز — الضيف ما يدخلش جوّة</td><td class="mid">متوسط — ٤ م</td>
+        <td class="good">حائط كامل، مشاهدة ٢٫١٠ م</td><td class="good">المعيشة اليومية</td><td class="good">صفر هدم</td>
+        <td>بيت بيستقبل كتير وفيه أولاد</td></tr>
+      <tr><td>٢ — المحور القصير</td><td class="mid">متوسط — الضيف بيعدّي ٨ م</td><td class="good">ممتاز — أقل من ٢ م + فتحة تقديم</td>
+        <td class="good">ركنة + حائط تلفزيون</td><td class="mid">صالون الضيافة</td><td class="mid">فتحة ٨٠ سم في حائط طوب</td>
+        <td>عيلة بتاكل مع بعض كل يوم</td></tr>
+      <tr><td>٣ — معيشة واحدة + مكتب</td><td class="mid">متوسط — مفيش صالون منفصل</td><td class="good">ممتاز — أقل من ٢ م</td>
+        <td class="good">ركنة ٨ مقاعد قدام التلفزيون</td><td class="good">المكتب (أحسن ضوء للشغل)</td><td class="good">صفر هدم</td>
+        <td>أسرة صغيرة أو شغل من البيت</td></tr>
+      <tr><td>٤ — المطبخ المفتوح</td><td class="mid">متوسط — المطبخ مكشوف للداخل</td><td class="good">الأفضل — جزيرة وبار</td>
+        <td class="good">ركنة + حائط تلفزيون</td><td class="good">جلسة هادية</td><td class="mid">هدم ٢٫٠٣ م حائط طوب</td>
+        <td>أسلوب حياة عصري</td></tr>
+    </tbody>
+  </table>
+  <h4 style="margin:6mm 0 0;font-size:10pt">إزاي تختار في سؤال واحد</h4>
+  <div class="grid4">
+    <div class="q"><span class="qq">بتستقبل ضيوف رسميين كتير؟</span>
+      <p class="qa">يبقى <b>مقترح ١</b> — الضيف بيقعد في أول الشقة وما يدخلش على حياة العيلة خالص.</p></div>
+    <div class="q"><span class="qq">بتاكلوا سوا كل يوم؟</span>
+      <p class="qa">يبقى <b>مقترح ٢</b> — السفرة ملاصقة للمطبخ وفتحة تقديم ٨٠ سم، أقل من ٢ م بدل ٦.</p></div>
+    <div class="q"><span class="qq">محتاج ركن شغل أو غرفة رابعة؟</span>
+      <p class="qa">يبقى <b>مقترح ٣</b> — مكتب على البلكونة، وبساتر منزلق بيبقى غرفة تتقفل من غير هدم.</p></div>
+    <div class="q"><span class="qq">عايز إحساس مساحة مفتوحة؟</span>
+      <p class="qa">يبقى <b>مقترح ٤</b> — بشرط مراجعة إنشائية للهدم وشفاط ٨٠٠ م³/س على الأقل.</p></div>
+  </div>
+  <div class="foot-note">
+    <p><b>عن دقة الأبعاد:</b> كل المقاسات مستخرجة من ملف الـ PDF نفسه، بمقياس اتحدد من حاجتين
+      مستقلتين: الأجهزة القياسية في المطبخ (غسالة الأطباق والغسالة ٦٠ × ٦٠ سم) والبُعد المكتوب
+      ١٫٠٠ م. الدقة المتوقعة ±٥ سم — تكفي للمقارنة والقرار، ولازم رفع مقاسات على الطبيعة
+      قبل تفصيل أي نجارة.</p>
+    <p><b>ملاحظة على الرسم الأصلي:</b> بلوكات الأثاث في ملف الفرش مرسومة بمقاس مُصغّر عن الحقيقي
+      (السرير في غرفة ٣ مرسوم حوالي ١٥٠ × ١٢٠ سم، والسفرة ١١٧ × ١٣٩ سم)، فالفراغات في الرسم
+      الأصلي بتبان أوسع من الواقع. كل المقترحات هنا اتعملت على أبعاد الغرف وبأثاث بمقاسات حقيقية.</p>
+  </div>
+</section>
+
+<!-- ٩ — بنود مشتركة -->
+<section class="page pfill">
+  <div class="ph"><span class="num">٨</span><h2>بنود سارية على أي مقترح</h2>
+    <span class="sub">تحسينات مستقلة عن اختيارك للريسبشن — وكلها موجودة في الرسومات</span></div>
+  <div class="grid3" style="margin-bottom:3.4mm">
+    <div class="item"><h4>المطبخ — بنفس مواسير السباكة</h4><ul>
+      <li>الحوض يفضل مكانه على الحائط الشرقي (نفس الصرف)، والبوتاجاز على حائط الجنوب.</li>
+      <li>الثلاجة تتنقل للركن الشمالي الشرقي بدل ما تبقى ملاصقة للباب → <b>مثلث العمل يقل من ٧٫٨ م لـ ٥ م</b> تقريبًا.</li>
+      <li>عمود فرن وميكروويف عند الباب، والغسالة تحت بلاطة الجنوب مش وسط التحضير.</li>
+      <li>بلاطة تحضير متصلة <b>٢٫١٠ م</b> بين الحوض والبوتاجاز، وممر وسط <b>١٫٢٦ م</b>.</li></ul></div>
+    <div class="item"><h4>الحمام الرئيسي (٢٫٢٥ × ٢٫٥٠)</h4><ul>
+      <li>شيل البانيو واعمل شاور <b>١٥٠ × ٩٠</b> بفاصل زجاج — بيخدم ٣ غرف أسرع وبيكسب تخزين.</li>
+      <li>WC معلق بسيفون مخفي = مكسب <b>١٥ سم</b> في العمق وتنظيف أسهل.</li>
+      <li>وحدة حوض <b>١٠٠ سم</b> بأدراج + دولاب مرايا.</li>
+      <li>لو عندك طفل صغير: اعكس القرار — خلي البانيو وشيل الشاور المنفصل.</li></ul></div>
+    <div class="item"><h4>حمام الضيوف (عمق ١٫٢٣ م بس)</h4><ul>
+      <li>شاور في الركن الشرقي بفاصل زجاج بدل ستارة.</li>
+      <li>WC معلق ووحدة حوض <b>١٠٠ سم</b>.</li>
+      <li>دولاب طولي <b>٣٥ سم</b> جنب الباب للفوط والمنظفات.</li>
+      <li><b>حوض اللوبي</b> اللي بره الحمام قرار سليم — زوّد عليه وحدة <b>٦٠ سم</b> ومرآة بإضاءة جانبية.</li></ul></div>
+  </div>
+  <div class="grid2">
+    <div class="item"><h4>الإضاءة — مش رفاهية هنا</h4><ul>
+      <li>٩ م حائط مصمت بلا شبابيك، يعني النهار بيوصل من ناحية واحدة بس.</li>
+      <li>تلات طبقات في كل منطقة: إضاءة سقف غير مباشرة + سبوتات موجهة على الحوائط + أباجورة أو أبليك في كل جلسة.</li>
+      <li><b>٣٠٠٠ كلفن</b> في الجلسات و<b>٤٠٠٠ كلفن</b> في المطبخ والحمامات.</li>
+      <li>مفتاح منفصل لكل منطقة — مينفعش الشريط كله على مفتاح واحد.</li></ul></div>
+    <div class="item"><h4>غرف النوم — القواعد</h4><ul>
+      <li>الممر جنب السرير ما يقلّش عن <b>٧٠ سم</b>، وقدام الدولاب <b>٦٠ سم</b> على الأقل.</li>
+      <li><b>الماستر:</b> الدولاب ينتقل للحائط الغربي فيطلع <b>٣٫٣٠ م</b> بدل ٣٫٠٠، والسرير رأسه على
+        حائط الجنوب، والتلفزيون على حائط الشمال بمسافة مشاهدة <b>٣٫١٥ م</b>.</li>
+      <li><b>غرفة ٣:</b> السريرين يتزحزحوا جنوب شوية عشان يدخل مكتب <b>١٣٠ سم</b> تحت الشباك،
+        والدولاب يبقى قطعة واحدة <b>٢٫٦٥ م</b> بدل قطعتين وتسريحة — الممر بيبقى <b>٨٦ سم</b>.</li>
+      <li><b>غرفة ٢:</b> الدولاب يتمد على حائط الشمال بالكامل، والمكتب يتحط تحت الشباك مش عائم جنب الباب.</li></ul></div>
+  </div>
+</section>
+
+<script src="plan-data.js"></script>
+<script src="plan-draw.js"></script>
+<script>
+const LEGEND = `
+  <span><i style="background:var(--accent-soft);border-color:var(--accent)"></i>جلوس وأسرّة</span>
+  <span><i style="background:var(--warm-soft);border-color:var(--warm)"></i>طاولات</span>
+  <span><i style="background:var(--surface2);border-color:var(--ink3)"></i>دواليب ووحدات</span>
+  <span><i style="background:var(--cool-soft);border-color:var(--cool)"></i>أجهزة وأطقم صحية</span>
+  <span><i class="lg-glz"></i>زجاج وشبابيك</span>
+  <span><i class="lg-route"></i>مسار الحركة</span>`;
+
+const NOTES = [
+  ['المطبخ بعيد عن السفرة','باب المطبخ على ممر المدخل، والسفرة في نص الريسبشن: مسافة نقل الأكل <b>٦ م</b> تقريبًا وبتعدّي على منطقة الجلوس. وحائط المطبخ الشمالي (<b>٢٫٠٣ م</b>) ملاصق للريسبشن ومش مستغَل لا بفتحة تقديم ولا بباب.'],
+  ['مسار الحركة بيخترق الفرش','من الباب لجناح النوم لازم تلف حوالين الركنة وتعدّي بين كراسي السفرة والحائط الشرقي — أضيق نقطة حوالي <b>٧٥ سم</b>، وده قدام الضيوف.'],
+  ['طقمين جلوس في فراغ واحد','صالون كلاسيك + ركنة في شريط مفتوح واحد طوله <b>٩٫٣٠ م</b> من غير أي فاصل. ده مش «صالون وريسبشن»، ده غرفة واحدة فيها طقمين مرصوصين — <b>١٠</b> مقاعد موزعة من غير داعي.'],
+  ['مفيش بؤرة بصرية','لا الصالون ولا الركنة قدامهم حائط تلفزيون ولا أي عنصر مركزي. الركنة بتطبّق على ركن فاضي، والصالون متلمّ حوالين ترابيزة بيضاوية بس.'],
+  ['البلكونة مطفية والضوء مهدور','<b>٤٫٢ م²</b> من غير أي فرش، والكنبة مركونة قدام الزجاج. والأهم: الحائط الغربي للريسبشن بطول <b>٩ م</b> مصمت تمامًا، يعني البلكونة هي مصدر النهار الوحيد للشريط كله.'],
+  ['مفيش مدخل','باب الشقة بيفتح على ممر <b>١٫٣٤ م</b> طوله <b>٣٫٩ م</b>، بينتهي في ظهر الركنة. من غير كونسول ولا مرآة ولا دولاب أحذية ولا ساتر بصري — وأول حاجة تشوفها من الباب هي كل الشقة.'],
+  ['سفرة ٨ كراسي في عرض ٣٫٣٧ م','الطاولة + كرسي كل ناحية ≈ <b>٢٫٤٠ م</b>، فالباقي ممر أقل من متر — وهو نفس الممر الوحيد اللي بيوصل لجناح النوم. والكونسول (<b>١٫٤٧ م</b>) متحط على الحائط الشرقي في عين المرور.'],
+  ['غرفة ٣ من غير مكتب','<b>١١٫٣ م²</b> فيها سريرين ودولابين وتسريحة، والمسافة بين الدولاب والسرير ≈ <b>٧٠ سم</b>. غرفة بسريرين من غير أي مكتب مذاكرة.'],
+  ['غرفة ٢ فيها منطقة ميتة','الدولاب <b>٢ م</b> بس على حائط الشمال، والمكتب عائم على الحائط الغربي ملاصق للباب، ونص الغرفة فاضي بلا وظيفة.'],
+  ['الماستر: كراسي عند الباب','كرسيين وترابيزة مرصوصين في وش الداخل وقدام باب الحمام، والدولاب <b>٣ م</b> على حائط الجنوب بمسافة ضيقة قدام السرير. مفيش تسريحة ولا حائط تلفزيون.'],
+  ['مثلث عمل مفكوك في المطبخ','الثلاجة على حائط، والحوض على حائط تاني، والبوتاجاز على ثالث ≈ <b>٧٫٨ م</b> مشي. والثلاجة ملاصقة للباب، والغسالة واقعة وسط بلاطة التحضير، ووسط المطبخ فاضي <b>٢٫٣ × ١٫٢ م</b>.'],
+  ['حمام واحد بانيو + شاور لـ ٣ غرف','الحمام الرئيسي <b>٥٫٦ م²</b> جامع بانيو <em>و</em> شاور منفصل <em>و</em> WC، وبيخدم التلات غرف من اللوبي. الرفاهية دي بتاكل التخزين وبتعمل اختناق الصبح.']
+];
+const ARD = n => String(n).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const noteHTML = (n, i) =>
+  `<div class="note"><h4><span>${ARD(i + 1)}</span> ${n[0]}</h4><p>${n[1]}</p></div>`;
+document.getElementById('notes-a').innerHTML = NOTES.slice(0, 6).map(noteHTML).join('');
+document.getElementById('notes-b').innerHTML =
+  NOTES.slice(6).map((n, i) => noteHTML(n, i + 6)).join('');
+
+const TEXT = {
+  p1: {
+    tag:['none','صفر هدم'],
+    idea:'اعكس الترتيب الحالي: الضيوف يقعدوا في أول الشقة وما يدخلوش جوّة، والعيلة تاخد أحسن مكان — قدام البلكونة.',
+    zones:[
+      ['جنوب · عند المدخل — صالون ضيافة (٢٫٥٥ م)','كنبة ٣ على حائط المطبخ + كنبة ٢ على الحائط الشرقي حرف L، وترابيزة ١٠٠ × ٦٠. ٥ مقاعد ثابتة + بوفين متحركين. الممر الغربي <b>١٫١٥ م</b> نضيف تمامًا.'],
+      ['وسط — سفرة ٨ كراسي (٢٫٨٥ م)','الطاولة ٩٠ × ١٨٠ محورها شمال-جنوب ومزحزحة ناحية الشرق، ٣ كراسي كل ناحية + كرسي في كل طرف. الممر الغربي <b>٨٥ سم</b>.'],
+      ['شمال · البلكونة — معيشة يومية (٣ م)','وحدة تلفزيون ٣٥ سم على الحائط الغربي وكنبة ٣ على الحائط الشرقي، <b>مسافة المشاهدة ٢٫١٠ م</b> — مظبوطة لشاشة ٥٥ بوصة. فوتيه عند الزجاج.'],
+      ['المدخل','كونسول ٣٥ سم ومرآة جوه ممر المدخل نفسه — بيفضل ممر <b>٩٩ سم</b>.']
+    ],
+    win:['الضيف بيقعد على بعد ٣ م من الباب، وما يشوفش لا جوّه المطبخ ولا ممر النوم ولا تلفزيون العيلة.',
+         'العيلة بتاخد النهار والمنظر بدل ما يروحوا لصالون بيتفتح مرتين في السنة.',
+         'مسار حركة واحد على الغرب ما بيخترقش أي مجموعة.',
+         'غرفة ٣ بقت غرفة أولاد حقيقية: سريرين ٩٠ × ١٩٠ ومكتب ١٣٠ سم تحت الشباك، والممر ٨٦ سم.'],
+    lose:['الصالون مالوش ضوء طبيعي — محتاج تصميم إضاءة صناعية جاد.',
+          'الممر قدام وحدة التلفزيون بيقل لـ ٧٥ سم — مقبول لأنه عبور قصير مش وقفة.',
+          'السفرة ٨ كراسي بتخلي الممر عندها ٨٥ سم بس.'],
+    who:'بيت بيستقبل ضيوف كتير، وفيه أولاد بيستعملوا المعيشة كل يوم.'
+  },
+  p2: {
+    tag:['some','فتحة ٨٠ سم'],
+    idea:'قرّب السفرة من المطبخ لآخر حد، وافتح فتحة تقديم أو باب تاني في حائط المطبخ الشمالي. ده أكبر خلل عملي في الفرش الحالي.',
+    zones:[
+      ['جنوب · جنب المطبخ — سفرة ٦ (٢٫٥٠ م)','الطاولة ١٨٠ × ٩٥ محورها شرق-غرب و٣ كراسي كل ناحية، قابلة للتمديد لـ ٨. الممر الغربي <b>١٫١٥ م</b>.'],
+      ['حائط المطبخ','فتحة تقديم <b>٨٠ سم</b> في الركن الشرقي (أو باب تاني) — الأكل يخرج على الطاولة على طول من غير لفة الممر.'],
+      ['وسط — معيشة وتلفزيون (٣٫٧٠ م)','ركنة حرف L على الحائط الشرقي بتقف عند <b>y = ٦٫٤٠</b> عشان ما تسدّش فتحة جناح النوم، ووحدة تلفزيون على الحائط الغربي بمسافة <b>٢٫١٠ م</b>.'],
+      ['شمال · البلكونة — صالون الضيافة (٢٫٩٥ م)','كنبة ٣ على الحائط الشرقي + كنبة ٢ على الشمال + فوتيه = ٦ مقاعد. أجمل ركن في الشقة، وبيفضل نهاية مسدودة فمحدش بيعدّي عليه.']
+    ],
+    win:['أقصر مسافة بين المطبخ والسفرة ممكنة في الشقة: أقل من <b>٢ م</b> بدل ٦.',
+         'الصالون في نهاية مسدودة = جلسة ضيوف ما حدش بيقطعها، وبإضاءة طبيعية ومنظر.',
+         'الركنة بتدي ٥–٦ مقاعد في نفس المساحة اللي كانت بتدي ٤.',
+         'غرفة ٣ بسرير دورين بتفضي <b>١٫٧ × ١٫٢٥ م</b> منطقة لعب + مكتب مزدوج ١٦٠ سم.'],
+    lose:['الضيف بيعدّي بطول الشقة (٨ م) عشان يوصل الصالون — بس على ممر نضيف مش من وسط الفرش.',
+          'الفتحة محتاجة شغل بنّا ومحارة ورخامة، ومحتاجة شفاط أقوى عشان الريحة.',
+          'السفرة ٦ كراسي بس كوضع يومي.'],
+    who:'عيلة بتاكل سوا كل يوم وبتستقبل ضيوف رسميين على فترات.'
+  },
+  p3: {
+    tag:['none','صفر هدم'],
+    idea:'بطّل ازدواج «صالون + معيشة». مجموعة واحدة كبيرة تخدم الاتنين، والمساحة اللي اتوفرت تتحول لمكتب ومكتبة عند البلكونة — وهي أكتر حاجة ناقصة في الشقة دلوقتي.',
+    zones:[
+      ['جنوب · جنب المطبخ — سفرة ٦','زي مقترح ٢: الطاولة ملاصقة للمطبخ والممر الغربي ١٫١٥ م.'],
+      ['وسط — معيشة واحدة كبيرة (٤٫٢٠ م)','ركنة ٨–٩ مقاعد على الحائط الشرقي بمرجوعة شمالية، تلفزيون على الحائط الغربي، ترابيزة ٧٥ × ١١٠، وفوتيه عند فتحة جناح النوم من غير ما يسدّها.'],
+      ['شمال · البلكونة — مكتب ومكتبة (٢٫٣٠ م)','مكتب ١٦٠ × ٧٠ قدام زجاج البلكونة مباشرة، مكتبة ٣٥ سم على الحائط الشرقي، وفوتيه قراءة. والبلكونة بتبقى امتداد له.'],
+      ['اختياري — ساتر منزلق','ساتر زجاج أو خشب على خط <b>y = ٣٫٦٠</b> بيحوّل المكتب لغرفة رابعة بتتقفل وقت الشغل أو وقت ضيف بيبات.']
+    ],
+    win:['مجموعة واحدة بتستوعب ٩ أفراد مرتاحين، بدل طقمين بـ ١٠ مقاعد مبعترة في شريط واحد.',
+         'مكتب شغل بإضاءة طبيعية مباشرة — ده أحسن ركن في الشقة ومفيش حاجة في الفرش الأصلي بتستعمله.',
+         'التلات غرف بتفضل نوم بالكامل، مش محتاج تضحي بواحدة كمكتب.',
+         'بالساتر المنزلق بتبقى عندك فعليًا غرفة رابعة من غير أي هدم.'],
+    lose:['مفيش صالون ضيافة منفصل — لو بتستقبل ضيوف رسميين كتير، المقترح ده مش ليك.',
+          'المكتب واخد أحسن ضوء بدل المعيشة.',
+          'الركنة الكبيرة قطعة بتتفصّل مخصوص (٢٫٥٠ + ١٫٣٠ م) مش جاهزة من المعرض.'],
+    who:'أسرة صغيرة، أو حد بيشتغل من البيت، أو عايز غرفة رابعة من غير هدم.'
+  },
+  p4: {
+    tag:['some','هدم محدود'],
+    idea:'شيل ٢٫٠٣ م من حائط المطبخ الشمالي (طوب ١٢ سم، تحت الكمرة الموجودة) وخلي المطبخ جزء من الريسبشن، بجزيرة بتشتغل بار إفطار وبلاطة تحضير في نفس الوقت.',
+    zones:[
+      ['الفتح','إزالة <b>٢٫٠٣ م</b> من حائط المطبخ الشمالي بين الريسبشن والمطبخ. الكمرة الخرسانية الموجودة (سقوط ٤٠ سم، مكتوبة في الرسم الأصلي) بتفضل وبتبقى هي الفاصل البصري.'],
+      ['الجزيرة','<b>١٩٠ × ٩٠</b> مكان الحائط تقريبًا، و٣ كراسي بار من ناحية الريسبشن = فطار سريع وقعدة مذاكرة وبلاطة تقديم.'],
+      ['السفرة','ملاصقة للجزيرة من الشمال — ٦ كراسي، والممر الغربي ١٫١٥ م.'],
+      ['وسط وشمال','معيشة بركنة وحائط تلفزيون في النص، وجلسة هادية عند البلكونة.'],
+      ['المطبخ بعد الفتح','الحوض يفضل مكانه على الحائط الشرقي، البوتاجاز على الجنوب، الثلاجة في الركن الشمالي الشرقي. ممر الخدمة بين الجزيرة وبلاطة الجنوب <b>١٫٠٥ م</b>.']
+    ],
+    win:['أكبر مكسب إحساس باتساع في المقترحات الأربعة.',
+         'اللي بيطبخ بيفضل مع الناس، والأولاد تحت العين وهما على البار.',
+         'بار إفطار من غير ما تاخد سنتيمتر زيادة من الريسبشن.',
+         'ضوء شباك المطبخ بيدخل على الريسبشن بدل ما يفضل محبوس.'],
+    lose:['<b>شرط أول:</b> مراجعة الرسومات الإنشائية وموافقة الشركة/اتحاد الملاك قبل أي هدم.',
+          '<b>شرط تاني:</b> الريحة — شفاط <b>٨٠٠ م³/س</b> على الأقل وشفط للخارج، مش فلتر كربون.',
+          'المطبخ بقى في وش الداخل، فترتيبه لازم يفضل مظبوط على طول.',
+          'بلاطة الشمال اللي كانت فيها الثلاجة والغسالتين اتشالت، فالأجهزة اتوزعت على الجنوب والشرق.'],
+    who:'أصحاب بيت بيعيشوا في المطبخ وعايزين إحساس المساحة المفتوحة.'
+  }
+};
+
+const ORDER = ['p1','p2','p3','p4'];
+const host = document.getElementById('proposals');
+const SECN = ['٣','٤','٥','٦'];
+
+ORDER.forEach((k, i) => {
+  const p = PLANS[k], t = TEXT[k];
+  const sec = document.createElement('section');
+  sec.className = 'page';
+  sec.innerHTML = `
+    <div class="ph">
+      <span class="num">${SECN[i]}</span>
+      <h2>${p.title}</h2>
+      <span class="tag ${t.tag[0]}">${t.tag[1]}</span>
+      <span class="sub">مسقط بمقياس — المسافات والأثاث بمقاسات حقيقية</span>
+    </div>
+    <p class="p-idea"><b>الفكرة:</b> ${t.idea}</p>
+    <div class="p-main">
+      <div>
+        <div class="planbox"><div id="pp-${k}"></div></div>
+        <div class="legend">${LEGEND}</div>
+      </div>
+      <div class="side">
+        <h4>التوزيع</h4>
+        <ul>${t.zones.map(z => `<li><span class="zt">${z[0]}</span>${z[1]}</li>`).join('')}</ul>
+      </div>
+    </div>
+    <div class="p-foot">
+      <div class="fcol"><h4>المكسب</h4><ul>${t.win.map(w => `<li>${w}</li>`).join('')}</ul></div>
+      <div class="fcol"><h4>التنازل والشروط</h4><ul>${t.lose.map(w => `<li>${w}</li>`).join('')}</ul></div>
+      <div class="fcol"><h4>الخلاصة</h4>
+        <div class="who"><b>مناسب لمين</b>${t.who}</div>
+        <div class="who" style="border-color:var(--warm)"><b>التدخل المطلوب</b>${t.tag[1]}</div>
+      </div>
+    </div>`;
+  host.appendChild(sec);
+  drawPlan(sec.querySelector('#pp-' + k), p);
+});
+
+document.getElementById('lg-now').innerHTML = LEGEND;
+drawPlan(document.getElementById('plan-now'), PLANS.now);
+</script>
+</body>
+</html>
