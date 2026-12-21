@@ -157,6 +157,22 @@ tbody tr:nth-child(even){background:var(--surface)}
   paint-order:stroke; stroke:var(--surface); stroke-width:4px; stroke-linejoin:round; stroke-opacity:.9}
 .f-lbl{fill:var(--ink2); font-family:var(--body); font-weight:500;
   paint-order:stroke; stroke:var(--surface); stroke-width:3px; stroke-linejoin:round; stroke-opacity:.85}
+.iso{display:block; width:100%; height:auto}
+.iso-lbl{fill:var(--ink2); font-family:var(--body); font-weight:600;
+  paint-order:stroke; stroke:var(--surface); stroke-width:4.5px; stroke-linejoin:round}
+.iso-zone{fill:var(--warm); font-family:var(--body); font-weight:600;
+  paint-order:stroke; stroke:var(--surface); stroke-width:4.5px; stroke-linejoin:round}
+.iso-furn{fill:var(--ink3); font-family:var(--body); font-weight:500;
+  paint-order:stroke; stroke:var(--surface); stroke-width:4px; stroke-linejoin:round}
+.iso2{display:grid; grid-template-columns:1fr 1fr; gap:4.5mm; flex:0 0 auto}
+.icap{font-size:7.4pt; margin:1.6mm 1.5mm 0; color:var(--ink2)}
+.isocell{background:var(--surface2); border:.35mm solid var(--line); padding:1.5mm;
+  display:flex; flex-direction:column}
+.isocell h4{font-size:8.4pt; margin:0 0 1mm; padding:1mm 1.5mm 0}
+.isocell h4 span{font-size:6.8pt; color:var(--warm); font-family:var(--disp)}
+.isocell .iso{height:auto; width:100%}
+.isobig{background:var(--surface2); border:.35mm solid var(--line); padding:2mm}
+.isobig .iso{height:118mm; width:100%}
 .scalebar{stroke:var(--ink3); stroke-width:4}
 .scale-lbl{fill:var(--ink3); font-family:var(--body); font-weight:500}
 .northarrow{fill:var(--ink3)}
@@ -255,9 +271,150 @@ tbody tr:nth-child(even){background:var(--surface)}
 <!-- ٤–٧ — المقترحات -->
 <div id="proposals"></div>
 
-<!-- ٨ — المقارنة -->
+
+<!-- المنظور الثلاثي ١ و٢ -->
 <section class="page">
-  <div class="ph"><span class="num">٧</span><h2>المقارنة</h2>
+  <div class="ph"><span class="num">٧</span><h2>المنظور الثلاثي — مقترح ١ و٢</h2>
+    <span class="sub">الشريط المفتوح بس · الحوائط مقصوصة عند ١٫٠٥ م عشان الفرش يبان من فوق</span></div>
+  <div class="closer" style="margin:0 0 3mm">
+    <b>اقرأ الصور كده:</b> البلكونة في أقصى الشمال (يمين الصورة) وباب الشقة في أقصى الجنوب
+    (شمال الصورة). الحائط الغربي — اللي تحت في الصورة — مصمت <b>٩ م</b> من غير أي شباك،
+    عشان كده التلفزيون دايمًا عليه والممر جنبه. الفرق بين المقترحات ببساطة:
+    <b>مين قاعد عند البلكونة ومين عند المدخل</b>.
+  </div>
+  <div class="iso2">
+    <div class="isocell"><h4><span>مقترح ١</span> الضيافة عند المدخل</h4><div id="i4-p1"></div>
+      <p class="icap">ضيافة عند الباب (جنوب) · سفرة ٨ في النص · معيشة يومية وتلفزيون عند
+        البلكونة. العيلة بتاخد النهار، والضيف ما بيدخلش جوّه.</p></div>
+    <div class="isocell"><h4><span>مقترح ٢</span> المحور القصير للخدمة</h4><div id="i4-p2"></div>
+      <p class="icap">سفرة ٦ ملاصقة للمطبخ (جنوب) · ركنة وتلفزيون في النص · صالون ضيافة عند
+        البلكونة في نهاية مسدودة. أقصر مسافة أكل ممكنة.</p></div>
+  </div>
+  <div class="grid3" style="margin-top:auto">
+    <div class="item"><h4>ألوان الصور</h4><ul>
+      <li><b>أخضر مزرق:</b> كنب وفوتيهات وكراسي وسراير (القماش).</li>
+      <li><b>خشبي:</b> أسطح الترابيزات والسفرة والمكاتب والجزيرة.</li>
+      <li><b>رمادي فاتح:</b> دواليب ووحدات وكونسول ومطبخ.</li>
+      <li><b>أزرق:</b> أجهزة وأطقم صحية. <b>أسود:</b> شاشة التلفزيون.</li></ul></div>
+    <div class="item"><h4>ليه الحوائط واطية؟</h4><p>
+      الحوائط مرسومة بارتفاع <b>١٫٠٥ م</b> بس (والحائط القريب من الكاميرا ٤٠ سم) عشان نقدر
+      نبص جوّه الشقة من فوق. ده أسلوب عرض، مش اقتراح بإن الحوائط تتقص. الأثاث كمان مقصوص
+      عند <b>١٫٢٥ م</b> للسبب نفسه، فالدولاب بيبان أقصر من الحقيقي.</p></div>
+    <div class="item"><h4>الصور دي مقياسها صح</h4><p>
+      كل قطعة مرسومة بمقاسها الحقيقي ومكانها الحقيقي من المسقط — مفيش أي حاجة اتحطت
+      «على الفاضي». فلو حسّيت إن حتة زحمة في الصورة، فهي زحمة في الواقع كمان، والعكس صحيح.</p></div>
+  </div>
+</section>
+
+<!-- المنظور الثلاثي ٣ و٤ -->
+<section class="page">
+  <div class="ph"><span class="num">٨</span><h2>المنظور الثلاثي — مقترح ٣ و٤</h2>
+    <span class="sub">نفس زاوية النظر ونفس المقياس، عشان المقارنة تبقى عادلة</span></div>
+  <div class="iso2">
+    <div class="isocell"><h4><span>مقترح ٣</span> معيشة واحدة + مكتب</h4><div id="i4-p3"></div>
+      <p class="icap">سفرة ٦ جنب المطبخ · ركنة واحدة كبيرة ٨–٩ مقاعد في النص · مكتب ومكتبة عند
+        البلكونة، وبساتر منزلق بيبقى غرفة رابعة.</p></div>
+    <div class="isocell"><h4><span>مقترح ٤</span> المطبخ المفتوح</h4><div id="i4-p4"></div>
+      <p class="icap">حائط المطبخ الشمالي اتشال ٢٫٠٣ م · جزيرة ١٩٠×٩٠ وبار ٣ كراسي · سفرة
+        ملاصقة · معيشة في النص · جلسة هادية عند البلكونة.</p></div>
+  </div>
+  <div class="grid3" style="margin-top:4mm">
+    <div class="item"><h4>مين بياخد البلكونة؟</h4><ul>
+      <li><b>١</b> المعيشة اليومية — العيلة.</li>
+      <li><b>٢</b> صالون الضيافة.</li>
+      <li><b>٣</b> المكتب والمكتبة.</li>
+      <li><b>٤</b> جلسة هادية.</li></ul></div>
+    <div class="item"><h4>مسافة الأكل من المطبخ</h4><ul>
+      <li><b>الحالي</b> ≈ ٦ م وبتعدّي على الجلوس.</li>
+      <li><b>١</b> ≈ ٤ م. <b>٢ و٣</b> أقل من ٢ م.</li>
+      <li><b>٤</b> الجزيرة نفسها بلاطة تقديم.</li></ul></div>
+    <div class="item"><h4>عدد المقاعد</h4><ul>
+      <li><b>١</b> سفرة ٨ + ٥ جلوس ضيافة + ٤ معيشة.</li>
+      <li><b>٢</b> سفرة ٦ + ٦ صالون + ٥ ركنة.</li>
+      <li><b>٣</b> سفرة ٦ + ركنة ٨–٩ مقاعد.</li>
+      <li><b>٤</b> سفرة ٦ + بار ٣ + ركنة ٥.</li></ul></div>
+  </div>
+  <div class="closer" style="margin-top:auto">
+    <b>اللي بيتكرر في الأربعة:</b> ممر واحد نضيف على الحائط الغربي من الباب لحد البلكونة،
+    والأثاث كله في الشريط الشرقي (٢٫٣٧ م)، وفتحة جناح النوم (١٫٦٥ م) بتفضل فاضية في كل الحالات.
+  </div>
+</section>
+
+<!-- التوصية -->
+<section class="page">
+  <div class="ph"><span class="num">٩</span><h2>التوصية — مقترح ١ موزّع على العيلة</h2>
+    <span class="tag none">صفر هدم</span>
+    <span class="sub">العيلة: زوج وزوجة + بنتين وولد = ٥ أفراد، ٣ منهم عيال</span></div>
+  <p class="p-idea"><b>الخلاصة:</b> في بيت فيه تلات عيال، اللي بياخد الشقة هو الاستعمال اليومي
+    مش الضيافة. مقترح ١ هو الوحيد اللي بيدي <b>المعيشة اليومية</b> البلكونة والنهار، وبيخلّي
+    الضيف في أول ٢٫٥٥ م من الشقة من غير ما يدخل على حياة العيلة.</p>
+  <div class="p-main">
+    <div>
+      <div class="planbox"><div id="pp-best"></div></div>
+      <div class="legend" id="lg-best"></div>
+    </div>
+    <div class="side">
+      <h4>ليه ده الأفضل لعيلتكم</h4>
+      <ul>
+        <li><span class="zt">النهار بيروح لمين بيستعمله</span>ده المقترح الوحيد اللي بيدي المعيشة
+          اليومية البلكونة. في التانيين البلكونة بتروح لصالون بيتفتح مرات معدودة (٢)، أو لمكتب (٣)،
+          أو لجلسة هادية (٤) — وده ترف مع ٣ عيال.</li>
+        <li><span class="zt">الضيف ما يدخلش جوّه</span>مع تلات عيال الحياة اليومية مش دايمًا مرتبة.
+          هنا الضيف بيقعد على بعد ٣ م من الباب وما يشوفش لا المعيشة ولا ممر النوم ولا المطبخ.</li>
+        <li><span class="zt">سفرة ٨ مش ٦</span>العيلة ٥ على طول، فسفرة ٦ بتخلص على الآخر من غير
+          هامش. الـ٨ بتدي مكان للجدود أو لضيف من غير ما تجيب كرسي من أوضة.</li>
+        <li><span class="zt">صفر هدم وصفر موافقات</span>ينفّذ على مراحل من غير ما تسيبوا الشقة.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="p-foot">
+    <div class="fcol"><h4>التنازل الوحيد</h4>
+      <p>صالون الضيافة في أول الشقة <b>مالوش ضوء طبيعي</b> (الحائط الغربي مصمت ٩ م).
+        مش عيب قاتل لأنه بيتستعمل بالليل غالبًا، بس محتاج إضاءة مدروسة: سقف غير مباشر +
+        أبليك على الحائط + أباجورة — مش لمبة واحدة في النص.</p></div>
+    <div class="fcol"><h4>ترتيب التنفيذ</h4><ul>
+      <li><b>١.</b> الفرش والتوزيع (صفر هدم): الكنب والسفرة وحائط التلفزيون والمدخل.</li>
+      <li><b>٢.</b> المطبخ بنفس السباكة: نقل التلاجة والأجهزة ← مثلث العمل من ٧٫٨ م لـ ٥ م.</li>
+      <li><b>٣.</b> الحمام الرئيسي: شيل البانيو واعمل شاور ١٥٠×٩٠ — أهم تعديل مع ٣ عيال.</li>
+      <li><b>٤.</b> الإضاءة والكهربا: مفتاح منفصل لكل منطقة.</li></ul></div>
+    <div class="fcol"><h4>لو رأيك غير كده</h4><ul>
+      <li><b>الضيافة أهم؟</b> خد <b>مقترح ٢</b> — سفرة ملاصقة للمطبخ وصالون في نهاية مسدودة
+        عند البلكونة. التنازل: المعيشة اليومية في نص الشقة من غير شباك.</li>
+      <li><b>شغل من البيت؟</b> <b>مقترح ٣</b> بيدي مكتب عند البلكونة وغرفة رابعة بساتر منزلق —
+        بس كل عيل عنده مكتب في أوضته أصلًا.</li></ul></div>
+  </div>
+</section>
+
+<!-- توزيع الغرف -->
+<section class="page">
+  <div class="ph"><span class="num">١٠</span><h2>توزيع الغرف على العيلة — المنظور الثلاثي</h2>
+    <span class="sub">الماستر للأب والأم · غرفة ٢ للبنتين · غرفة ٣ للولد</span></div>
+  <div class="isobig"><div id="ibig"></div></div>
+  <div class="grid3" style="margin-top:3.4mm">
+    <div class="item"><h4>الماستر (١٢٫٦ م²) — الأب والأم</h4><ul>
+      <li>سرير <b>١٨٠×٢٠٠</b> رأسه على حائط الجنوب.</li>
+      <li>دولاب <b>٣٫٣٠ م</b> على الحائط الغربي بدل ٣٫٠٠ على الجنوب.</li>
+      <li>تلفزيون على حائط الشمال بمسافة مشاهدة <b>٣٫١٥ م</b>، وتسريحة في الركن.</li>
+      <li>الكراسي اللي كانت في وش الداخل اتشالت — دي كانت أكبر غلطة في فرش الماستر.</li></ul></div>
+    <div class="item"><h4>غرفة ٢ (١٢٫٣ م²) — البنتين</h4><ul>
+      <li>سريرين <b>٩٠×١٩٠</b> على الحائط الشرقي بكومودينو بينهم.</li>
+      <li><b>مكتب مزدوج ٢٫٥٥ م</b> تحت الشباك — مكان مذاكرة لكل واحدة.</li>
+      <li>دولاب <b>٢٫٢٠ م</b> ورفوف على الحائط الغربي.</li>
+      <li>الممر بين الدولاب والسراير <b>٨٨ سم</b>.</li>
+      <li><b>ليه البنتين هنا؟</b> الغرفة <b>٣٫٥٠ × ٣٫٥٠</b> مربعة وشباكها على ضلع كامل،
+        فبتاخد سريرين ومكتبين من غير زحمة.</li></ul></div>
+    <div class="item"><h4>غرفة ٣ (١١٫٣ م²) — الولد</h4><ul>
+      <li>سرير <b>١٢٠×٢٠٠</b> على الحائط الشرقي.</li>
+      <li>مكتب <b>١٤٠ سم</b> تحت الشباك ورفوف جنبه.</li>
+      <li>دولاب <b>٢٫٦٥ م</b> قطعة واحدة على الحائط الغربي بدل قطعتين وتسريحة.</li>
+      <li>الممر <b>٧٦ سم</b>.</li>
+      <li>الغرفة فيها ركنة دخول بتاكل من الضلع، فأنسب لواحد مش لاتنين.</li></ul></div>
+  </div>
+</section>
+
+<!-- المقارنة -->
+<section class="page">
+  <div class="ph"><span class="num">١١</span><h2>المقارنة</h2>
     <span class="sub">مش كل مقترح أحسن في كل حاجة — الجدول ده يساعدك تختار</span></div>
   <table>
     <thead><tr>
@@ -305,7 +462,7 @@ tbody tr:nth-child(even){background:var(--surface)}
 
 <!-- ٩ — بنود مشتركة -->
 <section class="page pfill">
-  <div class="ph"><span class="num">٨</span><h2>بنود سارية على أي مقترح</h2>
+  <div class="ph"><span class="num">١٢</span><h2>بنود سارية على أي مقترح</h2>
     <span class="sub">تحسينات مستقلة عن اختيارك للريسبشن — وكلها موجودة في الرسومات</span></div>
   <div class="grid3" style="margin-bottom:3.4mm">
     <div class="item"><h4>المطبخ — بنفس مواسير السباكة</h4><ul>
@@ -342,6 +499,7 @@ tbody tr:nth-child(even){background:var(--surface)}
 
 <script src="plan-data.js"></script>
 <script src="plan-draw.js"></script>
+<script src="plan-iso.js"></script>
 <script>
 const LEGEND = `
   <span><i style="background:var(--accent-soft);border-color:var(--accent)"></i>جلوس وأسرّة</span>
@@ -489,6 +647,15 @@ ORDER.forEach((k, i) => {
 
 document.getElementById('lg-now').innerHTML = LEGEND;
 drawPlan(document.getElementById('plan-now'), PLANS.now);
+
+/* ---- المنظور الثلاثي ---- */
+const ISO_REC = { yRange:[-0.45,10.58], xRange:[-0.35,3.56], scale:100, labelSize:26 };
+ORDER.forEach(k => drawIso(document.getElementById('i4-' + k), PLANS[k], ISO_REC));
+
+/* ---- التوصية ---- */
+document.getElementById('lg-best').innerHTML = LEGEND;
+drawPlan(document.getElementById('pp-best'), PLANS.best);
+drawIso(document.getElementById('ibig'), PLANS.best, { scale:62, labelSize:19 });
 </script>
 </body>
 </html>

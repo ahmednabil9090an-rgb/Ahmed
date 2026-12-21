@@ -183,6 +183,15 @@ footer p{max-width:78ch}
   paint-order:stroke; stroke:var(--surface); stroke-width:4px; stroke-linejoin:round; stroke-opacity:.85}
 .f-lbl{fill:var(--ink2); font-family:var(--body); font-weight:500;
   paint-order:stroke; stroke:var(--surface); stroke-width:3px; stroke-linejoin:round; stroke-opacity:.8}
+.iso{display:block; width:100%; height:auto}
+.iso-lbl{fill:var(--ink2); font-family:var(--body); font-weight:600;
+  paint-order:stroke; stroke:var(--surface); stroke-width:4.5px; stroke-linejoin:round}
+.iso-zone{fill:var(--warm); font-family:var(--body); font-weight:600;
+  paint-order:stroke; stroke:var(--surface); stroke-width:4.5px; stroke-linejoin:round}
+.iso-furn{fill:var(--ink3); font-family:var(--body); font-weight:500;
+  paint-order:stroke; stroke:var(--surface); stroke-width:4px; stroke-linejoin:round}
+.iso-wrap{padding:10px 10px 4px; background:var(--surface); border-top:1px solid var(--line)}
+.iso-cap{font-size:12.5px; color:var(--ink3); padding:0 14px 12px; background:var(--surface)}
 .scalebar{stroke:var(--ink3); stroke-width:4}
 .scale-lbl{fill:var(--ink3); font-family:var(--body); font-weight:500}
 .northarrow{fill:var(--ink3)}
@@ -220,6 +229,8 @@ footer p{max-width:78ch}
   <div class="card">
     <div class="plan-wrap"><div id="plan-now"></div></div>
     <div class="legend" id="legend-now"></div>
+    <div class="iso-wrap"><div id="iso-now"></div></div>
+    <div class="iso-cap">نفس الفرش الحالي بالمنظور الثلاثي — الشريط المفتوح من البلكونة (شمال) لحد المدخل.</div>
     <div class="card-body">
       <div class="notes">
         <div class="note"><h4><span>١</span> المطبخ بعيد عن السفرة</h4><p>
@@ -316,8 +327,90 @@ footer p{max-width:78ch}
   <div id="proposals"></div>
 </section>
 
+
 <section>
-  <div class="sec-head"><span class="sec-num">٤</span><h2>المقارنة</h2></div>
+  <div class="sec-head"><span class="sec-num">٤</span><h2>التوصية — ومعاها توزيع الغرف على العيلة</h2></div>
+  <p class="sec-sub">
+    العيلة: <b>زوج وزوجة + بنتين وولد</b> = ٥ أفراد، ٣ منهم عيال. ده بيغيّر الترتيب تمامًا،
+    لأن اللي بياخد الشقة في البيت ده هو <b>الاستعمال اليومي</b> مش الضيافة.
+    التوصية هي <b>مقترح ١</b>، بنفس الريسبشن بالظبط، وبتوزيع غرف مفصّل عليكم.
+  </p>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h3>مقترح ١ — الضيافة عند المدخل، موزّع على العيلة</h3>
+        <p>الضيوف في أول ٢٫٥٥ م من الشقة، السفرة ٨ كراسي في النص، والمعيشة اليومية بتاخد
+           البلكونة والنهار. الماستر للأب والأم، غرفة ٢ للبنتين، غرفة ٣ للولد.</p>
+      </div>
+      <span class="tag none">صفر هدم</span>
+    </div>
+    <div class="plan-wrap"><div id="plan-best"></div></div>
+    <div class="legend" id="legend-best"></div>
+    <div class="iso-wrap"><div id="iso-best"></div></div>
+    <div class="iso-cap">المنظور الثلاثي للشقة كلها بالتوزيع المقترح على العيلة.</div>
+    <div class="card-body">
+      <div class="cols">
+        <div class="col">
+          <h4>ليه ده الأفضل لعيلتكم</h4>
+          <ul>
+            <li><b>النهار بيروح لمين بيستعمله.</b> ده المقترح الوحيد اللي بيدي
+              <b>المعيشة اليومية</b> البلكونة. في المقترحات التانية البلكونة بتروح لصالون
+              بيتفتح مرات معدودة (٢)، أو لمكتب (٣)، أو لجلسة هادية (٤) — وده ترف مع ٣ عيال.</li>
+            <li><b>الضيف ما يدخلش جوّه.</b> مع تلات عيال، الحياة اليومية مش دايمًا مرتبة.
+              هنا الضيف بيقعد على بعد ٣ م من الباب وما يشوفش لا المعيشة ولا ممر النوم ولا المطبخ.</li>
+            <li><b>سفرة ٨ مش ٦.</b> العيلة ٥ على طول، فالسفرة ٦ بتخلص على الآخر من غير هامش.
+              الـ٨ بتدي مكان للجدود أو لضيف من غير ما تجيب كرسي من أوضة.</li>
+            <li><b>صفر هدم وصفر موافقات.</b> ينفّذ على مراحل من غير ما تسيبوا الشقة.</li>
+          </ul>
+        </div>
+        <div class="col">
+          <h4>توزيع الغرف</h4>
+          <ul>
+            <li><b>الماستر (١٢٫٦ م²) — الأب والأم.</b> سرير ١٨٠×٢٠٠، دولاب <b>٣٫٣٠ م</b> على
+              الحائط الغربي، تلفزيون على حائط الشمال بمسافة مشاهدة ٣٫١٥ م، وتسريحة.</li>
+            <li><b>غرفة ٢ (١٢٫٣ م²) — البنتين.</b> سريرين ٩٠×١٩٠ على الحائط الشرقي،
+              <b>مكتب مزدوج ٢٫٥٥ م</b> تحت الشباك، دولاب ٢٫٢٠ م ورفوف على الحائط الغربي.
+              الممر بين الدولاب والسراير <b>٨٨ سم</b>.</li>
+            <li><b>غرفة ٣ (١١٫٣ م²) — الولد.</b> سرير ١٢٠×٢٠٠، مكتب ١٤٠ تحت الشباك،
+              دولاب ٢٫٦٥ م قطعة واحدة ورفوف. الممر <b>٧٦ سم</b>.</li>
+            <li><b>ليه البنتين في غرفة ٢؟</b> لأنها <b>٣٫٥٠ × ٣٫٥٠</b> مربعة وشباكها على ضلع
+              كامل، فبتاخد سريرين ومكتبين من غير زحمة. غرفة ٣ فيها ركنة دخول بتاكل من
+              الضلع، فأنسب لواحد.</li>
+          </ul>
+        </div>
+        <div class="col">
+          <h4>التنازل الوحيد</h4>
+          <p>صالون الضيافة في أول الشقة <b>مالوش ضوء طبيعي</b> (الحائط الغربي مصمت).
+             ده مش عيب قاتل لأنه بيتستعمل بالليل غالبًا، بس محتاج إضاءة صناعية مدروسة:
+             إضاءة سقف غير مباشرة + أبليك على الحائط + أباجورة — مش لمبة واحدة في النص.</p>
+          <h4 style="margin-top:18px">ترتيب التنفيذ</h4>
+          <ul>
+            <li><b>١.</b> الفرش والتوزيع (صفر هدم): الكنب والسفرة وحائط التلفزيون والمدخل.</li>
+            <li><b>٢.</b> المطبخ بنفس السباكة: نقل التلاجة والأجهزة → مثلث العمل من ٧٫٨ م لـ ٥ م.</li>
+            <li><b>٣.</b> الحمام الرئيسي: شيل البانيو واعمل شاور ١٥٠×٩٠ — أهم تعديل مع ٣ عيال.</li>
+            <li><b>٤.</b> الإضاءة والكهربا: مفتاح منفصل لكل منطقة.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rec" style="margin-top:26px">
+    <div class="item"><h4>لو الضيافة أهم من كده</h4><p>
+      خد <b>مقترح ٢</b>: السفرة ملاصقة للمطبخ وفتحة تقديم ٨٠ سم، والصالون عند البلكونة في
+      نهاية مسدودة محدش بيعدّي عليها. التنازل: المعيشة اليومية بتاخد نص الشقة من غير شباك.</p></div>
+    <div class="item"><h4>لو حد بيشتغل من البيت</h4><p>
+      <b>مقترح ٣</b> بيدي مكتب عند البلكونة وبساتر منزلق بيبقى غرفة رابعة. بس مع ٣ عيال
+      كل واحد ليه مكتب في أوضته، فالمكتب المنفصل ترف أكتر منه احتياج.</p></div>
+    <div class="item"><h4>الحمام هو عنق الزجاجة</h4><p>
+      ٣ عيال على حمام واحد. غير الشاور بدل البانيو، خلي <b>حوض اللوبي</b> بوحدة تخزين ومرآة
+      بإضاءة — ده أرخص حل لازدحام الصبح، ومش محتاج أي سباكة جديدة.</p></div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">٥</span><h2>المقارنة</h2></div>
   <p class="sec-sub">جدول سريع يساعدك تختار، مش كل مقترح أحسن في كل حاجة.</p>
   <div class="tbl-scroll">
     <table>
@@ -377,7 +470,7 @@ footer p{max-width:78ch}
 </section>
 
 <section>
-  <div class="sec-head"><span class="sec-num">٥</span><h2>بنود سارية على أي مقترح</h2></div>
+  <div class="sec-head"><span class="sec-num">٦</span><h2>بنود سارية على أي مقترح</h2></div>
   <p class="sec-sub">دي تحسينات مستقلة عن اختيارك للريسبشن، وكلها موجودة في الرسومات فوق.</p>
   <div class="rec">
     <div class="item">
@@ -452,6 +545,7 @@ footer p{max-width:78ch}
 
 <script src="plan-data.js"></script>
 <script src="plan-draw.js"></script>
+<script src="plan-iso.js"></script>
 <script>
 const AR2 = s => String(s).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 
@@ -554,6 +648,10 @@ const TEXT = {
   }
 };
 
+const ISO_REC  = { yRange:[-0.45,10.58], xRange:[-0.35,3.56], scale:100,
+                   labelSize:17, furnLabels:true };
+const ISO_FULL = { scale:62, labelSize:15 };
+
 const ORDER = ['p1','p2','p3','p4'];
 const host = document.getElementById('proposals');
 
@@ -571,6 +669,8 @@ ORDER.forEach(k => {
     </div>
     <div class="plan-wrap"><div id="plan-${k}"></div></div>
     <div class="legend">${LEGEND}</div>
+    <div class="iso-wrap"><div id="iso-${k}"></div></div>
+    <div class="iso-cap">منظور ثلاثي الأبعاد للشريط المفتوح — الحوائط مقصوصة عند ١٫٠٥ م عشان الفرش يبان من فوق.</div>
     <div class="card-body">
       <div class="cols">
         <div class="col">
@@ -591,10 +691,15 @@ ORDER.forEach(k => {
     </div>`;
   host.appendChild(card);
   drawPlan(card.querySelector('#plan-' + k), p);
+  drawIso(card.querySelector('#iso-' + k), p, ISO_REC);
 });
 
 document.getElementById('legend-now').innerHTML = LEGEND;
 drawPlan(document.getElementById('plan-now'), PLANS.now);
+drawIso(document.getElementById('iso-now'), PLANS.now, ISO_REC);
+document.getElementById('legend-best').innerHTML = LEGEND;
+drawPlan(document.getElementById('plan-best'), PLANS.best);
+drawIso(document.getElementById('iso-best'), PLANS.best, ISO_FULL);
 </script>
 </body>
 </html>
