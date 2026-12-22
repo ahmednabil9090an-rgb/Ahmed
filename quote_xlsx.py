@@ -111,7 +111,7 @@ def build(quote, path):
 
     # --- terms -----------------------------------------------------------
     t = tot + 3
-    for i, (lab, val) in enumerate((("Delivery", "Ex Stock"),
+    for i, (lab, val) in enumerate((("Delivery", quote.get("delivery", "Ex Stock")),
                                     ("Payments", "30 Days of PO"),
                                     ("Validity", "3 Days"))):
         _put(ws, f"A{t + i}", lab, RED, LEFT, border=False)
