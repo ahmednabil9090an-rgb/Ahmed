@@ -245,3 +245,21 @@ suite('أرقام واحدة للسهم: قائمة الفرص = لوحة الخ
     }
   });
 });
+
+suite('الدخول المؤكد أقرب كسر حقيقي', () => {
+  test('للشراء: لا يتجاوز قمة الساق الحالية حين تكون فوق السعر، ولا عائد بعد آخر هدف', () => {
+    let seen = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      for (const drift of [0, 0.002, 0.004]) {
+        const d = series(320, drift, seed);
+        const A = analyze(d.bars);
+        const p = buildPlan(d.bars, A, {}, null);
+        if (!p.ok || p.direction !== 'long' || p.entries.confirmed == null) continue;
+        const h = A.impulse?.high?.price;
+        if (h > p.price) { seen++; assert(p.entries.confirmed <= h + p.atr * 0.05 + h * 0.002, `seed ${seed}: التأكيد بعد قمة الساق`); }
+        if (p.targets.length && p.entries.confirmed > p.targets.at(-1).price) equal(p.rr.confirmed, null, 'لا عائد بعد آخر هدف');
+      }
+    }
+    assert(seen > 5, 'حالات كافية');
+  });
+});

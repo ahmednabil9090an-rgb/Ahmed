@@ -75,7 +75,15 @@ async function newsFor(symbol) {
       setTimeout(() => resolve(null), 40000);
     });
     await page.goto(`https://www.mubasher.info/markets/EGX/stocks/${bare}/news`, { waitUntil: 'domcontentloaded', timeout: 40000 }).catch(() => {});
-    const items = await got;
+    // الموقع صار يضمّن أول صفحة أخبار داخل الصفحة نفسها (ng-state) بدل طلب مستقل
+    const embedded = await page.evaluate(() => {
+      try {
+        const st = JSON.parse(document.getElementById('ng-state')?.textContent || '{}');
+        const hit = Object.values(st).map((v) => v?.b?.data?.content).find((c) => Array.isArray(c) && c.some((x) => x?.newsId && x?.publishDate));
+        return hit || null;
+      } catch { return null; }
+    }).catch(() => null);
+    const items = embedded || (await got);
     if (!items) throw new Error('لم يصل ردّ الأخبار');
     return items.filter((x) => !x.stockCodes || x.stockCodes.includes(bare));
   } finally {
@@ -110,5 +118,7 @@ await browser.close();
 const items = {};
 for (const [s, c] of Object.entries(old.items || {})) if (stillRelevant(c)) items[s] = c;
 Object.assign(items, found);
-fs.writeFileSync(OUT, JSON.stringify({ generatedAt: new Date().toISOString(), source: 'مباشر — إعلانات نهاية الحق', items }, null, 1) + '\n');
+// فشل الكل: لا يُجدَّد التاريخ فيبدو الملف مفحوصًا اليوم
+const stamp = ok ? new Date().toISOString() : old.generatedAt || null;
+fs.writeFileSync(OUT, JSON.stringify({ generatedAt: stamp, source: 'مباشر — إعلانات نهاية الحق', items }, null, 1) + '\n');
 console.log(`✓ ${ok} سهمًا فُحص، ${failed} تعذّر · ${Object.keys(items).length} كوبون قادم/حديث → ${path.relative(process.cwd(), OUT)}`);

@@ -224,3 +224,14 @@ suite('صيغة المضاعف المبرَّر تعكس الحساب الفعل
     assert(m.formula.includes('60.0'), 'الرقم المطبوع هو المستعمل');
   });
 });
+
+suite('القوائم القديمة لا يُبنى عليها تقدير', () => {
+  test('أقدم من سنتين: لا قيمة عادلة، مع ذكر السبب', () => {
+    const old = { asOf: 'Dec 2022', fy: [2018, 2019, 2020, 2021].map((y) => fy(y, 200, 1000, 100)) };
+    const r = estimateFairValue(old, 10, market, { now: NOW });
+    equal(r.ok, false, 'مرفوض'); equal(r.stale, true, 'قديم'); assert(r.reason.includes('Dec 2021'), 'السبب بالتاريخ');
+  });
+  test('قوائم حديثة: التقدير يعمل', () => {
+    equal(estimateFairValue(healthy(), 10, market, { now: NOW }).ok, true, 'مقبول');
+  });
+});

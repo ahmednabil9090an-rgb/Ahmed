@@ -75,6 +75,9 @@ function latestFy(rec) {
   return null;
 }
 
+/** أقصى عمر للقوائم يُبنى عليه تقدير */
+export const MAX_AGE_MONTHS = 24;
+
 /** عمر آخر قوائم بالأشهر */
 export function ageMonths(period, now = Date.now()) {
   const m = /^([A-Z][a-z]{2}) (\d{4})$/.exec(period || '');
@@ -94,6 +97,10 @@ export function estimateFairValue(rec, price, market, { now = Date.now() } = {})
   if (!(price > 0)) return { ok: false, reason: 'لا سعر حالي' };
   const L = latestFy(rec);
   if (!L) return { ok: false, reason: 'لا سنة مالية صالحة (ربح وحقوق ملكية وعدد أسهم)' };
+  // قوائم أقدم من سنتين لا تصف الشركة الآن (الحد نفسه في نموذج السوق)
+  const staleMonths = ageMonths(L.p, now);
+  if (staleMonths != null && staleMonths > MAX_AGE_MONTHS)
+    return { ok: false, stale: true, reason: `آخر قوائم كاملة في المصدر قديمة (${L.p}) — القيمة العادلة منها مضلّلة فلا تُعرض` };
 
   const eps = L.ni / L.sh;
   const BV = bookValue(L);
@@ -280,7 +287,7 @@ export function buildMarketModel(stocks, prices, { now = Date.now() } = {}) {
     const L = latestFy(rec);
     if (!L || !(price > 0)) continue;
     const age = ageMonths(L.p, now);
-    if (age != null && age > 24) continue; // قوائم قديمة لا تمثّل السوق الآن
+    if (age != null && age > MAX_AGE_MONTHS) continue; // قوائم قديمة لا تمثّل السوق الآن
     const BV = bookValue(L);
     const bvps = BV.bvps;
     const eps = L.ni / L.sh;

@@ -1,7 +1,301 @@
 {
- "generatedAt": "2026-12-14T18:58:00.486Z",
+ "generatedAt": "2026-12-22T20:26:51.569Z",
  "source": "جريدة حابي — بيانات البورصة المصرية",
  "sessions": [
+  {
+   "date": "2026-12-22",
+   "time": "15:27",
+   "kind": "close",
+   "indices": {
+    "egx30": {
+     "pct": 0.39,
+     "level": 50609
+    },
+    "egx70": {
+     "pct": 1.23
+    },
+    "egx100": {
+     "pct": 0.94
+    }
+   },
+   "value": 5546,
+   "companies": 225,
+   "trades": 130624,
+   "up": 137,
+   "down": 66,
+   "flat": 23,
+   "flows": {
+    "eg": {
+     "total": -89.346,
+     "ind": -68.829,
+     "inst": -20.517,
+     "ok": true,
+     "fixed": false
+    },
+    "ar": {
+     "total": -68.522,
+     "ind": -31.738,
+     "inst": -36.783,
+     "ok": true,
+     "fixed": false
+    },
+    "fr": {
+     "total": 157.868,
+     "ind": null,
+     "inst": null,
+     "ok": false,
+     "inferred": true
+    }
+   },
+   "title": "مؤشر البورصة الرئيسي يصعد 0.39% والسبعيني يرتفع 1.23%",
+   "url": "https://hapijournal.com/2026/12/22/%d9%85%d8%a4%d8%b4%d8%b1-%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d8%a7%d9%84%d8%b1%d8%a6%d9%8a%d8%b3%d9%8a-%d9%8a%d8%b5%d8%b9%d8%af-0-39-%d9%88%d8%a7%d9%84%d8%b3%d8%a8%d8%b9%d9%8a%d9%86%d9%8a/",
+   "source": "حابي"
+  },
+  {
+   "date": "2026-12-22",
+   "time": "11:00",
+   "kind": "morning",
+   "indices": {
+    "egx30": {
+     "pct": 0.09,
+     "level": 50459
+    },
+    "egx70": {
+     "pct": 0.56
+    },
+    "egx100": {
+     "pct": 0.44
+    }
+   },
+   "value": 520.344,
+   "companies": 211,
+   "trades": 13543,
+   "up": 82,
+   "down": 27,
+   "flat": 102,
+   "flows": {
+    "eg": {
+     "total": 27.061,
+     "ind": 10.86,
+     "inst": 16.2,
+     "ok": true,
+     "fixed": false
+    },
+    "fr": {
+     "total": -26.364,
+     "ind": -0.070009,
+     "inst": -26.294,
+     "ok": true,
+     "fixed": false
+    },
+    "ar": {
+     "total": -0.696955,
+     "ind": 1.376,
+     "inst": -2.073,
+     "ok": true,
+     "fixed": false
+    }
+   },
+   "title": "صعود جماعي لمؤشرات البورصة المصرية بالتعاملات الصباحية",
+   "url": "https://hapijournal.com/2026/12/22/%d8%b5%d8%b9%d9%88%d8%af-%d8%ac%d9%85%d8%a7%d8%b9%d9%8a-%d9%84%d9%85%d8%a4%d8%b4%d8%b1%d8%a7%d8%aa-%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d8%a7%d9%84%d9%85%d8%b5%d8%b1%d9%8a%d8%a9-%d8%a8%d8%a7-11/",
+   "source": "حابي"
+  },
+  {
+   "date": "2026-12-21",
+   "time": "15:12",
+   "kind": "close",
+   "indices": {
+    "egx30": {
+     "pct": 0.22,
+     "level": 50414
+    },
+    "egx70": {
+     "pct": -0.25
+    },
+    "egx100": {
+     "pct": -0.16
+    }
+   },
+   "value": 5760,
+   "companies": 226,
+   "trades": 149852,
+   "up": 76,
+   "down": 130,
+   "flat": 21,
+   "flows": {
+    "eg": {
+     "total": 89.235,
+     "ind": 226.85,
+     "inst": -137.614,
+     "ok": true,
+     "fixed": false
+    },
+    "ar": {
+     "total": -80.444,
+     "ind": -35.986,
+     "inst": -44.457,
+     "ok": true,
+     "fixed": false
+    },
+    "fr": {
+     "total": -8.791,
+     "ind": -2.161,
+     "inst": -6.63,
+     "ok": true,
+     "fixed": false
+    }
+   },
+   "title": "مؤشر البورصة الرئيسي يصعد 0.22% والسبعيني ينخفض 0.25%",
+   "url": "https://hapijournal.com/2026/12/21/%d9%85%d8%a4%d8%b4%d8%b1-%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d8%a7%d9%84%d8%b1%d8%a6%d9%8a%d8%b3%d9%8a-%d9%8a%d8%b5%d8%b9%d8%af-0-22-%d9%88%d8%a7%d9%84%d8%b3%d8%a8%d8%b9%d9%8a%d9%86%d9%8a-2/",
+   "source": "حابي"
+  },
+  {
+   "date": "2026-12-21",
+   "time": "10:56",
+   "kind": "morning",
+   "indices": {
+    "egx30": {
+     "pct": 0.1,
+     "level": null
+    },
+    "egx70": {
+     "pct": 0.4
+    },
+    "egx100": {
+     "pct": 0.38
+    }
+   },
+   "value": 717.488,
+   "companies": 212,
+   "trades": 18413,
+   "up": 78,
+   "down": 37,
+   "flat": 97,
+   "flows": {
+    "fr": {
+     "total": 28.515,
+     "ind": 0.618614,
+     "inst": 27.896,
+     "ok": true,
+     "fixed": false
+    },
+    "eg": {
+     "total": -14.587,
+     "ind": 67.669,
+     "inst": -82.256,
+     "ok": true,
+     "fixed": false
+    },
+    "ar": {
+     "total": -13.927,
+     "ind": -13.001,
+     "inst": -0.92664,
+     "ok": true,
+     "fixed": false
+    }
+   },
+   "title": "صعود جماعي لمؤشرات البورصة المصرية بالتعاملات الصباحية",
+   "url": "https://hapijournal.com/2026/12/21/%d8%b5%d8%b9%d9%88%d8%af-%d8%ac%d9%85%d8%a7%d8%b9%d9%8a-%d9%84%d9%85%d8%a4%d8%b4%d8%b1%d8%a7%d8%aa-%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d8%a7%d9%84%d9%85%d8%b5%d8%b1%d9%8a%d8%a9-%d8%a8%d8%a7-10/",
+   "source": "حابي"
+  },
+  {
+   "date": "2026-12-20",
+   "time": "15:46",
+   "kind": "close",
+   "indices": {
+    "egx30": {
+     "pct": 0.55,
+     "level": 50302
+    },
+    "egx70": {
+     "pct": 2.26
+    },
+    "egx100": {
+     "pct": 1.89
+    }
+   },
+   "value": 4191,
+   "companies": 228,
+   "trades": 137766,
+   "up": 182,
+   "down": 21,
+   "flat": 26,
+   "flows": {
+    "eg": {
+     "total": 100.833,
+     "ind": 262.19,
+     "inst": -161.356,
+     "ok": true,
+     "fixed": false
+    },
+    "ar": {
+     "total": 1.817,
+     "ind": 31.903,
+     "inst": -30.086,
+     "ok": true,
+     "fixed": false
+    },
+    "fr": {
+     "total": -102.65,
+     "ind": -81.569,
+     "inst": -21.08,
+     "ok": true,
+     "fixed": false
+    }
+   },
+   "title": "البورصة تصعد 0.55% ومكاسب السبعيني تتجاوز 2%",
+   "url": "https://hapijournal.com/2026/12/20/%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d8%aa%d8%b5%d8%b9%d8%af-0-55-%d9%88%d9%85%d9%83%d8%a7%d8%b3%d8%a8-%d8%a7%d9%84%d8%b3%d8%a8%d8%b9%d9%8a%d9%86%d9%8a-%d8%aa%d8%aa%d8%ac%d8%a7%d9%88%d8%b2-2/",
+   "source": "حابي"
+  },
+  {
+   "date": "2026-12-20",
+   "time": "10:56",
+   "kind": "morning",
+   "indices": {
+    "egx30": {
+     "pct": 0.23,
+     "level": 50145
+    },
+    "egx70": {
+     "pct": 1.62
+    },
+    "egx100": {
+     "pct": 1.39
+    }
+   },
+   "value": 522.981,
+   "companies": 209,
+   "trades": 19437,
+   "up": 133,
+   "down": 9,
+   "flat": 67,
+   "flows": {
+    "eg": {
+     "total": 15.153,
+     "ind": -3.941,
+     "inst": 19.095,
+     "ok": true,
+     "fixed": false
+    },
+    "fr": {
+     "total": 2.627,
+     "ind": 0.06402500000000001,
+     "inst": 2.563,
+     "ok": true,
+     "fixed": false
+    },
+    "ar": {
+     "total": -17.78,
+     "ind": -17.108,
+     "inst": -0.67231,
+     "ok": true,
+     "fixed": false
+    }
+   },
+   "title": "صعود جماعي لمؤشرات البورصة والثلاثيني يرتفع 0.23%",
+   "url": "https://hapijournal.com/2026/12/20/%d8%b5%d8%b9%d9%88%d8%af-%d8%ac%d9%85%d8%a7%d8%b9%d9%8a-%d9%84%d9%85%d8%a4%d8%b4%d8%b1%d8%a7%d8%aa-%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d9%88%d8%a7%d9%84%d8%ab%d9%84%d8%a7%d8%ab%d9%8a%d9%86-21/",
+   "source": "حابي"
+  },
   {
    "date": "2026-12-14",
    "time": "15:03",
@@ -52,55 +346,6 @@
    "source": "حابي"
   },
   {
-   "date": "2026-12-14",
-   "time": "11:05",
-   "kind": "morning",
-   "indices": {
-    "egx30": {
-     "pct": -0.1,
-     "level": 50066
-    },
-    "egx70": {
-     "pct": -0.46
-    },
-    "egx100": {
-     "pct": -0.37
-    }
-   },
-   "value": 1029,
-   "companies": 218,
-   "trades": 32622,
-   "up": 37,
-   "down": 102,
-   "flat": 79,
-   "flows": {
-    "fr": {
-     "total": -56.404,
-     "ind": 18.289,
-     "inst": -74.693,
-     "ok": true,
-     "fixed": false
-    },
-    "eg": {
-     "total": 13.269,
-     "ind": 9.016,
-     "inst": 4.253,
-     "ok": true,
-     "fixed": false
-    },
-    "ar": {
-     "total": 43.134,
-     "ind": 45.304,
-     "inst": -2.17,
-     "ok": true,
-     "fixed": false
-    }
-   },
-   "title": "تراجع جماعي لمؤشرات البورصة والثلاثيني عند مستوى 50 ألف نقطة",
-   "url": "https://hapijournal.com/2026/12/14/%d8%aa%d8%b1%d8%a7%d8%ac%d8%b9-%d8%ac%d9%85%d8%a7%d8%b9%d9%8a-%d9%84%d9%85%d8%a4%d8%b4%d8%b1%d8%a7%d8%aa-%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d9%88%d8%a7%d9%84%d8%ab%d9%84%d8%a7%d8%ab%d9%8a-8/",
-   "source": "حابي"
-  },
-  {
    "date": "2026-12-13",
    "time": "15:17",
    "kind": "close",
@@ -147,55 +392,6 @@
    },
    "title": "مؤشر البورصة الرئيسي يتراجع 1.2% والسبعيني ينخفض 1.66%",
    "url": "https://hapijournal.com/2026/12/13/%d9%85%d8%a4%d8%b4%d8%b1-%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d8%a7%d9%84%d8%b1%d8%a6%d9%8a%d8%b3%d9%8a-%d9%8a%d8%aa%d8%b1%d8%a7%d8%ac%d8%b9-1-2-%d9%88%d8%a7%d9%84%d8%b3%d8%a8%d8%b9%d9%8a%d9%86/",
-   "source": "حابي"
-  },
-  {
-   "date": "2026-12-13",
-   "time": "10:51",
-   "kind": "morning",
-   "indices": {
-    "egx30": {
-     "pct": -0.41,
-     "level": 50515
-    },
-    "egx70": {
-     "pct": -0.36
-    },
-    "egx100": {
-     "pct": -0.34
-    }
-   },
-   "value": 1804,
-   "companies": 213,
-   "trades": 20123,
-   "up": 36,
-   "down": 84,
-   "flat": 93,
-   "flows": {
-    "eg": {
-     "total": -64.283,
-     "ind": -1022,
-     "inst": 957.95,
-     "ok": true,
-     "fixed": false
-    },
-    "ar": {
-     "total": 34.175,
-     "ind": 17.556,
-     "inst": 16.618,
-     "ok": true,
-     "fixed": false
-    },
-    "fr": {
-     "total": 30.107,
-     "ind": 0.212641,
-     "inst": 29.894,
-     "ok": true,
-     "fixed": false
-    }
-   },
-   "title": "تراجع جماعي لمؤشرات البورصة بالتعاملات الصباحية والثلاثيني ينخفض 0.41%",
-   "url": "https://hapijournal.com/2026/12/13/%d8%aa%d8%b1%d8%a7%d8%ac%d8%b9-%d8%ac%d9%85%d8%a7%d8%b9%d9%8a-%d9%84%d9%85%d8%a4%d8%b4%d8%b1%d8%a7%d8%aa-%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d8%a8%d8%a7%d9%84%d8%aa%d8%b9%d8%a7%d9%85%d9%84-34/",
    "source": "حابي"
   },
   {

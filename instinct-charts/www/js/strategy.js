@@ -122,7 +122,11 @@ export function buildPlan(bars, A, htf = {}, conf = null) {
     .reverse()
     .find((p) => (isLong ? p.price > price : p.price < price));
   const lastBreakLevel = A.lastEvent ? A.lastEvent.level : null;
+  /* أحدث قمة أعلى من السعر قد تكون قديمة وبعيدة جدًا (سهم يصنع قممًا جديدة)،
+   * فيقع «التأكيد» فوق الأهداف. قمة الساق الحالية أقرب كسر حقيقي إن كانت أدنى منها. */
+  const legHigh = A.impulse?.high?.price;
   let confirmed = pivotAhead ? pivotAhead.price : lastBreakLevel;
+  if (isLong && pivotAhead && legHigh > price) confirmed = Math.min(confirmed, legHigh);
   if (confirmed != null) confirmed = isLong ? confirmed + atrNow * 0.05 : confirmed - atrNow * 0.05;
 
   /* -------------------------------------------------- */
@@ -350,7 +354,8 @@ export function buildPlan(bars, A, htf = {}, conf = null) {
     rr: {
       early: rrFor(early),
       ideal: rrFor(idealMid),
-      confirmed: rrFor(confirmed),
+      // لا عائد يُحسب إن كان مستوى التأكيد عند آخر هدف أو بعده
+      confirmed: confirmed != null && finalTargets.length && (isLong ? confirmed < finalTargets.at(-1).price : confirmed > finalTargets.at(-1).price) ? rrFor(confirmed) : null,
     },
     confidence,
     grade,

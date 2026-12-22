@@ -1399,7 +1399,7 @@ function renderAnalysisPanel() {
     'دخول مؤكد (بعد الكسر)',
     e.confirmed,
     '#3b82f6',
-    plan.rr.confirmed ? `عائد/مخاطرة ${plan.rr.confirmed}` : ''
+    plan.rr.confirmed ? `عائد/مخاطرة ${plan.rr.confirmed}` : e.confirmed != null ? 'مفيش هدف محسوب بعده — للمتابعة بس' : ''
   );
   addLevel('التوازن', plan.equilibrium, '#94a3b8');
   addLevel('وقف الخسارة', plan.stop, '#cf5f66');
@@ -1770,7 +1770,7 @@ function renderExpectationPanel() {
     const meta = document.createElement('div');
     meta.className = 'meta';
     meta.textContent =
-      `${t.distancePct >= 0 ? '+' : ''}${t.distancePct.toFixed(1)}٪ عن السعر` +
+      `${t.distancePct >= 0 ? 'فوق' : 'تحت'} السعر بـ ${Math.abs(t.distancePct).toFixed(1)}٪` +
       (t.sessions != null ? ` · نحو ${t.sessions.toFixed(1)} جلسة` : '') +
       ` · ${t.fromZone ? `منطقة التقاء بقوة ${t.zoneStrength}` : t.label}`;
     box.appendChild(meta);
@@ -3122,7 +3122,7 @@ function renderConfluencePanel() {
     verdictLine.className = 'small';
     verdictLine.style.marginBottom = '4px';
     verdictLine.textContent =
-      z.verdict + ` · ${z.distancePct >= 0 ? '+' : ''}${z.distancePct.toFixed(1)}% عن السعر`;
+      z.verdict + ` · ${z.distancePct >= 0 ? 'فوق' : 'تحت'} السعر بـ ${Math.abs(z.distancePct).toFixed(1)}٪`;
 
     const chips = document.createElement('div');
     chips.className = 'chips';
