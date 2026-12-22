@@ -12,7 +12,7 @@ pipe 3/4", 1/2"        derived - landed cost NW-261006A x 1.25, rounded up
 coil 3/4", 3/8"        given by Ahmed, 22-Dec-2026
 elbow / coupling       list price on 0091/ACR/26/AN, before its lump discount
 elbow / coupling 3/8"  derived - one step below 1/2" on that same list
-P-trap, insulation     pending
+P-trap, insulation     given by Ahmed, 22-Dec-2026 (5/8" foam still open)
 """
 
 # key -> (description lines, unit, unit price KD or None)
@@ -40,6 +40,25 @@ CATALOGUE = {
     "ins34": (['Insulation Foam 3/4"'], "Nos", 0.195),
     "ins58": (['Insulation Foam 5/8"'], "Nos", None),   # not given yet
     "ins38": (['Insulation Foam 3/8"'], "Nos", 0.130),
+}
+
+# D365 item numbers. Insulation is left out until the wall (9/13/19 mm) is chosen.
+ITEM_CODES = {
+    "pipe78": "15120248",
+    "pipe34": "15120234",
+    "pipe58": "15120235",
+    "pipe12": "15120236",
+    "pipe38": "15120237",
+    "coil34": "15100155",
+    "coil38": "15100161",
+    "elb78": "15111026",
+    "elb58": "15111025",
+    "elb38": "15111023",
+    "cpl78": "15111033",
+    "cpl58": "15111031",
+    "cpl38": "15111029",
+    "trap78": "15111035",
+    "trap58": "15111078",
 }
 
 SELLER = "AHMED NABIL"
@@ -84,7 +103,8 @@ def rows(keys_qty):
     for key, qty in keys_qty:
         desc, unit, price = CATALOGUE[key]
         out.append({"key": key, "desc": desc, "unit": unit,
-                    "qty": qty, "price": price})
+                    "qty": qty, "price": price,
+                    "code": ITEM_CODES.get(key)})
     return out
 
 
