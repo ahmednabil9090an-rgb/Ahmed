@@ -42,7 +42,7 @@ CATALOGUE = {
     "ins38": (['Insulation Foam 3/8"'], "Nos", 0.130),
 }
 
-# D365 item numbers. Insulation is left out until the wall (9/13/19 mm) is chosen.
+# D365 item numbers. Al Abrar insulation is all 9 mm AC tube (Ahmed).
 ITEM_CODES = {
     "pipe78": "15120248",
     "pipe34": "15120234",
@@ -59,6 +59,10 @@ ITEM_CODES = {
     "cpl38": "15111029",
     "trap78": "15111035",
     "trap58": "15111078",
+    "ins78": "20120561",
+    "ins34": "20120558",
+    "ins58": "20120557",
+    "ins38": "20120556",
 }
 
 SELLER = "AHMED NABIL"

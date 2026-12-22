@@ -5,6 +5,7 @@ Ahmed Nabil, Section Head-Sales, Copper and Spare Parts. He writes in Egyptian A
 ## Quotations
 - Data and price sources: `quote_items.py`. Build PDF + Excel with `python3 make_quotes.py`.
 - One quotation per basement / site when the customer asks for them separately.
+- Al Abrar insulation is always 9 mm AC tube.
 
 ## Sales orders in D365
 One sales order per quotation. Customer PO number = the customer's PO/LPO, or the quotation reference.

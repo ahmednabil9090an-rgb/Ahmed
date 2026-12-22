@@ -17,11 +17,11 @@ Save only. No Submit, Confirm or invoice.
 | 6 | 15111033 | Copper Coupling 7/8" | 15 | 0.350 | 5.250 |
 | 7 | 15111031 | Copper Coupling 5/8" | 10 | 0.220 | 2.200 |
 | 8 | 15111029 | Copper Coupling 3/8" | 20 | 0.160 | 3.200 |
+| 9 | 20120561 | Insulation Foam 7/8" | 60 | 0.230 | 13.800 |
 
-Order total for the lines above: **1340.750 KD**
+Order total for the lines above: **1354.550 KD**
 
 Held back (do not enter until confirmed):
-- Insulation Foam 7/8": 60 at 0.230 - wall thickness / item number
 - Insulation Foam 5/8": 50 - no price
 
 ## Al Abrar Co - B2 - Customer PO number: 0093/ACR/26/AN
@@ -36,11 +36,11 @@ Held back (do not enter until confirmed):
 | 6 | 15111033 | Copper Coupling 7/8" | 5 | 0.350 | 1.750 |
 | 7 | 15111031 | Copper Coupling 5/8" | 10 | 0.220 | 2.200 |
 | 8 | 15111029 | Copper Coupling 3/8" | 15 | 0.160 | 2.400 |
+| 9 | 20120561 | Insulation Foam 7/8" | 20 | 0.230 | 4.600 |
 
-Order total for the lines above: **741.350 KD**
+Order total for the lines above: **745.950 KD**
 
 Held back (do not enter until confirmed):
-- Insulation Foam 7/8": 20 at 0.230 - wall thickness / item number
 - Insulation Foam 5/8": 50 - no price
 
 ## Al Abrar Co - B3 - Customer PO number: 0094/ACR/26/AN
@@ -57,11 +57,11 @@ Held back (do not enter until confirmed):
 | 8 | 15111033 | Copper Coupling 7/8" | 7 | 0.350 | 2.450 |
 | 9 | 15111031 | Copper Coupling 5/8" | 8 | 0.220 | 1.760 |
 | 10 | 15111029 | Copper Coupling 3/8" | 15 | 0.160 | 2.400 |
+| 11 | 20120561 | Insulation Foam 7/8" | 35 | 0.230 | 8.050 |
 
-Order total for the lines above: **826.710 KD**
+Order total for the lines above: **834.760 KD**
 
 Held back (do not enter until confirmed):
-- Insulation Foam 7/8": 35 at 0.230 - wall thickness / item number
 - Insulation Foam 5/8": 35 - no price
 
 ## Al Abrar Co - AK Villa - Customer PO number: 0095/ACR/26/AN
@@ -77,10 +77,8 @@ Held back (do not enter until confirmed):
 | 7 | 15100161 | NWM COPPER COIL 3/8"   OD X 0.024"WT X 15 Mtr | 3 | 14.500 | 43.500 |
 | 8 | 15111035 | Copper P-Trap 7/8" | 14 | 2.500 | 35.000 |
 | 9 | 15111078 | Copper P-Trap 5/8" | 2 | 1.500 | 3.000 |
+| 10 | 20120561 | Insulation Foam 7/8" | 40 | 0.230 | 9.200 |
+| 11 | 20120558 | Insulation Foam 3/4" | 48 | 0.195 | 9.360 |
+| 12 | 20120556 | Insulation Foam 3/8" | 45 | 0.130 | 5.850 |
 
-Order total for the lines above: **888.500 KD**
-
-Held back (do not enter until confirmed):
-- Insulation Foam 7/8": 40 at 0.230 - wall thickness / item number
-- Insulation Foam 3/4": 48 at 0.195 - wall thickness / item number
-- Insulation Foam 3/8": 45 at 0.130 - wall thickness / item number
+Order total for the lines above: **912.910 KD**
