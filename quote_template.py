@@ -159,8 +159,12 @@ def _page_one(c, q):
     grand = 0.0
     for i, it in enumerate(items):
         top = body_top + i * ROW_H
-        line_total = it["qty"] * it["price"]
-        grand += line_total
+        # price None -> price not settled yet: the two money cells stay empty
+        # and the line is left out of the total.
+        price = it.get("price")
+        line_total = None if price is None else it["qty"] * price
+        if line_total is not None:
+            grand += line_total
 
         desc = it["desc"]
         lines = desc if isinstance(desc, (list, tuple)) else [desc]
@@ -175,8 +179,9 @@ def _page_one(c, q):
         _centre(c, str(i + 1), C_SL, C_DESC, mid, "ArialB", 9.5)
         _centre(c, it.get("unit", "Nos"), C_UNIT, C_QTY, mid, "ArialB", 9.5)
         _centre(c, f"{it['qty']:g}", C_QTY, C_PRICE, mid - 1.0, "ArialB", 11.5)
-        _centre(c, f"{it['price']:.3f}", C_PRICE, C_TOTAL, mid, "ArialB", 9.5)
-        _centre(c, f"{line_total:.3f}", C_TOTAL, C_RIGHT, mid, "ArialB", 9.5)
+        if price is not None:
+            _centre(c, f"{price:.3f}", C_PRICE, C_TOTAL, mid, "ArialB", 9.5)
+            _centre(c, f"{line_total:.3f}", C_TOTAL, C_RIGHT, mid, "ArialB", 9.5)
 
     # --- total line ------------------------------------------------------
     c.setFont("ArialB", 9.5)
