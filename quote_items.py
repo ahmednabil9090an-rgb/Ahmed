@@ -33,13 +33,13 @@ CATALOGUE = {
     "cpl78": (['Copper Coupling 7/8"'], "Nos", 0.350),
     "cpl58": (['Copper Coupling 5/8"'], "Nos", 0.220),
     "cpl38": (['Copper Coupling 3/8"'], "Nos", 0.160),
-    "trap78": (['Copper P-Trap 7/8"'], "Nos", None),
-    "trap58": (['Copper P-Trap 5/8"'], "Nos", None),
+    "trap78": (['Copper P-Trap 7/8"'], "Nos", 2.500),
+    "trap58": (['Copper P-Trap 5/8"'], "Nos", 1.500),
     # ---- insulation ------------------------------------------------------
-    "ins78": (['Insulation Foam 7/8"'], "Nos", None),
-    "ins34": (['Insulation Foam 3/4"'], "Nos", None),
-    "ins58": (['Insulation Foam 5/8"'], "Nos", None),
-    "ins38": (['Insulation Foam 3/8"'], "Nos", None),
+    "ins78": (['Insulation Foam 7/8"'], "Nos", 0.230),
+    "ins34": (['Insulation Foam 3/4"'], "Nos", 0.195),
+    "ins58": (['Insulation Foam 5/8"'], "Nos", None),   # not given yet
+    "ins38": (['Insulation Foam 3/8"'], "Nos", 0.130),
 }
 
 SELLER = "AHMED NABIL"
