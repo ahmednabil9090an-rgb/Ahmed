@@ -73,7 +73,7 @@ Held back (do not enter until confirmed):
 | 3 | 15120235 | NWM COPPER PIPE 5/8"   OD X 0.049"WT X5.8 Mtr K | 2 | 20.600 | 41.200 |
 | 4 | 15120237 | NWM COPPER PIPE 3/8"   OD X 0.035"WT X5.8 Mtr K | 8 | 8.500 | 68.000 |
 | 5 | 15120236 | NWM COPPER PIPE 1/2"   OD X 0.049"WT X5.8 Mtr K | 6 | 15.600 | 93.600 |
-| 6 | 15100155 | NWM COPPER COIL 3/4"   OD X 0.030"WT X 15 Mtr | 3 | 33.000 | 99.000 |
+| 6 | 15100164 | NWM COPPER COIL 3/4"   OD X 0.035"WT X 15 Mtr | 3 | 33.000 | 99.000 |
 | 7 | 15100161 | NWM COPPER COIL 3/8"   OD X 0.024"WT X 15 Mtr | 3 | 14.500 | 43.500 |
 | 8 | 15111035 | Copper P-Trap 7/8" | 14 | 2.500 | 35.000 |
 | 9 | 15111078 | Copper P-Trap 5/8" | 2 | 1.500 | 3.000 |

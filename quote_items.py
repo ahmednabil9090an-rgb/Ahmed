@@ -24,7 +24,7 @@ CATALOGUE = {
     "pipe12": (['NWM COPPER PIPE 1/2"   OD X 0.049"WT', "X5.8 Mtr K"], "Nos", 15.600),
     "pipe38": (['NWM COPPER PIPE 3/8"   OD X 0.035"WT', "X5.8 Mtr K"], "Nos", 8.500),
     # ---- coil, 15 m ------------------------------------------------------
-    "coil34": (['NWM COPPER COIL 3/4"   OD X 0.030"WT', "X 15 Mtr"], "Roll", 33.000),
+    "coil34": (['NWM COPPER COIL 3/4"   OD X 0.035"WT', "X 15 Mtr"], "Roll", 33.000),
     "coil38": (['NWM COPPER COIL 3/8"   OD X 0.024"WT', "X 15 Mtr"], "Roll", 14.500),
     # ---- fittings --------------------------------------------------------
     "elb78": (['Copper Elbow 7/8"  90\u2070'], "Nos", 0.400),
@@ -49,7 +49,7 @@ ITEM_CODES = {
     "pipe58": "15120235",
     "pipe12": "15120236",
     "pipe38": "15120237",
-    "coil34": "15100155",
+    "coil34": "15100164",
     "coil38": "15100161",
     "elb78": "15111026",
     "elb58": "15111025",
