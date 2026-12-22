@@ -1,7 +1,7 @@
 """
 Salem Bin Nisf - quantities from the "Mezanin Copper Pipes schedule",
 unit prices and terms from quotation 0077-1/ACR/26/AN of 26-Nov-2026.
-2 1/8" is not on 0077, so it is left open.
+2 1/8" is not on 0077; Ahmed set it at 110.000 on 22-Dec-2026.
 """
 
 import quote_template
@@ -17,7 +17,7 @@ LINES = [
     ('1 1/8"', "0.065", 27, 44.000),
     ('1 3/8"', "0.065", 23, 54.250),
     ('1 5/8"', "0.072", 20, 71.250),
-    ('2 1/8"', "0.083", 14, None),
+    ('2 1/8"', "0.083", 14, 110.000),
 ]
 
 QUOTE = {
