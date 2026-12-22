@@ -6,6 +6,7 @@ import { report } from './harness.mjs';
 await import('./indicators.test.mjs');
 await import('./ict.test.mjs');
 await import('./volume-profile.test.mjs');
+await import('./flowzones.test.mjs');
 await import('./liquidity.test.mjs');
 await import('./backtest.test.mjs');
 await import('./corporate.test.mjs');

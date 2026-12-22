@@ -25,7 +25,7 @@ export const THEMES = {
     text: '#9aa4b8',
     border: '#222a3a',
     up: '#17b26a',
-    down: '#e5484d',
+    down: '#d9686e',
     crosshair: '#5b6478',
   },
   light: {
@@ -33,8 +33,8 @@ export const THEMES = {
     grid: '#eef1f6',
     text: '#5b6478',
     border: '#dfe4ec',
-    up: '#0ca678',
-    down: '#e03131',
+    up: '#1f9d76',
+    down: '#d4727a',
     crosshair: '#98a2b3',
   },
 };
@@ -73,7 +73,7 @@ function baseOptions(theme) {
 }
 
 export class ChartManager {
-  constructor(containers, theme = 'dark') {
+  constructor(containers, theme = 'light') {
     this.theme = theme;
     this.containers = containers; // { price, sub1, sub2 }
     this.syncing = false;
@@ -238,7 +238,7 @@ export class ChartManager {
 
     const up = t.direction === 'up';
     const down = t.direction === 'down';
-    const rgb = up ? '23,178,106' : down ? '229,72,77' : '138,143,163';
+    const rgb = up ? '23,178,106' : down ? '201,96,102' : '138,143,163';
 
     ctx.save();
     ctx.beginPath();
@@ -503,6 +503,8 @@ export class ChartManager {
         ctx.strokeRect(x1 + 0.5, top + 0.5, x2 - x1 - 1, height - 1);
       }
 
+      if (z.flow) this._drawFlow(z.flow, x1, x2, top, height, queueLabel);
+
       if (z.label && height > 12) {
         queueLabel(z.label, x1 + 5, top + 1.5, z.labelColor || '#c7cede', z.priority ?? 50);
       }
@@ -579,6 +581,22 @@ export class ChartManager {
       ctx.fillText(t.text, cx - tw / 2, y);
       ctx.restore();
     }
+  }
+
+  /** داخل منطقة الشراء والبيع: شريط أخضر بطول نسبة الشراء، وتحته أحمر بطول نسبة البيع */
+  _drawFlow(f, x1, x2, top, height, queueLabel) {
+    const ctx = this.ctx;
+    const w = Math.min(x2 - x1, 120);
+    const half = height / 2;
+    ctx.fillStyle = 'rgba(23,178,106,.32)';
+    ctx.fillRect(x2 - (w * f.buyPct) / 100, top, (w * f.buyPct) / 100, half);
+    ctx.fillStyle = 'rgba(201,96,102,.32)';
+    ctx.fillRect(x2 - (w * (100 - f.buyPct)) / 100, top + half, (w * (100 - f.buyPct)) / 100, half);
+    const buy = Math.round(f.buyPct);
+    queueLabel(
+      `شراء ${buy}٪ · بيع ${100 - buy}٪ · صافي ${f.buyers ? 'شراء' : 'بيع'} ${f.net}`,
+      x2 - 175, top + height / 2 - 7, f.buyers ? 'rgba(23,178,106,1)' : 'rgba(201,96,102,1)', 15
+    );
   }
 
   /* ---------------------------------------------------------- */
@@ -704,7 +722,7 @@ export class ChartManager {
         return {
           time: b.time,
           value: b.volume || 0,
-          color: b.close >= prev ? 'rgba(23,178,106,.45)' : 'rgba(229,72,77,.45)',
+          color: b.close >= prev ? 'rgba(23,178,106,.45)' : 'rgba(201,96,102,.45)',
         };
       })
     );
@@ -907,7 +925,7 @@ export function renderSubPanes(cm, bars, active) {
       bars.map((b, i) => ({
         time: b.time,
         value: activity[i],
-        color: b.close >= b.open ? 'rgba(23,178,106,.6)' : 'rgba(229,72,77,.6)',
+        color: b.close >= b.open ? 'rgba(23,178,106,.6)' : 'rgba(201,96,102,.6)',
       }))
     );
     const avg = I.sma(activity, 20);
@@ -977,7 +995,7 @@ export function renderSubPanes(cm, bars, active) {
         .map((b, i) => ({
           time: b.time,
           value: m.hist[i],
-          color: (m.hist[i] ?? 0) >= 0 ? 'rgba(23,178,106,.6)' : 'rgba(229,72,77,.6)',
+          color: (m.hist[i] ?? 0) >= 0 ? 'rgba(23,178,106,.6)' : 'rgba(201,96,102,.6)',
         }))
         .filter((p) => p.value != null)
     );

@@ -26,6 +26,7 @@ const MIRROR_KEYS = [
   'bolbol:indicators',
   'bolbol:layers',
   'bolbol:theme',
+  'bolbol:look',
   'bolbol:profileMode',
   // الأرقام الأساسية يُدخلها المستخدم بيده، ففقدها أثقل من فقد إعداد
   'bolbol:funda',

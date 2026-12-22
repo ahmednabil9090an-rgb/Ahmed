@@ -31,6 +31,7 @@ import { loadPicksData, pickMetrics, picksAgeDays, scenarios } from './picks.js'
 import { DEFAULT_SETTINGS, sizePosition, openTrade, trackTrade, closeTrade, journalStats } from './trading.js';
 import { analyzeMoneyFlow } from './moneyflow.js';
 import { buildPlan, roundPrice, labelBias } from './strategy.js';
+import { activeFlowZones } from './flowzones.js';
 import { ChartManager, renderSubPanes, renderPriceOverlays } from './chart.js';
 import * as Ind from './indicators.js';
 import { Replay } from './replay.js';
@@ -59,6 +60,7 @@ const TF_SPOKEN = { '1m': 'الدقيقة', '5m': 'الـ 5 دقايق', '15m': 
 
 const LAYERS = [
   { id: 'confluence', label: '⭐ نقاط الالتقاء' },
+  { id: 'flowzones', label: 'مناطق الشراء والبيع' },
   { id: 'fib', label: 'فيبوناتشي' },
   { id: 'fvg', label: 'فجوات الفريم' },
   { id: 'htf', label: 'فجوات يومي/أسبوعي' },
@@ -103,6 +105,22 @@ const INDICATOR_IDS = [
   'liquidity', 'waves', 'obv', 'mfi', 'volume', 'rsi', 'macd', 'wt',
 ];
 
+/* الشكل الافتراضي: رسم هادئ. الباقي كله موجود في «المؤشرات» و«طبقات الرسم» لمن أراده */
+const CLEAN_INDICATORS = ['ema50', 'ema200', 'volume', 'rsi'];
+const CLEAN_LAYERS = ['confluence', 'flowzones', 'plan'];
+
+/* مرة واحدة لكل جهاز: الانتقال إلى المظهر الأبيض والرسم الهادئ، وبعدها يُحترم اختيار المستخدم */
+function applyCleanLook() {
+  if (load('look', 1) >= 2) return;
+  save('look', 2);
+  save('theme', 'light');
+  save('indicators', CLEAN_INDICATORS);
+  save('indicators:known', INDICATOR_IDS);
+  save('layers', CLEAN_LAYERS);
+  save('layers:known', LAYERS.map((l) => l.id));
+}
+applyCleanLook();
+
 const state = {
   symbol: load('symbol', 'COMI.CA'),
   tf: load('tf', '1d'),
@@ -111,24 +129,9 @@ const state = {
   htf: {},
   analysis: null,
   plan: null,
-  indicators: loadSet('indicators', INDICATOR_IDS, [
-    'trend',
-    'volume',
-    'ema20',
-    'ema50',
-    'ema200',
-    'liquidity',
-    'waves',
-    'rsi',
-  ]),
+  indicators: loadSet('indicators', INDICATOR_IDS, CLEAN_INDICATORS),
   // المناطق المعروضة افتراضيًا — الباقي يُفعّل من لوحة «طبقات الرسم»
-  layers: loadSet('layers', LAYERS.map((l) => l.id), [
-    'confluence',
-    'fib',
-    'htf',
-    'structure',
-    'plan',
-  ]),
+  layers: loadSet('layers', LAYERS.map((l) => l.id), CLEAN_LAYERS),
   profileMode: load('profileMode', 'off'),
   confluence: { supports: [], resistances: [], all: [] },
   liquidity: { ok: false },
@@ -143,7 +146,7 @@ const state = {
   swingKey: '',
   scanRows: [],
   scanMode: 'clean',
-  theme: load('theme', 'dark'),
+  theme: load('theme', 'light'),
   watchlist: (() => {
     const w = load('watchlist', DEFAULT_WATCHLIST);
     /* نحاس لندن أُضيف بعد أن حفظ المستخدمون قوائمهم، فيُضاف لهم مرة واحدة بجوار نحاس كومكس.
@@ -763,6 +766,10 @@ function indexAtTime(bars, time) {
   return lo;
 }
 
+/** عدد أسهم بكلمة عربية: حرف M/K داخل تسمية عربية يقفز لأول السطر */
+const sharesText = (v) =>
+  v >= 1e6 ? `${(v / 1e6).toFixed(1)} مليون` : v >= 1e3 ? `${Math.round(v / 1e3)} ألف` : String(Math.round(v));
+
 function drawAnalysisLayers() {
   const bars = replay.active ? replay.visibleBars : state.bars;
   const A = state.analysis;
@@ -789,11 +796,11 @@ function drawAnalysisLayers() {
         bottom: f.bottom,
         fromIndex: f.index - 1,
         toIndex: null,
-        fill: F(f.dir === 'bull' ? 'rgba(23,178,106,.13)' : 'rgba(229,72,77,.13)'),
-        stroke: f.dir === 'bull' ? 'rgba(23,178,106,.35)' : 'rgba(229,72,77,.35)',
+        fill: F(f.dir === 'bull' ? 'rgba(23,178,106,.13)' : 'rgba(201,96,102,.13)'),
+        stroke: f.dir === 'bull' ? 'rgba(23,178,106,.35)' : 'rgba(201,96,102,.35)',
         label: quiet('FVG'),
         priority: 80,
-        labelColor: f.dir === 'bull' ? 'rgba(23,178,106,.9)' : 'rgba(229,72,77,.9)',
+        labelColor: f.dir === 'bull' ? 'rgba(23,178,106,.9)' : 'rgba(201,96,102,.9)',
       });
     });
   }
@@ -913,21 +920,21 @@ function drawAnalysisLayers() {
 
   /* --- نقاط الالتقاء: أهم ما يميّز التحليل --- */
   if (state.layers.has('confluence')) {
-    // على الرسم نكتفي بأقوى منطقتين من كل جهة؛ البقية في لوحة التحليل
+    // على الرسم نكتفي بأقوى منطقة من كل جهة؛ البقية في لوحة التحليل
     const C = state.confluence;
-    const n = compact ? 1 : 2;
+    const n = 1;
     [...C.supports.slice(0, n), ...C.resistances.slice(0, n)].forEach((z) => {
       const strong = z.reliable;
       const isSup = z.side === 'support';
-      const rgb = isSup ? '23,178,106' : '229,72,77';
-      const alpha = strong ? 0.26 : 0.14;
+      const rgb = isSup ? '23,178,106' : '201,96,102';
+      const alpha = strong ? 0.13 : 0.07;
       zones.push({
         top: z.high,
         bottom: z.low,
         fromIndex: Math.max(0, bars.length - 90),
         toIndex: null,
         fill: `rgba(${rgb},${alpha})`,
-        stroke: `rgba(${rgb},${strong ? 0.85 : 0.4})`,
+        stroke: `rgba(${rgb},${strong ? 0.5 : 0.28})`,
         priority: 20,
         label: compact
           ? `${strong ? '⭐ ' : ''}${isSup ? 'دعم' : 'مقاومة'} ${z.strength} · ارتدّ ${z.reaction.bounces}/${z.reaction.touches}`
@@ -935,6 +942,23 @@ function drawAnalysisLayers() {
             `${z.catCount} عوامل` +
             (z.reaction.touches >= 2 ? ` · ارتدّ ${z.reaction.bounces}/${z.reaction.touches}` : ''),
         labelColor: `rgba(${rgb},1)`,
+      });
+    });
+  }
+
+  /* --- مناطق الشراء والبيع: نسبة تقديرية للحجم داخل كل منطقة --- */
+  if (state.layers.has('flowzones')) {
+    const fz = activeFlowZones(bars, { perSide: compact ? 1 : 2 });
+    [...fz.supports, ...fz.resistances].forEach((z) => {
+      const rgb = z.side === 'support' ? '23,178,106' : '201,96,102';
+      zones.push({
+        top: z.top,
+        bottom: z.bottom,
+        fromIndex: z.index,
+        toIndex: null,
+        fill: F(`rgba(${rgb},.06)`),
+        stroke: `rgba(${rgb},.22)`,
+        flow: { buyPct: z.buyPct, net: sharesText(Math.abs(z.delta)), buyers: z.delta >= 0 },
       });
     });
   }
@@ -978,7 +1002,7 @@ function drawAnalysisLayers() {
       markers.push({
         time: bars[e.breakIndex].time,
         position: e.dir === 'bull' ? 'belowBar' : 'aboveBar',
-        color: e.dir === 'bull' ? '#17b26a' : '#e5484d',
+        color: e.dir === 'bull' ? '#17b26a' : '#cf5f66',
         shape: e.dir === 'bull' ? 'arrowUp' : 'arrowDown',
         text: e.kind,
       });
@@ -993,7 +1017,7 @@ function drawAnalysisLayers() {
         price: l.price,
         fromIndex: indexAtTime(bars, l.firstTime),
         toIndex: null,
-        color: l.type === 'buyside' ? 'rgba(229,72,77,.55)' : 'rgba(23,178,106,.55)',
+        color: l.type === 'buyside' ? 'rgba(201,96,102,.55)' : 'rgba(23,178,106,.55)',
         dashed: true,
         label: quiet(l.type === 'buyside' ? 'أوامر معلّقة أعلى' : 'أوامر معلّقة أسفل'),
         priority: 78,
@@ -1027,7 +1051,7 @@ function drawAnalysisLayers() {
       segments.push({
         fromIndex: w.down.from, fromPrice: w.down.fromPrice,
         toIndex: w.down.to, toPrice: w.down.toPrice,
-        color: 'rgba(229,72,77,.8)',
+        color: 'rgba(201,96,102,.8)',
         dashed: true,
       });
       labels.push({
@@ -1062,7 +1086,7 @@ function drawAnalysisLayers() {
     });
     cm.addPriceLine({ price: zv.entry1, color: '#f59e0b', title: 'دخول 1', dashed: true });
     if (zv.entry2 != null) cm.addPriceLine({ price: zv.entry2, color: '#3b82f6', title: 'دخول 2', dashed: true });
-    cm.addPriceLine({ price: zv.stop, color: '#e5484d', title: 'وقف', dashed: false });
+    cm.addPriceLine({ price: zv.stop, color: '#cf5f66', title: 'وقف', dashed: false });
     zv.targets.forEach((t, i) => {
       cm.addPriceLine({ price: t.price, color: '#17b26a', title: `هدف ${i + 1}`, dashed: true });
       if (t.high > t.low)
@@ -1087,8 +1111,8 @@ function drawAnalysisLayers() {
         bottom: Math.min(e.ideal.top, e.ideal.bottom),
         fromIndex: Math.max(0, bars.length - 60),
         toIndex: null,
-        fill: long ? 'rgba(23,178,106,.2)' : 'rgba(229,72,77,.18)',
-        stroke: long ? 'rgba(23,178,106,.55)' : 'rgba(229,72,77,.5)',
+        fill: long ? 'rgba(23,178,106,.2)' : 'rgba(201,96,102,.18)',
+        stroke: long ? 'rgba(23,178,106,.55)' : 'rgba(201,96,102,.5)',
         priority: 10,
         label: `${plan.sideWord} ${e.ideal.bottom} – ${e.ideal.top}`,
         labelColor: long ? 'rgba(23,178,106,1)' : 'rgba(248,113,113,1)',
@@ -1099,7 +1123,7 @@ function drawAnalysisLayers() {
     if (e.early != null)
       cm.addPriceLine({ price: e.early, color: '#f59e0b', title: 'مبكر', dashed: true });
     if (plan.stop != null)
-      cm.addPriceLine({ price: plan.stop, color: '#e5484d', title: 'وقف', dashed: false });
+      cm.addPriceLine({ price: plan.stop, color: '#cf5f66', title: 'وقف', dashed: false });
     // الهدف يُرسم كشريط لا كخط: الخروج على مدى أقرب للواقع من سعر بعينه
     plan.targets.forEach((t, i) => {
       cm.addPriceLine({ price: t.price, color: '#17b26a', title: `هدف ${i + 1}`, dashed: true });
@@ -1303,7 +1327,7 @@ function renderAnalysisPanel() {
     addLevel(
       'الترند العام',
       tr.label,
-      tr.direction === 'up' ? '#17b26a' : tr.direction === 'down' ? '#e5484d' : '#8a8fa3',
+      tr.direction === 'up' ? '#17b26a' : tr.direction === 'down' ? '#cf5f66' : '#8a8fa3',
       `${tr.perMonthPct >= 0 ? '+' : '−'}${Math.abs(tr.perMonthPct).toFixed(1)}٪ شهريًا · ` +
         `دقّة ${Math.round(tr.r2 * 100)}٪ · ` +
         (tr.position > 0.6
@@ -1341,7 +1365,7 @@ function renderAnalysisPanel() {
       '#94a3b8',
       plan.equilibrium == null ? '' : plan.price > plan.equilibrium ? 'منتصف الساق — السعر فوقه (منطقة مرتفعة)' : 'منتصف الساق — السعر تحته (منطقة مخفّضة)'
     );
-    addLevel('وقف الخسارة', fmtLvl(zv.stop), '#e5484d', 'تحت الدعم بـ 0.4 من متوسط مدى الشمعة — إغلاق تحته يلغي الصفقة');
+    addLevel('وقف الخسارة', fmtLvl(zv.stop), '#cf5f66', 'تحت الدعم بـ 0.4 من متوسط مدى الشمعة — إغلاق تحته يلغي الصفقة');
     // كما في صف الفرصة: الهدف الأول مدى، والثاني رقم واحد (منتصف منطقته) لجني جزء ثانٍ
     zv.targets.forEach((t, i) =>
       i === 0
@@ -1360,7 +1384,7 @@ function renderAnalysisPanel() {
     addLevel(
       'دخول قريب',
       'لا يوجد الآن',
-      '#e5484d',
+      '#cf5f66',
       `أقرب منطقة شراء تحت السعر بـ ${farPct.toFixed(0)}٪ — أمر بالبعد ده اتنفّذ ${NEAR_HISTORY.farFill}٪ بس من المرات تاريخيًا. استنى السهم يقرب، أو شوف تبويب «سوينج» للفرص القريبة.`
     );
   if (e.ideal)
@@ -1378,7 +1402,7 @@ function renderAnalysisPanel() {
     plan.rr.confirmed ? `عائد/مخاطرة ${plan.rr.confirmed}` : ''
   );
   addLevel('التوازن', plan.equilibrium, '#94a3b8');
-  addLevel('وقف الخسارة', plan.stop, '#e5484d');
+  addLevel('وقف الخسارة', plan.stop, '#cf5f66');
   plan.targets.forEach((t, i) => addLevel(`هدف ${i + 1}`, t.price, '#17b26a', t.label));
   }
 
