@@ -32,6 +32,7 @@ import { DEFAULT_SETTINGS, sizePosition, openTrade, trackTrade, closeTrade, jour
 import { analyzeMoneyFlow } from './moneyflow.js';
 import { buildPlan, roundPrice, labelBias } from './strategy.js';
 import { activeFlowZones } from './flowzones.js';
+import { findTrendlines } from './trendlines.js';
 import { ChartManager, renderSubPanes, renderPriceOverlays } from './chart.js';
 import * as Ind from './indicators.js';
 import { Replay } from './replay.js';
@@ -59,6 +60,7 @@ const TIMEFRAMES = [
 const TF_SPOKEN = { '1m': 'الدقيقة', '5m': 'الـ 5 دقايق', '15m': 'الربع ساعة', '30m': 'النص ساعة', '1h': 'الساعة', '4h': 'الـ 4 ساعات', '1d': 'اليومي', '1wk': 'الأسبوعي', '1mo': 'الشهري' };
 
 const LAYERS = [
+  { id: 'trendlines', label: '📐 رسمة الترند (قنوات وخطوط)' },
   { id: 'confluence', label: '⭐ نقاط الالتقاء' },
   { id: 'flowzones', label: 'مناطق الشراء والبيع' },
   { id: 'fib', label: 'فيبوناتشي' },
@@ -85,6 +87,24 @@ const focusBars = () => {
   return Math.max(35, Math.min(180, Math.round(w / perBar)));
 };
 
+/** رسمة الترند للشموع المعروضة — تُحسب مرة لكل سلسلة */
+let drawingCache = { key: '', value: null };
+function trendDrawing(bars) {
+  const last = bars[bars.length - 1];
+  const key = [state.symbol, state.tf, bars.length, last?.time, last?.close].join('|');
+  if (drawingCache.key !== key) drawingCache = { key, value: findTrendlines(bars, { perSide: isCompact() ? 2 : 3 }) };
+  return drawingCache.value;
+}
+
+/** المدى المعروض ابتداءً: «واسع» يُظهر القناة من أولها، و«قريب» يُظهر آخر الشموع بوضوح */
+function viewOptions(bars) {
+  const T = state.wideView && state.layers.has('trendlines') ? trendDrawing(bars) : null;
+  if (!T?.ok) return { focusLast: focusBars() };
+  const w = document.getElementById('chart-price')?.clientWidth || window.innerWidth || 800;
+  const n = Math.max(focusBars(), Math.min(bars.length - T.viewFrom, Math.round(w / 1.05)));
+  return { focusLast: n, ahead: Math.round(n * 0.16) };
+}
+
 /**
  * يقرأ مجموعة محفوظة، ويفعّل تلقائيًا أي خيار جديد أُضيف للتطبيق بعد آخر
  * حفظ — حتى لا تختفي الميزات الجديدة عمّن استخدم التطبيق من قبل.
@@ -106,14 +126,15 @@ const INDICATOR_IDS = [
 ];
 
 /* الشكل الافتراضي: رسم هادئ. الباقي كله موجود في «المؤشرات» و«طبقات الرسم» لمن أراده */
-const CLEAN_INDICATORS = ['ema50', 'ema200', 'volume', 'rsi'];
-const CLEAN_LAYERS = ['confluence', 'flowzones', 'plan'];
+const CLEAN_INDICATORS = ['volume', 'rsi'];
+const CLEAN_LAYERS = ['trendlines'];
 
-/* مرة واحدة لكل جهاز: الانتقال إلى المظهر الأبيض والرسم الهادئ، وبعدها يُحترم اختيار المستخدم */
+/* مرة واحدة لكل جهاز: الانتقال إلى المظهر الأبيض ثم إلى رسمة الترند وحدها، وبعدها يُحترم اختيار المستخدم */
 function applyCleanLook() {
-  if (load('look', 1) >= 2) return;
-  save('look', 2);
-  save('theme', 'light');
+  const seen = load('look', 1);
+  if (seen >= 3) return;
+  save('look', 3);
+  if (seen < 2) save('theme', 'light');
   save('indicators', CLEAN_INDICATORS);
   save('indicators:known', INDICATOR_IDS);
   save('layers', CLEAN_LAYERS);
@@ -133,6 +154,7 @@ const state = {
   // المناطق المعروضة افتراضيًا — الباقي يُفعّل من لوحة «طبقات الرسم»
   layers: loadSet('layers', LAYERS.map((l) => l.id), CLEAN_LAYERS),
   profileMode: load('profileMode', 'off'),
+  wideView: load('wideView', true),
   confluence: { supports: [], resistances: [], all: [] },
   liquidity: { ok: false },
   waves: { ok: false },
@@ -577,7 +599,7 @@ async function loadSymbol() {
     state.cachedAt = data.cachedAt || null;
 
     renderHeader();
-    cm.setBars(state.bars, { focusLast: focusBars() });
+    cm.setBars(state.bars, viewOptions(state.bars));
     drawIndicators();
     // أطر التأكيد لسهم سابق لا تُستعمل لهذا السهم (كانت تعطي اتجاهه وصفقته اليومية لسهم آخر حتى تصل أطره)
     if (state.htfSymbol !== state.symbol) state.htf = {};
@@ -770,6 +792,24 @@ function indexAtTime(bars, time) {
 const sharesText = (v) =>
   v >= 1e6 ? `${(v / 1e6).toFixed(1)} مليون` : v >= 1e3 ? `${Math.round(v / 1e3)} ألف` : String(Math.round(v));
 
+/** سطر فوق الشارت يقول الترند بالكلام، وزر الرؤية الواسعة/القريبة */
+function renderTrendNote(T) {
+  $('trend-note').hidden = !T;
+  if (!T) return;
+  $('trend-text').textContent = T.ok ? T.summary : T.reason;
+  $('btn-view').hidden = !T.ok;
+  $('btn-view').textContent = state.wideView ? '🔍 قريب' : '↔ واسع';
+}
+
+function toggleView() {
+  state.wideView = !state.wideView;
+  save('wideView', state.wideView);
+  const bars = replay.active ? replay.visibleBars : state.bars;
+  if (!bars.length) return;
+  cm.setBars(bars, viewOptions(bars));
+  drawAnalysisLayers();
+}
+
 function drawAnalysisLayers() {
   const bars = replay.active ? replay.visibleBars : state.bars;
   const A = state.analysis;
@@ -787,6 +827,9 @@ function drawAnalysisLayers() {
   // تعبئة أخف على الشاشة الضيقة: المناطق تتراكب فتحجب الشموع
   const dim = (rgba, factor) => rgba.replace(/,\s*([\d.]+)\)$/, (m, a) => `,${(+a * factor).toFixed(3)})`);
   const F = (c) => (compact ? dim(c, 0.6) : c);
+
+  const drawing = state.layers.has('trendlines') ? trendDrawing(bars) : null;
+  renderTrendNote(drawing);
 
   /* --- فجوات القيمة العادلة على الفريم الحالي --- */
   if (state.layers.has('fvg')) {
@@ -1070,6 +1113,10 @@ function drawAnalysisLayers() {
 
   /* --- مستويات خطة التداول كخطوط سعرية على المحور --- */
   cm.clearPriceLines();
+  // أسعار المستويات الأفقية على المحور؛ الخط نفسه يُرسم من أول قمة/قاع على الطبقة الإضافية
+  (drawing?.levels || []).forEach((l) =>
+    cm.addPriceLine({ price: l.price, color: l.side === 'support' ? '#2962ff' : '#cf5f66', title: '', lineVisible: false })
+  );
   const zv = zoneView();
   if (state.layers.has('plan') && zv) {
     // السعر على دعم: تُرسم صفقة الدعم نفسها التي في قائمة الفرص ولوحة الخطة
@@ -1146,7 +1193,7 @@ function drawAnalysisLayers() {
     });
   }
 
-  cm.setOverlayData({ zones, lines, labels, segments });
+  cm.setOverlayData({ zones, lines, labels, segments, drawing });
 }
 
 /* ------------------------------------------------------------------ */
@@ -3279,7 +3326,7 @@ function exitReplay() {
   replay.stop();
   $('replay-bar').hidden = true;
   $('btn-replay').classList.remove('active');
-  cm.setBars(state.bars, { focusLast: focusBars() });
+  cm.setBars(state.bars, viewOptions(state.bars));
   recompute(state.bars);
 }
 
@@ -3298,6 +3345,7 @@ function renderReplayState(s) {
 /* ------------------------------------------------------------------ */
 
 function wireUI() {
+  $('btn-view').onclick = toggleView;
   // التبويبات الجانبية
   $('side-tabs').addEventListener('click', (e) => {
     const btn = e.target.closest('.tab');
@@ -3432,7 +3480,7 @@ function wireResize() {
       lastW = w;
       const bars = replay.active ? replay.visibleBars : state.bars;
       if (!bars.length) return;
-      if (changed) cm.setBars(bars, { focusLast: focusBars() });
+      if (changed) cm.setBars(bars, viewOptions(bars));
       drawIndicators();
       drawAnalysisLayers();
     }, 220);

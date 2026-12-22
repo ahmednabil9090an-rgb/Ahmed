@@ -174,8 +174,8 @@ export class ChartManager {
     return c == null ? null : c;
   }
 
-  setOverlayData({ zones = [], lines = [], labels = [], segments = [] } = {}) {
-    this.overlays = { zones, lines, labels, segments };
+  setOverlayData({ zones = [], lines = [], labels = [], segments = [], drawing = null } = {}) {
+    this.overlays = { zones, lines, labels, segments, drawing };
     this.drawOverlay();
   }
 
@@ -477,6 +477,7 @@ export class ChartManager {
      * ليستطيع إضافة تسميات POC وحدّي منطقة القيمة إلى الطابور نفسه. */
     this._drawProfile(ctx, right, h, queueLabel);
     this._drawTrend(ctx, right, h);
+    this._drawTrendlines(ctx, right, h, queueLabel);
 
     // المناطق المستطيلة
     for (const z of this.overlays.zones) {
@@ -583,6 +584,83 @@ export class ChartManager {
     }
   }
 
+  /**
+   * رسمة الترند (trendlines.js): قناة مظللة بخط وسط منقّط، قناة قصيرة ملوّنة، خط الترند العكسي،
+   * ومستويات أفقية. كلها تمتد إلى ما بعد آخر شمعة حتى طرف الرسم.
+   */
+  _drawTrendlines(ctx, right, h, queueLabel) {
+    const T = this.overlays.drawing;
+    if (!T || !this.bars?.length) return;
+    const dark = this.theme === 'dark';
+    const main = dark ? '#e5e9f0' : '#2962ff';
+    h -= this.priceChart.timeScale().height?.() || 0; // لا رسم فوق شريط التواريخ
+    const last = this.bars.length - 1;
+    const edge = this.priceChart.timeScale().coordinateToLogical(right);
+    const end = Math.max(last, edge ?? last);
+    const price = (v) => v.toFixed(Math.abs(v) < 1 ? 3 : 2);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, right, h);
+    ctx.clip();
+    ctx.lineJoin = 'round';
+
+    const line = (f, a, b, color, width, dash = []) => {
+      const pts = [this._x(a), this._y(f(a)), this._x(b), this._y(f(b))];
+      if (pts.some((v) => v == null)) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dash);
+      ctx.beginPath();
+      ctx.moveTo(pts[0], pts[1]);
+      ctx.lineTo(pts[2], pts[3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    };
+    const fill = (c, a, b, color) => {
+      const q = [[a, c.upper], [b, c.upper], [b, c.lower], [a, c.lower]].map(([i, f]) => [this._x(i), this._y(f(i))]);
+      if (q.some(([x, y]) => x == null || y == null)) return;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      q.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    // المستويات أولًا: خطوط رفيعة خلف القنوات (أسعارها على المحور)
+    for (const l of T.levels || []) {
+      const c = l.side === 'support' ? (dark ? 'rgba(77,132,255,.8)' : 'rgba(41,98,255,.55)') : dark ? 'rgba(226,92,100,.8)' : 'rgba(207,95,102,.65)';
+      line(() => l.price, l.from, end, c, 1.1);
+    }
+
+    if (T.main) {
+      fill(T.main, T.main.from, end, dark ? 'rgba(200,206,220,.13)' : 'rgba(41,98,255,.055)');
+      line(T.main.upper, T.main.from, end, main, 2);
+      line(T.main.lower, T.main.from, end, main, 2);
+      line(T.main.mid, T.main.from, end, dark ? 'rgba(229,233,240,.75)' : 'rgba(41,98,255,.55)', 1, [5, 5]);
+      // التسمية عند أول ما يظهر من القناة، والرقم سعر الخط عند آخر شمعة
+      const at = Math.max(T.main.from, this.priceChart.timeScale().coordinateToLogical(8) ?? 0);
+      const x = this._x(at) ?? 8;
+      queueLabel(`سقف القناة ${price(T.main.now.upper)}`, x, (this._y(T.main.upper(at)) ?? 0) - 17, main, 12);
+      queueLabel(`قاع القناة ${price(T.main.now.lower)}`, x, Math.min((this._y(T.main.lower(at)) ?? 0) + 5, h - 18), main, 12);
+    }
+    if (T.short) {
+      const rgb = T.short.dir === 'down' ? '207,95,102' : T.short.dir === 'up' ? '34,160,90' : '138,143,163';
+      const stop = Math.min(end, last + Math.round((last - T.short.from) * 0.45));
+      fill(T.short, T.short.from, stop, `rgba(${rgb},.1)`);
+      line(T.short.upper, T.short.from, stop, `rgba(${rgb},.95)`, 1.6);
+      line(T.short.lower, T.short.from, stop, `rgba(${rgb},.95)`, 1.6);
+      line(T.short.mid, T.short.from, stop, `rgba(${rgb},.7)`, 1, [4, 4]);
+    }
+    if (T.counter) {
+      const c = T.counter;
+      // المكسور البعيد عن السعر ينتهي بعد كسره بقليل، والقريب يمتد لأن السعر قد يعيد اختباره
+      const stop = c.brokenAt != null && !c.near ? Math.min(end, c.brokenAt + Math.round((c.brokenAt - c.from) * 0.25)) : end;
+      line(c.at, c.from, stop, '#f59e0b', 1.8);
+    }
+    ctx.restore();
+  }
+
   /** داخل منطقة الشراء والبيع: شريط أخضر بطول نسبة الشراء، وتحته أحمر بطول نسبة البيع */
   _drawFlow(f, x1, x2, top, height, queueLabel) {
     const ctx = this.ctx;
@@ -603,9 +681,13 @@ export class ChartManager {
   /* المزامنة بين النوافذ                                         */
   /* ---------------------------------------------------------- */
 
-  _wireSync(chart) {
+  /* النافذة التي يلمسها المستخدم وحدها تقود البقية. قبلها كان أي تغيّر تلقائي في نافذة فرعية
+   * (تمدّد حاويتها عند إنشائها) يزحزح نافذة السعر عن المدى المطلوب. */
+  _wireSync(chart, el = this.containers.price) {
+    const lead = () => { this._lead = chart; };
+    for (const ev of ['pointerdown', 'pointerenter', 'touchstart', 'wheel']) el.addEventListener(ev, lead, { passive: true, capture: true });
     chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-      if (this.syncing || !range) return;
+      if (this.syncing || !range || (this._lead ?? this.priceChart) !== chart) return;
       this.syncing = true;
       this.allCharts().forEach((c) => {
         if (c !== chart) c.timeScale().setVisibleLogicalRange(range);
@@ -632,8 +714,9 @@ export class ChartManager {
    * @param focusLast عدد الشموع المعروضة ابتداءً — أوضح بكثير من عرض
    *                  السلسلة كاملة، خاصة على شاشة الهاتف.
    */
-  setBars(bars, { keepView = false, focusLast = 120 } = {}) {
+  setBars(bars, { keepView = false, focusLast = 120, ahead = 4 } = {}) {
     this.bars = bars;
+    this._lead = this.priceChart;
     const data = bars.map((b) => ({
       time: b.time,
       open: b.open,
@@ -648,6 +731,7 @@ export class ChartManager {
       this._pendingFocus = null;
     } else if (focusLast && bars.length > focusLast) {
       this._pendingFocus = focusLast;
+      this._pendingAhead = ahead;
       this._applyFocus();
     } else {
       this.priceChart.timeScale().fitContent();
@@ -666,7 +750,7 @@ export class ChartManager {
     if (!f || this.bars.length <= f) return;
     this.priceChart
       .timeScale()
-      .setVisibleLogicalRange({ from: this.bars.length - f, to: this.bars.length + 4 });
+      .setVisibleLogicalRange({ from: this.bars.length - f, to: this.bars.length + (this._pendingAhead ?? 4) });
     if (this.containers.price.clientWidth < 120 && retries < 20) {
       requestAnimationFrame(() => this._applyFocus(retries + 1));
     }
@@ -766,7 +850,9 @@ export class ChartManager {
   /* ---------------------------------------------------------- */
 
   clearSubPanes() {
+    this._lead = this.priceChart;
     this.subPanes.forEach((p) => {
+      p.ro?.disconnect();
       p.chart.remove();
       p.el.remove();
     });
@@ -795,14 +881,24 @@ export class ChartManager {
       handleScroll: true,
       handleScale: true,
     });
-    this._wireSync(chart);
+    this._wireSync(chart, wrap);
+    // كل الشموع في محور الزمن، حتى التي لا قيمة للمؤشر عندها: وإلا اختلف ترقيم الشموع عن نافذة السعر
+    chart.addLineSeries({ priceLineVisible: false, lastValueVisible: false }).setData(this.bars.map((b) => ({ time: b.time })));
     const pane = { chart, el: wrap, series: [] };
     this.subPanes.set(id, pane);
+    pane.ro = new ResizeObserver(() => requestAnimationFrame(() => this._alignPane(pane)));
+    pane.ro.observe(wrap);
 
     // مزامنة فورية مع النافذة الرئيسية
-    const r = this.priceChart.timeScale().getVisibleLogicalRange();
-    if (r) chart.timeScale().setVisibleLogicalRange(r);
+    this._alignPane(pane);
     return pane;
+  }
+
+  /** يضع نافذة فرعية على مدى نافذة السعر نفسه */
+  _alignPane(pane) {
+    if (![...this.subPanes.values()].includes(pane)) return; // أُزيلت قبل أن يصل القياس
+    const r = this.priceChart.timeScale().getVisibleLogicalRange();
+    if (r) pane.chart.timeScale().setVisibleLogicalRange(r);
   }
 
   /* ---------------------------------------------------------- */
@@ -814,7 +910,7 @@ export class ChartManager {
     this.priceLines = [];
   }
 
-  addPriceLine({ price, color, title, dashed = true, width = 1 }) {
+  addPriceLine({ price, color, title, dashed = true, width = 1, lineVisible = true }) {
     if (price == null || !isFinite(price)) return null;
     const line = this.candles.createPriceLine({
       price,
@@ -822,6 +918,7 @@ export class ChartManager {
       lineWidth: width,
       lineStyle: dashed ? 2 : 0,
       axisLabelVisible: true,
+      lineVisible,
       title,
     });
     this.priceLines.push(line);
@@ -973,6 +1070,8 @@ export function renderSubPanes(cm, bars, active) {
     const pane = cm.addSubPane('rsi', 'RSI 14', h(95));
     const vals = I.rsi(I.closes(bars), 14);
     const line = pane.chart.addLineSeries({ color: '#8b5cf6', lineWidth: 1.6, priceLineVisible: false });
+    // متوسط المؤشر (14): تقاطعه مع الخط يوضّح انعطاف الزخم
+    const avg = pane.chart.addLineSeries({ color: '#eab308', lineWidth: 1.4, priceLineVisible: false });
     line.setData(bars.map((b, i) => ({ time: b.time, value: vals[i] })).filter((p) => p.value != null));
     [30, 50, 70].forEach((lvl) =>
       line.createPriceLine({
@@ -983,7 +1082,12 @@ export function renderSubPanes(cm, bars, active) {
         axisLabelVisible: false,
       })
     );
-    pane.series.push(line);
+    const from = vals.findIndex((v) => v != null);
+    if (from >= 0) {
+      const m = I.sma(vals.slice(from), 14);
+      avg.setData(bars.slice(from).map((b, i) => ({ time: b.time, value: m[i] })).filter((p) => p.value != null));
+    }
+    pane.series.push(line, avg);
   }
 
   if (shown.has('macd')) {
