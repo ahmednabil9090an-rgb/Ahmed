@@ -664,17 +664,21 @@ export class ChartManager {
   /** داخل منطقة الشراء والبيع: شريط أخضر بطول نسبة الشراء، وتحته أحمر بطول نسبة البيع */
   _drawFlow(f, x1, x2, top, height, queueLabel) {
     const ctx = this.ctx;
-    const w = Math.min(x2 - x1, 120);
+    // رؤية واسعة: الشموع رفيعة والنص الطويل يحجب آخرها، فيُختصر ويوضع في الفراغ بعد آخر شمعة
+    const wide = (this.priceChart.timeScale().options().barSpacing ?? 8) < 4;
+    const lastX = this._x(this.bars.length - 1) ?? x1;
+    const w = wide ? Math.max(12, x2 - Math.max(x1, lastX + 3)) : Math.min(x2 - x1, 120);
     const half = height / 2;
     ctx.fillStyle = 'rgba(23,178,106,.32)';
     ctx.fillRect(x2 - (w * f.buyPct) / 100, top, (w * f.buyPct) / 100, half);
     ctx.fillStyle = 'rgba(201,96,102,.32)';
     ctx.fillRect(x2 - (w * (100 - f.buyPct)) / 100, top + half, (w * (100 - f.buyPct)) / 100, half);
     const buy = Math.round(f.buyPct);
-    queueLabel(
-      `شراء ${buy}٪ · بيع ${100 - buy}٪ · صافي ${f.buyers ? 'شراء' : 'بيع'} ${f.net}`,
-      x2 - 175, top + height / 2 - 7, f.buyers ? 'rgba(23,178,106,1)' : 'rgba(201,96,102,1)', 15
-    );
+    const color = f.buyers ? 'rgba(23,178,106,1)' : 'rgba(201,96,102,1)';
+    const y = top + height / 2 - 7;
+    // العزل يُبقي ٪ بجوار رقمها داخل النص العربي
+    if (wide) queueLabel(f.buyers ? `شراء \u2066${buy}٪\u2069` : `بيع \u2066${100 - buy}٪\u2069`, x2, y, color, 15);
+    else queueLabel(`شراء ${buy}٪ · بيع ${100 - buy}٪ · صافي ${f.buyers ? 'شراء' : 'بيع'} ${f.net}`, x2 - 175, y, color, 15);
   }
 
   /* ---------------------------------------------------------- */

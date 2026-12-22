@@ -127,13 +127,18 @@ const INDICATOR_IDS = [
 
 /* الشكل الافتراضي: رسم هادئ. الباقي كله موجود في «المؤشرات» و«طبقات الرسم» لمن أراده */
 const CLEAN_INDICATORS = ['volume', 'rsi'];
-const CLEAN_LAYERS = ['trendlines'];
+const CLEAN_LAYERS = ['trendlines', 'flowzones'];
 
 /* مرة واحدة لكل جهاز: الانتقال إلى المظهر الأبيض ثم إلى رسمة الترند وحدها، وبعدها يُحترم اختيار المستخدم */
 function applyCleanLook() {
   const seen = load('look', 1);
-  if (seen >= 3) return;
-  save('look', 3);
+  if (seen >= 4) return;
+  save('look', 4);
+  // من وصل لرسمة الترند: تُضاف مناطق الشراء والبيع فقط، وباقي اختياراته كما هي
+  if (seen === 3) {
+    save('layers', [...new Set([...load('layers', CLEAN_LAYERS), 'flowzones'])]);
+    return;
+  }
   if (seen < 2) save('theme', 'light');
   save('indicators', CLEAN_INDICATORS);
   save('indicators:known', INDICATOR_IDS);
