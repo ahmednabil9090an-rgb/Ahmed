@@ -86,11 +86,9 @@ Save only. No Submit, Confirm or invoice.
 | 7 | 15111031 | Copper Coupling 5/8" | 10 | 0.220 | 2.200 |
 | 8 | 15111029 | Copper Coupling 3/8" | 20 | 0.160 | 3.200 |
 | 9 | 20120561 | Insulation Foam 7/8" | 60 | 0.230 | 13.800 |
+| 10 | 20120557 | Insulation Foam 5/8" | 50 | 0.180 | 9.000 |
 
-Order total for the lines above: **1354.550 KD**
-
-Held back (do not enter until confirmed):
-- Insulation Foam 5/8": 50 - no price
+Order total for the lines above: **1363.550 KD**
 
 ## Al Abrar Co - B2 - Customer PO number: 0093/ACR/26/AN
 
@@ -105,11 +103,9 @@ Held back (do not enter until confirmed):
 | 7 | 15111031 | Copper Coupling 5/8" | 10 | 0.220 | 2.200 |
 | 8 | 15111029 | Copper Coupling 3/8" | 15 | 0.160 | 2.400 |
 | 9 | 20120561 | Insulation Foam 7/8" | 20 | 0.230 | 4.600 |
+| 10 | 20120557 | Insulation Foam 5/8" | 50 | 0.180 | 9.000 |
 
-Order total for the lines above: **745.950 KD**
-
-Held back (do not enter until confirmed):
-- Insulation Foam 5/8": 50 - no price
+Order total for the lines above: **754.950 KD**
 
 ## Al Abrar Co - B3 - Customer PO number: 0094/ACR/26/AN
 
@@ -126,11 +122,9 @@ Held back (do not enter until confirmed):
 | 9 | 15111031 | Copper Coupling 5/8" | 16 | 0.220 | 3.520 |
 | 10 | 15111029 | Copper Coupling 3/8" | 30 | 0.160 | 4.800 |
 | 11 | 20120561 | Insulation Foam 7/8" | 70 | 0.230 | 16.100 |
+| 12 | 20120557 | Insulation Foam 5/8" | 70 | 0.180 | 12.600 |
 
-Order total for the lines above: **1669.520 KD**
-
-Held back (do not enter until confirmed):
-- Insulation Foam 5/8": 70 - no price
+Order total for the lines above: **1682.120 KD**
 
 ## Al Abrar Co - AK Villa - Customer PO number: 0095/ACR/26/AN
 

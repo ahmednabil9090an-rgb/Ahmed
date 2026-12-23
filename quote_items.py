@@ -12,7 +12,7 @@ pipe 3/4", 1/2"        derived - landed cost NW-261006A x 1.25, rounded up
 coil 3/4", 3/8"        given by Ahmed, 22-Dec-2026
 elbow / coupling       list price on 0091/ACR/26/AN, before its lump discount
 elbow / coupling 3/8"  derived - one step below 1/2" on that same list
-P-trap, insulation     given by Ahmed, 22-Dec-2026 (5/8" foam still open)
+P-trap, insulation     given by Ahmed, 22-Dec-2026; 5/8" foam 0.180 on 23-Dec
 """
 
 # key -> (description lines, unit, unit price KD or None)
@@ -38,7 +38,7 @@ CATALOGUE = {
     # ---- insulation ------------------------------------------------------
     "ins78": (['Insulation Foam 7/8"'], "Nos", 0.230),
     "ins34": (['Insulation Foam 3/4"'], "Nos", 0.195),
-    "ins58": (['Insulation Foam 5/8"'], "Nos", None),   # not given yet
+    "ins58": (['Insulation Foam 5/8"'], "Nos", 0.180),
     "ins38": (['Insulation Foam 3/8"'], "Nos", 0.130),
 }
 
