@@ -69,6 +69,8 @@ SELLER = "AHMED NABIL"
 DATE = "12/22/2026"
 
 # ref, customer line, [(catalogue key, qty), ...]
+# 23-Dec-2026: B3 is wanted twice, so its quantities are doubled; AK Villa
+# pipe cut to 4 x 7/8" and 4 x 3/8", the other sizes struck off.
 QUOTES = [
     ("0092/ACR/26/AN", "Al Abrar Co - B1", [
         ("pipe78", 19), ("pipe58", 16), ("pipe38", 34),
@@ -83,17 +85,16 @@ QUOTES = [
         ("ins78", 20), ("ins58", 50),
     ]),
     ("0094/ACR/26/AN", "Al Abrar Co - B3", [
-        ("pipe78", 10), ("pipe58", 11), ("pipe38", 18), ("pipe12", 4),
-        ("elb78", 10), ("elb58", 10), ("elb38", 10),
-        ("cpl78", 7), ("cpl58", 8), ("cpl38", 15),
-        ("ins78", 35), ("ins58", 35),
+        ("pipe78", 20), ("pipe58", 22), ("pipe38", 36), ("pipe12", 8),
+        ("elb78", 20), ("elb58", 20), ("elb38", 20),
+        ("cpl78", 14), ("cpl58", 16), ("cpl38", 30),
+        ("ins78", 70), ("ins58", 70),
     ]),
     # AK Villa - the non-copper block under the insulation on the enquiry
     # (4-core wire, grey tape, brazing rod, PVC pipe) is left off on
     # instruction.
     ("0095/ACR/26/AN", "Al Abrar Co - AK Villa", [
-        ("pipe78", 13), ("pipe34", 1), ("pipe58", 2), ("pipe38", 8),
-        ("pipe12", 6),
+        ("pipe78", 4), ("pipe38", 4),
         ("coil34", 3), ("coil38", 3),
         ("trap78", 14), ("trap58", 2),
         ("ins78", 40), ("ins34", 48), ("ins38", 45),
