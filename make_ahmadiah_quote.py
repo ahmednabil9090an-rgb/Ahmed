@@ -11,7 +11,7 @@ QUOTE = {
     "subject": "Rubber insulation for AC pipes - MR 218660, MEP Khiran Sportsplex",
     "delivery": "Ex Stock, subject to availability",
     "items": [{"desc": ["AC Tube Rubber Insulation", '1 5/8" x 19 mm x 1.8 m'],
-               "unit": "Nos", "qty": 167, "price": None}],
+               "unit": "Nos", "qty": 167, "price": 1.080}],
     "note": [
         "Technical note: your requisition asks for 25 mm thick Armaflex. The item",
         "offered is 19 mm thick, proposed as an alternative, subject to your",
