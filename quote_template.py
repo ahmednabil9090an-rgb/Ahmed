@@ -193,6 +193,23 @@ def _page_one(c, q):
     _centre(c, f"{grand:.3f}", C_TOTAL, C_RIGHT,
             tbl_bot - TOT_ROW_H + 4.5, "ArialB", 9.5, RED)
 
+    disc = q.get("discount")
+    if disc:
+        # two more rows under the item total, as on quotation 0091
+        top = tbl_bot
+        for label, value in (("Discount  : KD", disc),
+                             ("Net Total Price  : KD", grand - disc)):
+            _rule(c, TBL_L, C_RIGHT, top + TOT_ROW_H)
+            for x in (TBL_L, C_TOTAL, C_RIGHT):
+                _vrule(c, x, top, top + TOT_ROW_H + 0.95)
+            c.setFont("ArialB", 9.5)
+            c.setFillColor(RED)
+            c.drawRightString(C_TOTAL - 5.0, _y(top + 4.5) - 7.8, label)
+            _centre(c, f"{value:.3f}", C_TOTAL, C_RIGHT, top + 4.5,
+                    "ArialB", 9.5, RED)
+            top += TOT_ROW_H
+        grand -= disc
+
     _footer(c, q["ref"], 1)
     return grand
 
