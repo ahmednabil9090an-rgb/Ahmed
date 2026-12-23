@@ -12,6 +12,8 @@ import {
   TV_DAILY_RES,
   fetchTvDaily,
   dailyData,
+  needsVolumeCheck,
+  repairVolumes,
 } from '../www/js/tvchart.js';
 import { MARKETS, describe } from '../www/js/symbols.js';
 
@@ -206,5 +208,49 @@ await suite('الشموع اليومية الاحتياطية', async () => {
     assert(!all.includes('VLMR.CA'), 'لا خط الدولار');
     equal(new Set(all).size, all.length); // بلا تكرار
     equal(describe('bony.ca').ar, 'بنيان للتنمية والتجارة');
+  });
+});
+
+suite('أحجام مليارية يسقط المزوّد الأساسي جزءًا منها', () => {
+  const day = 86400;
+  const ref = Array.from({ length: 40 }, (_, i) => ({ time: T + i * day, volume: 4e8 + i * 1e6 }));
+  ref[30].volume = 1566647367;
+  ref[35].volume = 2309069469;
+  const copy = (k = 1) => ref.map((b) => ({ ...b, volume: Math.round(b.volume * k) }));
+
+  test('الجلسة الناقصة تُصحَّح والسليمة لا تُمسّ', () => {
+    const bars = copy();
+    bars[30].volume -= 2 ** 30;
+    bars[35].volume = 2717;
+    equal(repairVolumes(bars, ref), 2);
+    equal(bars[30].volume, 1566647367);
+    equal(bars[35].volume, 2309069469);
+    equal(bars[10].volume, ref[10].volume);
+  });
+  test('نسبة تعديل ثابتة بين المصدرين ليست خطأً، والتصحيح يحترمها', () => {
+    const bars = copy(0.8);
+    equal(repairVolumes(bars, ref), 0);
+    bars[30].volume = 5;
+    equal(repairVolumes(bars, ref), 1);
+    close(bars[30].volume, 1566647367 * 0.8, 1e4);
+  });
+  test('يوم غائب عن المزوّد الأساسي لا يُضاف إلى الجلسة السابقة', () => {
+    const bars = copy();
+    bars.splice(20, 1);
+    equal(repairVolumes(bars, ref), 0);
+    equal(bars[19].volume, ref[19].volume);
+  });
+  test('الأسبوعي يُقارن بمجموع أيامه', () => {
+    const weeks = [];
+    for (let i = 0; i < 40; i += 5) weeks.push({ time: ref[i].time, volume: ref.slice(i, i + 5).reduce((s, b) => s + b.volume, 0) });
+    const right = weeks[7].volume;
+    weeks[7].volume = 492908260;
+    equal(repairVolumes(weeks, ref), 1);
+    equal(weeks[7].volume, right);
+  });
+  test('يُسأل المصدر الثاني عن أصحاب الأحجام الضخمة وحدهم', () => {
+    assert(needsVolumeCheck(ref));
+    assert(!needsVolumeCheck([{ volume: 5e6 }]));
+    assert(!needsVolumeCheck([]));
   });
 });

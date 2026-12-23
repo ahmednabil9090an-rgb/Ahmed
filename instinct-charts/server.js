@@ -28,7 +28,7 @@ import {
   createCache,
 } from './www/js/provider.js';
 import { fetchEgxSnapshot, appendTodayBar, isEgx, bareSymbol } from './www/js/egxlive.js';
-import { fetchTvBars, intradayData, TV_RES, TV_DAILY_RES, fetchTvDaily, dailyData } from './www/js/tvchart.js';
+import { fetchTvBars, intradayData, TV_RES, TV_DAILY_RES, fetchTvDaily, dailyData, needsVolumeCheck, repairVolumes } from './www/js/tvchart.js';
 import { MARKETS, MARKET_INDEX } from './www/js/symbols.js';
 import { isLme, lmeYearUrl, parseWestmetall, mergeRows, lmeSeries, lmeYearsFor } from './www/js/lme.js';
 import { buildEqualWeightIndex, breadthHistory, ANCHOR_TIME } from './www/js/marketindex.js';
@@ -265,6 +265,17 @@ async function getSeries(symbol, tf) {
       }
     } catch {
       /* اللقطة تعذّرت — نكتفي بما لدى المزوّد الأساسي */
+    }
+  }
+
+  if (isEgx(symbol) && TV_DAILY_RES[tf] && needsVolumeCheck(data.bars)) {
+    try {
+      const dKey = `tvd:${symbol}`;
+      let daily = cache.get(dKey);
+      if (!daily) cache.set(dKey, (daily = (await fetchTvDaily(symbol, '1d')).bars), TF['1d'].ttl);
+      data.meta.volumeFixed = repairVolumes(data.bars, daily);
+    } catch (err) {
+      console.log(`  تعذّر فحص أحجام ${symbol} ${tf}: ${err.message}`);
     }
   }
 

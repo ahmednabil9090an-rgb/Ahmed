@@ -1,7 +1,105 @@
 {
- "generatedAt": "2026-12-22T20:26:51.569Z",
+ "generatedAt": "2026-12-23T17:29:23.685Z",
  "source": "جريدة حابي — بيانات البورصة المصرية",
  "sessions": [
+  {
+   "date": "2026-12-23",
+   "time": "15:13",
+   "kind": "close",
+   "indices": {
+    "egx30": {
+     "pct": 0.39,
+     "level": 50806
+    },
+    "egx70": {
+     "pct": 0.32
+    },
+    "egx100": {
+     "pct": 0.25
+    }
+   },
+   "value": 4736,
+   "companies": 225,
+   "trades": 127826,
+   "up": 88,
+   "down": 116,
+   "flat": 22,
+   "flows": {
+    "fr": {
+     "total": -161.915,
+     "ind": 48.409,
+     "inst": -210.325,
+     "ok": true,
+     "fixed": false
+    },
+    "ar": {
+     "total": -23.469,
+     "ind": 15.272,
+     "inst": -38.741,
+     "ok": true,
+     "fixed": false
+    },
+    "eg": {
+     "total": 185.384,
+     "ind": 77.178,
+     "inst": 108.205,
+     "ok": true,
+     "fixed": false
+    }
+   },
+   "title": "البورصة المصرية تصعد 0.39% والتداولات دون 5 مليارات جنيه",
+   "url": "https://hapijournal.com/2026/12/23/%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d8%a7%d9%84%d9%85%d8%b5%d8%b1%d9%8a%d8%a9-%d8%aa%d8%b5%d8%b9%d8%af-0-39-%d9%88%d8%a7%d9%84%d8%aa%d8%af%d8%a7%d9%88%d9%84%d8%a7%d8%aa-%d8%af%d9%88%d9%86-5/",
+   "source": "حابي"
+  },
+  {
+   "date": "2026-12-23",
+   "time": "10:54",
+   "kind": "morning",
+   "indices": {
+    "egx30": {
+     "pct": 0.37,
+     "level": 50794
+    },
+    "egx70": {
+     "pct": 0.84
+    },
+    "egx100": {
+     "pct": 0.72
+    }
+   },
+   "value": 364.892,
+   "companies": 216,
+   "trades": 11168,
+   "up": 72,
+   "down": 23,
+   "flat": 121,
+   "flows": {
+    "ar": {
+     "total": 9.845,
+     "ind": 9.912,
+     "inst": -0.066688,
+     "ok": true,
+     "fixed": false
+    },
+    "fr": {
+     "total": 0.94087,
+     "ind": -0.16368000000000002,
+     "inst": 1.104,
+     "ok": true,
+     "fixed": false
+    },
+    "eg": {
+     "total": -10.786,
+     "ind": 9.226,
+     "inst": -20.013,
+     "ok": true,
+     "fixed": false
+    }
+   },
+   "title": "صعود جماعي لمؤشرات البورصة بالتعاملات الصباحية والثلاثيني يرتفع 0.37%",
+   "url": "https://hapijournal.com/2026/12/23/%d8%b5%d8%b9%d9%88%d8%af-%d8%ac%d9%85%d8%a7%d8%b9%d9%8a-%d9%84%d9%85%d8%a4%d8%b4%d8%b1%d8%a7%d8%aa-%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d8%a8%d8%a7%d9%84%d8%aa%d8%b9%d8%a7%d9%85%d9%84%d8%a7-180/",
+   "source": "حابي"
+  },
   {
    "date": "2026-12-22",
    "time": "15:27",

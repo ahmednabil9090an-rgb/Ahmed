@@ -19,6 +19,8 @@
  * «~h~<رقم>» يُعاد كما هو وإلا أُغلق الاتصال.
  */
 
+import { medianGap } from './provider.js';
+
 const URL_WS = 'wss://data.tradingview.com/socket.io/websocket?from=chart%2F&type=chart';
 
 /** دقّة المصدر لكل فريم في التطبيق */
@@ -239,4 +241,61 @@ export function intradayData(symbol, tf, { bars, info = {} }, dailyMeta = {}) {
     bars,
     timeframe: tf,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* تصحيح أحجام المزوّد الأساسي عند الأحجام المليارية                     */
+/* ------------------------------------------------------------------ */
+
+/* المزوّد الأساسي يُسقط 2^30 سهم (1.07 مليار) من حجم الجلسة التي تتجاوزها:
+ * «المطورون العرب» يوم 21 ديسمبر 2026 جاء 493 مليونًا وحجمه 1,567 مليونًا.
+ * والأسبوعي والشهري يرثان الخطأ. */
+const HUGE_VOLUME = 2 ** 28;
+
+/** هل السهم من أصحاب الأحجام الضخمة؟ وحده يُسأل عنه المصدر الثاني، لا السوق كله */
+export function needsVolumeCheck(bars) {
+  return (bars || []).slice(-500).some((b) => b.volume >= HUGE_VOLUME);
+}
+
+const cairoDay = (t) => Math.floor((t + 3 * 3600) / 86400);
+
+/**
+ * يصحّح في المكان حجم كل شمعة تخالف مجموع أيامها في المصدر الثاني بأكثر من 20%.
+ * تُقاس المخالفة على النسبة المعتادة حول الشمعة (وسيط 31 شمعة)، لأن المصدرين قد
+ * يعدّلان الأحجام القديمة للتقسيمات بنسبتين مختلفتين وليس ذلك خطأً.
+ * @param {object[]} bars  شموع يومية أو أسبوعية أو شهرية
+ * @param {object[]} daily شموع يومية من المصدر الثاني
+ * @returns {number} عدد ما صُحِّح
+ */
+export function repairVolumes(bars, daily) {
+  if (!bars?.length || !daily?.length) return 0;
+  const ref = daily.map((b) => [cairoDay(b.time), b.volume || 0]);
+  const isDaily = (medianGap(bars) || 86400) < 4 * 86400;
+  const sums = [];
+  let j = 0;
+  for (let i = 0; i < bars.length; i++) {
+    const from = cairoDay(bars[i].time);
+    // اليومي يومه وحده: يوم غائب عن المزوّد الأساسي لا يُضاف حجمه إلى الجلسة السابقة
+    const to = isDaily ? from + 1 : i + 1 < bars.length ? cairoDay(bars[i + 1].time) : Infinity;
+    while (j < ref.length && ref[j][0] < from) j++;
+    // شمعة تسبق أول يوم في المصدر الثاني: مجموعها ناقص فلا يُقارن به
+    let sum = ref[0][0] > from ? NaN : 0;
+    for (; j < ref.length && ref[j][0] < to; j++) sum += ref[j][1];
+    sums.push(sum);
+  }
+  const ratio = bars.map((b, i) => (sums[i] > 0 && b.volume > 0 ? b.volume / sums[i] : null));
+  let fixed = 0;
+  bars.forEach((b, i) => {
+    if (!(sums[i] > 0)) return;
+    const near = ratio.slice(Math.max(0, i - 15), i + 16).filter((r) => r != null).sort((a, c) => a - c);
+    if (near.length < 5) return;
+    const mid = near[near.length >> 1];
+    // التقريب إلى 1 حين يتفق المصدران عادةً، فيخرج الحجم المعلن بلا كسور
+    const want = Math.round(sums[i] * (Math.abs(mid - 1) < 0.02 ? 1 : mid));
+    if (Math.abs(b.volume - want) > 0.2 * want) {
+      b.volume = want;
+      fixed++;
+    }
+  });
+  return fixed;
 }

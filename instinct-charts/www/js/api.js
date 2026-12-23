@@ -22,7 +22,7 @@ import {
   createCache,
 } from './provider.js';
 import { fetchEgxSnapshotNative, appendTodayBar, isEgx, bareSymbol } from './egxlive.js';
-import { fetchTvBars, intradayData, TV_RES, TV_DAILY_RES, fetchTvDaily, dailyData } from './tvchart.js';
+import { fetchTvBars, intradayData, TV_RES, TV_DAILY_RES, fetchTvDaily, dailyData, needsVolumeCheck, repairVolumes } from './tvchart.js';
 import { isLme, lmeYearUrl, parseWestmetall, mergeRows, lmeSeries, lmeYearsFor } from './lme.js';
 
 export const isNative = !!(
@@ -254,6 +254,17 @@ async function series(symbol, tf) {
           }
         } catch {
           /* اللقطة تعذّرت — نكتفي بما لدى المزوّد الأساسي */
+        }
+      }
+
+      if (isEgx(symbol) && TV_DAILY_RES[tf] && needsVolumeCheck(data.bars)) {
+        try {
+          const dKey = `tvd:${symbol}`;
+          let daily = memory.get(dKey);
+          if (!daily) memory.set(dKey, (daily = (await fetchTvDaily(symbol, '1d')).bars), TF['1d'].ttl);
+          data.meta.volumeFixed = repairVolumes(data.bars, daily);
+        } catch {
+          /* تعذّر المصدر الثاني — تبقى الأحجام كما جاءت */
         }
       }
 
