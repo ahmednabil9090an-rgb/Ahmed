@@ -126,10 +126,12 @@ def _page_one(c, q):
         _centre(c, v2, C_QTY, C_RIGHT, top + 4.0, "ArialB", 9.5)
 
     # --- intro -----------------------------------------------------------
-    _left(c, "Subject :  Supply Copper", 44.0, 152, "ArialB", 10.6)
+    subject = "Subject :  " + q.get("subject", "Supply Copper")
+    _left(c, subject, 44.0, 152, "ArialB", 10.6)
     c.setFillColor(black)
     c.setLineWidth(1.0)
-    c.line(44.0, _y(162.0), 169.5, _y(162.0))          # underline on Subject
+    c.line(44.0, _y(162.0),
+           44.0 + pdfmetrics.stringWidth(subject, "ArialB", 10.6), _y(162.0))
     _left(c, "Dear Sir,", 47.5, 185, "ArialB", 10.6)
     _left(c, "Thank you for your enquiry , we are pleased to quote as follows:-",
           124.3, 202, "CalibriB", 11.5)
@@ -213,14 +215,18 @@ def _page_two(c, q):
     c.setStrokeColor(TEAL)
     c.setLineWidth(1.05)
     c.rect(41.5, _y(189.3), 506.5 - 41.5, 189.3 - 136.9, stroke=1, fill=0)
-    _left(c, "It\u2019s a condition of this quotation that all materials should "
-             "be delivered within", 49.1, 143, "CalibriB", 11.6)
-    _left(c, "one month from the costumer PO.", 49.1, 157, "CalibriB", 11.6, RED)
-    _left(c, "This offer depend on LME today ", 49.1, 171, "CalibriB", 10.5)
-    w = pdfmetrics.stringWidth("This offer depend on LME today  ", "CalibriB", 10.5)
-    _left(c, "(International Price for Copper)", 49.1 + w, 171, "CalibriB", 10.5, RED)
-    w += pdfmetrics.stringWidth("(International Price for Copper) ", "CalibriB", 10.5)
-    _left(c, "pipe it will be change with LME", 49.1 + w, 171, "CalibriB", 10.5)
+    if q.get("note"):
+        for k, text in enumerate(q["note"]):
+            _left(c, text, 49.1, 143 + k * 14, "CalibriB", 11.0)
+    else:
+        _left(c, "It\u2019s a condition of this quotation that all materials should "
+                 "be delivered within", 49.1, 143, "CalibriB", 11.6)
+        _left(c, "one month from the costumer PO.", 49.1, 157, "CalibriB", 11.6, RED)
+        _left(c, "This offer depend on LME today ", 49.1, 171, "CalibriB", 10.5)
+        w = pdfmetrics.stringWidth("This offer depend on LME today  ", "CalibriB", 10.5)
+        _left(c, "(International Price for Copper)", 49.1 + w, 171, "CalibriB", 10.5, RED)
+        w += pdfmetrics.stringWidth("(International Price for Copper) ", "CalibriB", 10.5)
+        _left(c, "pipe it will be change with LME", 49.1 + w, 171, "CalibriB", 10.5)
 
     # --- signature -------------------------------------------------------
     _left(c, "Best Regards", 43.8, 215, "ArialB", 9.5, CYAN)
