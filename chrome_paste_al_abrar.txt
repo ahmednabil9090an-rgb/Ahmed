@@ -1,143 +1,70 @@
-You are entering sales orders in D365 in this Chrome tab. Follow the procedure, then create the orders listed after it. Do the B1 order first, show me its SO number and line table, and wait for my OK before the next one.
+The 4 Al Abrar sales orders ALREADY EXIST in D365 (https://fawaz.operations.dynamics.com/?cmp=10).
+Do NOT create new orders. Update the existing ones to match the lists below.
 
-## Sales orders in D365
-One sales order per quotation. Customer PO number = the customer's PO/LPO, or the quotation reference.
+STEP 1 - REVIEW ONLY, CHANGE NOTHING
+- In My Sales Order find each order by its Customer PO number (or by customer "Al Abrar").
+- Show me a table per order: item, current qty, new qty, current price, new price, action
+  (keep / change qty / change price / add line / remove line).
+- Tell me if any order is submitted, confirmed, picked, delivered or invoiced, or if you cannot
+  tell which order is which. Then wait for my OK.
 
+STEP 2 - AFTER MY OK
+- Change quantity on the existing line. Never add a duplicate line for an item.
+- Add only missing items: Add line > Item number > Tab > Quantity > Unit price.
+- Remove only the lines I approved as "remove line".
+- "Overwrite prices" popup: Unit price = No, then OK.
+- "Autoreservation" popup: OK, keep the quantity, tell me which items are short.
+- Save, click Refresh, re-enter any price or quantity the system changed, Save again.
+- Save only. Never Submit, Confirm, post or invoice.
+- Show each order's SO number and total, and check it equals the total below.
 
-System: Microsoft Dynamics 365 F&O, company 10: https://fawaz.operations.dynamics.com/?cmp=10
+Target lines: item | qty | unit price (KD)
 
-### Hard rules
-- Never Submit, Confirm, post or invoice unless Ahmed says so in chat. Only Save.
-- On order lines touch only Item number, then Quantity, then Unit price.
-- Search items by item code, never by description.
-- Pipes are per pipe (5.8 m), coils per roll (15 m), AC tube per piece (1.8 m).
-- When done, show a table (code, qty, unit price, net) and the order total, and check it equals the quote/PO total.
+PO 0092/ACR/26/AN (B1) - TOTAL 1363.550
+15120248 | 19 | 37.000
+15120235 | 16 | 20.600
+15120237 | 34 | 8.500
+15111026 | 15 | 0.400
+15111025 | 10 | 0.250
+15111033 | 15 | 0.350
+15111031 | 10 | 0.220
+15111029 | 20 | 0.160
+20120561 | 60 | 0.230
+20120557 | 50 | 0.180
 
-### 1. Create the order
-1. Favourites > My Sales Order > New (Create sales order).
-2. Customer account = customer code (C0001444 Forest United Co, C0004951 ANCO Construction,
-   C0002449 Rayat Al Jazeera, C0004800 Specialities Kumex). Given a name only, look it up.
-3. Sales category = Direct Sales. Site = TRADING. Warehouse = 10500308.
-4. Customer PO number = the PO/LPO number given; if none, "P.O".
-5. Sales responsible: type "AHMED NABIL", pick "Ahmed Nabil Mohamed Abdalla" (personnel 3521).
-   Typing only "AHMED" fails. Sales taker is the same person (prefilled).
-6. OK. Click Edit if the order opens read-only.
+PO 0093/ACR/26/AN (B2) - TOTAL 754.950
+15120248 | 6 | 37.000
+15120235 | 15 | 20.600
+15120237 | 23 | 8.500
+15111026 | 15 | 0.400
+15111025 | 10 | 0.250
+15111033 | 5 | 0.350
+15111031 | 10 | 0.220
+15111029 | 15 | 0.160
+20120561 | 20 | 0.230
+20120557 | 50 | 0.180
 
-### 2. Lines
-- Each item: Add line > Item number > Tab > Quantity > Unit price. Verify net = qty x price.
-- Discount is the LAST line: item 99520002, Quantity -1, Unit price = discount amount.
-- "Autoreservation" popup (not enough stock): OK, keep the ordered quantity, report the short items.
-- "Overwrite prices and discounts" popup: set Unit price to No, then OK.
-- Adding more of an item already on the order: raise the existing line, never a duplicate.
-- Grid scrolls sideways. After Add line wait 3-5 s, click the Item number cell and confirm focus
-  before typing. If a value did not land, retry on the same row.
+PO 0094/ACR/26/AN (B3) - TOTAL 1682.120
+15120248 | 20 | 37.000
+15120235 | 22 | 20.600
+15120237 | 36 | 8.500
+15120236 | 8 | 15.600
+15111026 | 20 | 0.400
+15111025 | 20 | 0.250
+15111023 | 20 | 0.160
+15111033 | 14 | 0.350
+15111031 | 16 | 0.220
+15111029 | 30 | 0.160
+20120561 | 70 | 0.230
+20120557 | 70 | 0.180
 
-### 3. JobNumber (mandatory)
-1. Favourites > Financial dimensions > JobNumber > Dimension values > New >
-   value = the sales order number (e.g. SO-100090461) > Save. Skip if it exists.
-2. Sales order > Header tab > Financial dimensions (bottom) > JobNumber = same SO number
-   (next to Employee 3521) > Save.
-
-### 4. Refresh and fix
-- On Lines click Refresh. The system usually resets prices (once also quantities). Re-enter
-  quoted unit prices and the discount price, fix quantities (No to "Overwrite prices"). Save.
-- Prices also reset after Submit to workflow; re-enter them then.
-
-### Balance order (partly delivered PO)
-Read the invoices given (or Invoice journal filtered by customer), subtract invoiced quantities
-per item from the PO, show the calculation first, then create a new order for the balance at PO prices.
-
-### Item codes (copper store 10500308)
-- NWM pipe 5.8m K: 3/8 15120237, 1/2 15120236, 5/8 15120235, 3/4 15120234, 7/8 15120248,
-  1-1/8 15120233, 1-3/8 15120232, 1-5/8 15120231, 2-1/8 15120249
-- NWM/Crane pipe 5.8m L: 3/8 15120245, 1/2 15120253, 5/8 15120252, 3/4 15120242, 7/8 15120243,
-  1-1/8 15120244, 1-5/8 15120247
-- Frego pipe 5.8m L: 3/8 15120599, 1/2 15120598, 5/8 15120597, 3/4 15120596, 7/8 15120595,
-  1-1/8 15120594, 1-3/8 15120601
-- Coils 15m: Crane/NWM 5/8x0.035 15100157, Frego 7/8x0.032 15100410, Frego 1/2x0.028 15100462,
-  Frego/Ruby 5/8x0.028 15100414, Frego/Ruby 3/4x0.030 15100412
-- AC tube 13mm x 1.8m: 3/8 20120566, 1/2 20120567, 5/8 20120568, 3/4 20120569, 7/8 20120574,
-  1-1/8 20120570, 1-3/8 20120571, 1-5/8 20120572, 2-1/8 20120573
-- AC tube 9mm: 1/4 20120562, 3/8 20120556, 1/2 20120560, 5/8 20120557, 3/4 20120558,
-  7/8 20120561, 1-1/8 20120559, 1-3/8 20120563, 1-5/8 20120564
-- AC tube 19mm: 1/4 20122067, 3/8 20120920, 1/2 20120921, 5/8 20120922, 3/4 20120923,
-  7/8 20120924, 1-1/8 20120925, 1-3/8 20120926, 1-5/8 20120927, 2-1/8 20120928
-- Sales discount: 99520002
-
-A code not listed: look it up in D365 by code; if not found, ask.
-
-# Sales orders to create - Al Abrar Co
-
-Follow the procedure above. One order per quotation.
-Customer account: look up "Al Abrar" by name.
-Customer PO number: the quotation reference shown on each order.
-Save only. No Submit, Confirm or invoice.
-
-## Al Abrar Co - B1 - Customer PO number: 0092/ACR/26/AN
-
-| # | Item number | Description | Qty | Unit price | Net |
-|---|---|---|---|---|---|
-| 1 | 15120248 | NWM COPPER PIPE 7/8"   OD X 0.065"WT X5.8 Mtr K | 19 | 37.000 | 703.000 |
-| 2 | 15120235 | NWM COPPER PIPE 5/8"   OD X 0.049"WT X5.8 Mtr K | 16 | 20.600 | 329.600 |
-| 3 | 15120237 | NWM COPPER PIPE 3/8"   OD X 0.035"WT X5.8 Mtr K | 34 | 8.500 | 289.000 |
-| 4 | 15111026 | Copper Elbow 7/8"  90⁰ | 15 | 0.400 | 6.000 |
-| 5 | 15111025 | Copper Elbow 5/8"  90⁰ | 10 | 0.250 | 2.500 |
-| 6 | 15111033 | Copper Coupling 7/8" | 15 | 0.350 | 5.250 |
-| 7 | 15111031 | Copper Coupling 5/8" | 10 | 0.220 | 2.200 |
-| 8 | 15111029 | Copper Coupling 3/8" | 20 | 0.160 | 3.200 |
-| 9 | 20120561 | Insulation Foam 7/8" | 60 | 0.230 | 13.800 |
-| 10 | 20120557 | Insulation Foam 5/8" | 50 | 0.180 | 9.000 |
-
-Order total for the lines above: **1363.550 KD**
-
-## Al Abrar Co - B2 - Customer PO number: 0093/ACR/26/AN
-
-| # | Item number | Description | Qty | Unit price | Net |
-|---|---|---|---|---|---|
-| 1 | 15120248 | NWM COPPER PIPE 7/8"   OD X 0.065"WT X5.8 Mtr K | 6 | 37.000 | 222.000 |
-| 2 | 15120235 | NWM COPPER PIPE 5/8"   OD X 0.049"WT X5.8 Mtr K | 15 | 20.600 | 309.000 |
-| 3 | 15120237 | NWM COPPER PIPE 3/8"   OD X 0.035"WT X5.8 Mtr K | 23 | 8.500 | 195.500 |
-| 4 | 15111026 | Copper Elbow 7/8"  90⁰ | 15 | 0.400 | 6.000 |
-| 5 | 15111025 | Copper Elbow 5/8"  90⁰ | 10 | 0.250 | 2.500 |
-| 6 | 15111033 | Copper Coupling 7/8" | 5 | 0.350 | 1.750 |
-| 7 | 15111031 | Copper Coupling 5/8" | 10 | 0.220 | 2.200 |
-| 8 | 15111029 | Copper Coupling 3/8" | 15 | 0.160 | 2.400 |
-| 9 | 20120561 | Insulation Foam 7/8" | 20 | 0.230 | 4.600 |
-| 10 | 20120557 | Insulation Foam 5/8" | 50 | 0.180 | 9.000 |
-
-Order total for the lines above: **754.950 KD**
-
-## Al Abrar Co - B3 - Customer PO number: 0094/ACR/26/AN
-
-| # | Item number | Description | Qty | Unit price | Net |
-|---|---|---|---|---|---|
-| 1 | 15120248 | NWM COPPER PIPE 7/8"   OD X 0.065"WT X5.8 Mtr K | 20 | 37.000 | 740.000 |
-| 2 | 15120235 | NWM COPPER PIPE 5/8"   OD X 0.049"WT X5.8 Mtr K | 22 | 20.600 | 453.200 |
-| 3 | 15120237 | NWM COPPER PIPE 3/8"   OD X 0.035"WT X5.8 Mtr K | 36 | 8.500 | 306.000 |
-| 4 | 15120236 | NWM COPPER PIPE 1/2"   OD X 0.049"WT X5.8 Mtr K | 8 | 15.600 | 124.800 |
-| 5 | 15111026 | Copper Elbow 7/8"  90⁰ | 20 | 0.400 | 8.000 |
-| 6 | 15111025 | Copper Elbow 5/8"  90⁰ | 20 | 0.250 | 5.000 |
-| 7 | 15111023 | Copper Elbow 3/8"  90⁰ | 20 | 0.160 | 3.200 |
-| 8 | 15111033 | Copper Coupling 7/8" | 14 | 0.350 | 4.900 |
-| 9 | 15111031 | Copper Coupling 5/8" | 16 | 0.220 | 3.520 |
-| 10 | 15111029 | Copper Coupling 3/8" | 30 | 0.160 | 4.800 |
-| 11 | 20120561 | Insulation Foam 7/8" | 70 | 0.230 | 16.100 |
-| 12 | 20120557 | Insulation Foam 5/8" | 70 | 0.180 | 12.600 |
-
-Order total for the lines above: **1682.120 KD**
-
-## Al Abrar Co - AK Villa - Customer PO number: 0095/ACR/26/AN
-
-| # | Item number | Description | Qty | Unit price | Net |
-|---|---|---|---|---|---|
-| 1 | 15120248 | NWM COPPER PIPE 7/8"   OD X 0.065"WT X5.8 Mtr K | 4 | 37.000 | 148.000 |
-| 2 | 15120237 | NWM COPPER PIPE 3/8"   OD X 0.035"WT X5.8 Mtr K | 4 | 8.500 | 34.000 |
-| 3 | 15100164 | NWM COPPER COIL 3/4"   OD X 0.035"WT X 15 Mtr | 3 | 33.000 | 99.000 |
-| 4 | 15100161 | NWM COPPER COIL 3/8"   OD X 0.024"WT X 15 Mtr | 3 | 14.500 | 43.500 |
-| 5 | 15111035 | Copper P-Trap 7/8" | 14 | 2.500 | 35.000 |
-| 6 | 15111078 | Copper P-Trap 5/8" | 2 | 1.500 | 3.000 |
-| 7 | 20120561 | Insulation Foam 7/8" | 40 | 0.230 | 9.200 |
-| 8 | 20120558 | Insulation Foam 3/4" | 48 | 0.195 | 9.360 |
-| 9 | 20120556 | Insulation Foam 3/8" | 45 | 0.130 | 5.850 |
-
-Order total for the lines above: **386.910 KD**
+PO 0095/ACR/26/AN (AK Villa) - TOTAL 386.910
+15120248 | 4 | 37.000
+15120237 | 4 | 8.500
+15100164 | 3 | 33.000
+15100161 | 3 | 14.500
+15111035 | 14 | 2.500
+15111078 | 2 | 1.500
+20120561 | 40 | 0.230
+20120558 | 48 | 0.195
+20120556 | 45 | 0.130
