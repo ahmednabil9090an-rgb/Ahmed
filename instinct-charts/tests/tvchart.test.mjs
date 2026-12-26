@@ -14,8 +14,11 @@ import {
   dailyData,
   needsVolumeCheck,
   repairVolumes,
+  hasSuspectGap,
+  undoFalseAdjustments,
+  groupDays,
 } from '../www/js/tvchart.js';
-import { MARKETS, describe } from '../www/js/symbols.js';
+import { MARKETS, describe, recommendable, isChartOnly } from '../www/js/symbols.js';
 
 const T = 1796716800; // 8 ديسمبر 2026 08:00 UTC = 10:00 القاهرة
 
@@ -252,5 +255,99 @@ suite('أحجام مليارية يسقط المزوّد الأساسي جزءً
     assert(needsVolumeCheck(ref));
     assert(!needsVolumeCheck([{ volume: 5e6 }]));
     assert(!needsVolumeCheck([]));
+  });
+});
+
+/* هيبكو، سبتمبر 2026: المصدر عدّل كل ما قبل 27 سبتمبر على اكتتاب أجّلته الرقابة المالية،
+ * وأعطى جلسة 21 سبتمبر بمقياس غير مقياس جاراتها. الأرقام من المصدر نفسه. */
+await suite('تعديل السعر على حدث لم يقع', async () => {
+  const day = 86400;
+  const S = 1789887600; // الأحد 20 سبتمبر 2026 10:00 القاهرة
+  const row = (d, open, high, low, close, volume) => ({ time: S + d * day, open, high, low, close, volume });
+  const adjusted = () => [
+    row(0, 10.78804757, 10.98393949, 10.36827918, 10.4242483, 3598360),
+    row(1, 7.29295033, 7.29295033, 6.8034906, 6.95522288, 6431611),
+    row(2, 9.94151466, 10.48721356, 8.9480628, 8.9480628, 4728452),
+    row(3, 8.948063, 8.948063, 8.059553, 8.059553, 181076),
+    row(4, 8.05955305, 8.05955305, 7.25499697, 7.25499697, 168696),
+    row(7, 10.37, 11.35, 9.34, 9.34, 15168867),
+    row(8, 9.34, 9.34, 8.41, 8.46, 8869236),
+  ];
+  const raw = () => [
+    row(0, 15.42, 15.7, 14.82, 14.9, 2517463),
+    row(1, 10.424249, 10.424249, 9.724635, 9.941515, 4499645),
+    row(2, 14.21, 14.99, 12.79, 12.79, 3308091),
+    row(3, 12.79, 12.79, 11.52, 11.52, 126683),
+    row(4, 11.52, 11.52, 10.37, 10.37, 118022),
+    row(7, 10.37, 11.35, 9.34, 9.34, 15168867),
+    row(8, 9.34, 9.34, 8.41, 8.46, 8869236),
+  ];
+  const wire = (bars) => ({ s1: { s: bars.map((b) => ({ v: [b.time, b.open, b.high, b.low, b.close, b.volume] })) } });
+  const source = (ws) => {
+    const none = ws.sent.some((m) => m.includes('adjustment\\":\\"none'));
+    ws.onmessage({ data: frame('symbol_resolved', ['cs', 'sym_1', {}]) });
+    ws.onmessage({ data: frame('timescale_update', ['cs', wire(none ? raw() : adjusted())]) });
+    ws.onmessage({ data: frame('series_completed', ['cs', 's1']) });
+  };
+
+  test('يعود السعر الأصلي والحجم الأصلي، وجلسة المقياس الشاذ تلحق بجاراتها', () => {
+    const bars = adjusted();
+    const undone = undoFalseAdjustments(bars, raw());
+    equal(undone.map((u) => u.date).join(), '2026-09-27,2026-09-21');
+    raw().forEach((r, i) => {
+      if (i === 1) return;
+      close(bars[i].close, r.close, 1e-4, `إغلاق ${i}`);
+      close(bars[i].volume, r.volume, 1, `حجم ${i}`);
+    });
+    close(bars[1].open, 14.9, 1e-3, 'افتتاحها = إغلاق ما قبلها');
+    close(bars[1].close, 14.21, 1e-3, 'إغلاقها = افتتاح ما بعدها');
+    assert(!hasSuspectGap(bars), 'لا قفزة باقية');
+  });
+  test('تجزئة حقيقية لا تُمسّ: السعر الأصلي قفز معها', () => {
+    // سهم مجاني لكل سهم: الأصلي نزل للنصف، والمصدر لم يعدّل ما قبله
+    const bars = [row(0, 20, 20.2, 19.8, 20, 10), row(1, 10, 10.1, 9.9, 10, 20), row(2, 10, 10.2, 9.9, 10.1, 20)];
+    assert(hasSuspectGap(bars));
+    const before = JSON.stringify(bars);
+    equal(undoFalseAdjustments(bars, JSON.parse(before)).length, 0);
+    equal(JSON.stringify(bars), before);
+  });
+  test('حركة بالحد اليومي ليست مشبوهة', () => {
+    assert(!hasSuspectGap([row(0, 10, 10, 10, 10, 1), row(1, 12, 12, 12, 12, 1), row(2, 9.6, 9.6, 9.6, 9.6, 1)]));
+    assert(!hasSuspectGap([]));
+  });
+  await testAsync('الجلب يسأل عن السعر الأصلي عند القفزة ويصحّح', async () => {
+    const { bars, info } = await fetchTvDaily('HBCO.CA', '1d', { WebSocketImpl: fakeWs(source) });
+    close(bars[4].close, 10.37, 1e-4);
+    equal(info.undoneAdjustments.length, 2);
+    equal(dailyData('HBCO.CA', '1d', { bars, info }).meta.undoneAdjustments.length, 2);
+  });
+  await testAsync('بلا قفزة: طلب واحد لا اثنان', async () => {
+    let requests = 0;
+    await fetchTvDaily('BONY.CA', '1d', {
+      WebSocketImpl: fakeWs((ws) => {
+        requests++;
+        ws.onmessage({ data: frame('timescale_update', ['cs', wire(raw().slice(2))]) });
+        ws.onmessage({ data: frame('series_completed', ['cs', 's1']) });
+      }),
+    });
+    equal(requests, 1);
+  });
+  await testAsync('الأسبوع الذي وقع الخطأ في وسطه يُبنى من أيامه المصحّحة', async () => {
+    const { bars } = await fetchTvDaily('HBCO.CA', '1wk', { WebSocketImpl: fakeWs(source) });
+    equal(bars.length, 2);
+    close(bars[0].open, 15.42, 1e-3);
+    close(bars[0].low, 10.37, 1e-3); // لا 9.72 كما في السعر الأصلي للمصدر
+    close(bars[0].close, 10.37, 1e-3);
+    equal(bars[1].open, 10.37);
+  });
+  test('الشهر يبدأ بأول جلسة فيه', () => {
+    const m = groupDays([row(9, 8, 9, 7, 8.5, 1), row(10, 8.5, 9.5, 8, 9, 2), row(11, 9, 10, 8, 9.5, 3)], '1mo');
+    equal(m.length, 2); // 29 و30 سبتمبر، ثم 1 أكتوبر
+    equal(m[0].close, 9);
+    equal(m[0].volume, 3);
+  });
+  test('هيبكو في القائمة للعرض فقط، بلا ترشيح', () => {
+    assert(describe('HBCO.CA') && isChartOnly('HBCO.CA'));
+    assert(!recommendable('HBCO.CA') && recommendable('BONY.CA'));
   });
 });

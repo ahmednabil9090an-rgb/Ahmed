@@ -18,7 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readCache } from './scrape-financials.mjs';
 import { buildMarketModel } from '../www/js/fairvalue.js';
-import { MARKETS, MARKET_INDEX } from '../www/js/symbols.js';
+import { MARKETS, MARKET_INDEX, isChartOnly } from '../www/js/symbols.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, '..', 'www', 'data', 'fundamentals.json');
@@ -100,7 +100,7 @@ async function main() {
   const pi = args.indexOf('--port');
   const port = pi >= 0 ? args[pi + 1] : '8099';
   if (!/^\d+$/.test(String(port))) throw new Error('--port يحتاج رقم منفذ');
-  const symbols = MARKETS.flatMap((m) => m.items.map((i) => i.symbol)).filter((s) => /\.CA$/i.test(s) && s !== MARKET_INDEX);
+  const symbols = MARKETS.flatMap((m) => m.items.map((i) => i.symbol)).filter((s) => /\.CA$/i.test(s) && s !== MARKET_INDEX && !isChartOnly(s));
 
   const stocks = {};
   const prices = {};

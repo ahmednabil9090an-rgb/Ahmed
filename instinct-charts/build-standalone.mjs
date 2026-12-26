@@ -232,7 +232,7 @@ const bundled = MODULES.map(([n, src]) => bundleModule(n, src)).join('\n\n');
 /* 2) جلب لقطة البيانات                                                 */
 /* ------------------------------------------------------------------ */
 
-const { MARKETS, MARKET_INDEX } = await import(path.join(WWW, 'js', 'symbols.js'));
+const { MARKETS, MARKET_INDEX, isChartOnly } = await import(path.join(WWW, 'js', 'symbols.js'));
 const { packBars, unpackBars, assertRoundTrip } = await import(path.join(WWW, 'js', 'packbars.js'));
 const { buildEqualWeightIndex, breadthHistory, ANCHOR_TIME } = await import(path.join(WWW, 'js', 'marketindex.js'));
 // المؤشر محسوب لا مجلوب، فيُستثنى من دورة الجلب
@@ -305,7 +305,7 @@ console.log(`تم: ${fetched} سلسلة، فشل ${failed}`);
  * و 70 و 100 لا أثر لهما في أي مصدر — فهذا بديل صريح لا بديلٌ عنها. */
 {
   const members = symbols
-    .filter((s) => /\.CA$/i.test(s))
+    .filter((s) => /\.CA$/i.test(s) && !isChartOnly(s))
     .map((s) => {
       const raw = series[`${s}|1d`];
       if (!raw) return null;

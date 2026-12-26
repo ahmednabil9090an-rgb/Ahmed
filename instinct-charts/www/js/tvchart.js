@@ -102,7 +102,26 @@ export function barsFromSeries(points) {
  * @param {Function} [o.WebSocketImpl] للاختبار؛ الافتراضي WebSocket العام
  * @returns {Promise<{ bars: object[], info: { description?: string, timezone?: string, delaySeconds?: number } }>}
  */
-export function fetchTvBars(symbol, tf, { res = TV_RES[tf], n = TV_BARS[tf] || 1000, timeoutMs = 15000, WebSocketImpl = globalThis.WebSocket } = {}) {
+export async function fetchTvBars(symbol, tf, opts = {}) {
+  const out = await requestBars(symbol, tf, opts);
+  if (!hasSuspectGap(out.bars)) return out;
+  /* قفزة لا تسمح بها حدود الجلسة: يُسأل المصدر عن السعر الأصلي قبل الحكم عليها.
+   * إن تعذّر بقيت الشموع كما جاءت. */
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const raw = await requestBars(symbol, tf, { ...opts, adjustment: 'none' });
+      const undone = undoFalseAdjustments(out.bars, raw.bars);
+      if (undone.length) out.info.undoneAdjustments = undone;
+      break;
+    } catch {
+      /* محاولة ثانية ثم الاكتفاء بالموجود */
+    }
+  }
+  return out;
+}
+
+/** طلب واحد للمصدر. adjustment: 'splits' للسعر المعدَّل بالتجزئة، و'none' للسعر الأصلي */
+function requestBars(symbol, tf, { res = TV_RES[tf], n = TV_BARS[tf] || 1000, timeoutMs = 15000, WebSocketImpl = globalThis.WebSocket, adjustment = 'splits' } = {}) {
   if (!res) return Promise.reject(new Error(`فريم غير مدعوم: ${tf}`));
   if (typeof WebSocketImpl !== 'function') return Promise.reject(new Error('WebSocket غير متاح في هذه البيئة'));
 
@@ -135,7 +154,7 @@ export function fetchTvBars(symbol, tf, { res = TV_RES[tf], n = TV_BARS[tf] || 1
     ws.onopen = () => {
       ws.send(frame('set_auth_token', ['unauthorized_user_token']));
       ws.send(frame('chart_create_session', [cs, '']));
-      ws.send(frame('resolve_symbol', [cs, 'sym_1', '=' + JSON.stringify({ symbol: tvSymbol(symbol), adjustment: 'splits', session: 'regular' })]));
+      ws.send(frame('resolve_symbol', [cs, 'sym_1', '=' + JSON.stringify({ symbol: tvSymbol(symbol), adjustment, session: 'regular' })]));
       ws.send(frame('create_series', [cs, 's1', 's1', 'sym_1', res, n, '']));
     };
     ws.onmessage = (ev) => {
@@ -167,10 +186,22 @@ export function fetchTvBars(symbol, tf, { res = TV_RES[tf], n = TV_BARS[tf] || 1
 }
 
 /** شموع يومية/أسبوعية/شهرية لسهم مصري من المصدر نفسه — الاحتياط حين يخلو المزوّد الأساسي */
-export function fetchTvDaily(symbol, tf, opts = {}) {
+export async function fetchTvDaily(symbol, tf, opts = {}) {
   const res = TV_DAILY_RES[tf];
-  if (!res) return Promise.reject(new Error(`فريم غير مدعوم: ${tf}`));
-  return fetchTvBars(symbol, tf, { n: TV_DAILY_BARS[tf], ...opts, res });
+  if (!res) throw new Error(`فريم غير مدعوم: ${tf}`);
+  if (tf === '1d') return fetchTvBars(symbol, tf, { ...opts, n: opts.n ?? TV_DAILY_BARS[tf], res });
+
+  /* الأسبوع أو الشهر الذي وقع التعديل الخاطئ في وسطه يخلط مقياسين في شمعة واحدة
+   * فلا يُصلَح من داخله، فيُعاد بناؤه من الأيام بعد تصحيحها. */
+  const [out, daily] = await Promise.all([
+    requestBars(symbol, tf, { ...opts, n: opts.n ?? TV_DAILY_BARS[tf], res }),
+    fetchTvDaily(symbol, '1d', { ...opts, n: undefined }).catch(() => null),
+  ]);
+  if (daily?.info.undoneAdjustments) {
+    out.bars = groupDays(daily.bars, tf);
+    out.info.undoneAdjustments = daily.info.undoneAdjustments;
+  }
+  return out;
 }
 
 /**
@@ -202,6 +233,7 @@ export function dailyData(symbol, tf, { bars, info = {} }) {
       dayHigh: last.high,
       dayLow: last.low,
       dailyFrom: 'TradingView',
+      undoneAdjustments: info.undoneAdjustments || [],
       delaySeconds: info.delaySeconds ?? 900,
       resolutionNote: null,
     },
@@ -232,6 +264,7 @@ export function intradayData(symbol, tf, { bars, info = {} }, dailyMeta = {}) {
       price: last.close,
       changePercent: prevClose ? (last.close / prevClose - 1) * 100 : (meta.changePercent ?? null),
       intradayFrom: 'TradingView',
+      undoneAdjustments: info.undoneAdjustments || [],
       delaySeconds: info.delaySeconds ?? 900,
       /* الدقّة هنا حقيقية بالتعريف. لا يُقاس الفارق الوسيط بين الشموع: في فريم
        * الأربع ساعات تتناوب فجوة 4 ساعات وفجوة الليل، فيُظنّ الفريم يوميًا خطأً. */
@@ -241,6 +274,95 @@ export function intradayData(symbol, tf, { bars, info = {} }, dailyMeta = {}) {
     bars,
     timeframe: tf,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* تعديلات سعر على حدث لم يقع                                           */
+/* ------------------------------------------------------------------ */
+
+/* المصدر يعدّل الأسعار القديمة عند زيادات رأس المال، وقد يعدّلها على زيادة أُعلن
+ * موعدها ثم أُجِّلت: «هيبكو» قُسمت أسعاره قبل 27 سبتمبر 2026 على 1.43 لاكتتاب أجّلته
+ * الرقابة المالية، فظهرت قفزة 43% لم تحدث وصار كل ما قبلها أرخص من الحقيقة.
+ *
+ * الحد اليومي في البورصة 20%، فافتتاح يبعد عن إغلاق الجلسة السابقة أكثر من هذا
+ * الهامش ليس حركة سعر. والحَكَم هو السعر الأصلي: إن لم يقفز هو الآخر فالتعديل خاطئ
+ * ويُلغى، وإن قفز فالحدث حقيقي ولا يُمسّ. وينطبق هذا على حدث حقيقي عدّله المصدر مرتين
+ * في شموع الساعة (EXPA قبل 18 سبتمبر 2025): الأصلي فيها معدَّل سلفًا فلا يقفز. */
+export const SESSION_GAP = 1.27;
+
+const beyondLimit = (a, b) => a > b * SESSION_GAP || b > a * SESSION_GAP;
+
+/** هل في السلسلة قفزة افتتاح أكبر مما تسمح به الجلسة؟ */
+export function hasSuspectGap(bars) {
+  for (let i = 1; i < (bars?.length || 0); i++) {
+    if (beyondLimit(bars[i].open, bars[i - 1].close)) return true;
+  }
+  return false;
+}
+
+function rescale(bar, k) {
+  for (const f of ['open', 'high', 'low', 'close']) bar[f] = +(bar[f] * k).toPrecision(8);
+  // عدد الأسهم يتغيّر عكس السعر، فتبقى قيمة التداول كما هي
+  bar.volume = Math.round((bar.volume || 0) / k);
+}
+
+/**
+ * يلغي في المكان كل تعديل لا يقابله قفزة في السعر الأصلي، ثم يعيد إلى مقياس جاراتها
+ * أي شمعة انفردت بمقياس غيرها (جلسة 21 سبتمبر 2026 في «هيبكو»).
+ * @param {object[]} bars شموع معدَّلة بالتجزئة
+ * @param {object[]} raw  شموع الفترة نفسها بالسعر الأصلي
+ * @returns {{ date: string, factor: number }[]} ما أُلغي
+ */
+export function undoFalseAdjustments(bars, raw) {
+  const original = new Map((raw || []).map((b) => [b.time, b]));
+  const day = (t) => new Date((t + 3 * 3600) * 1000).toISOString().slice(0, 10);
+  const undone = [];
+
+  // تُجمع الأحداث أولًا من السلسلة كما جاءت قبل تعديل أي شيء
+  const steps = [];
+  for (let i = 1; i < bars.length; i++) {
+    if (!beyondLimit(bars[i].open, bars[i - 1].close)) continue;
+    const a = original.get(bars[i - 1].time);
+    const b = original.get(bars[i].time);
+    if (!a || !b || beyondLimit(b.open, a.close) || beyondLimit(b.close, a.close)) continue;
+    const k = a.close / bars[i - 1].close / (b.close / bars[i].close);
+    if (Math.abs(k - 1) > 0.05) steps.push({ index: i, k });
+  }
+  for (const { index, k } of steps) {
+    for (let i = 0; i < index; i++) rescale(bars[i], k);
+    undone.push({ date: day(bars[index].time), factor: +k.toFixed(4) });
+  }
+
+  for (let i = 1; i < bars.length - 1; i++) {
+    const into = bars[i].open / bars[i - 1].close;
+    const out = bars[i + 1].open / bars[i].close;
+    if (!beyondLimit(into, 1) || !beyondLimit(out, 1) || Math.abs(into * out - 1) > 0.03) continue;
+    rescale(bars[i], out);
+    undone.push({ date: day(bars[i].time), factor: +out.toFixed(4), single: true });
+  }
+  return undone;
+}
+
+/** يجمع الأيام في أسابيع (من الأحد) أو شهور بتوقيت القاهرة */
+export function groupDays(bars, tf) {
+  const out = [];
+  let last = null;
+  for (const b of bars) {
+    const d = new Date((b.time + 3 * 3600) * 1000);
+    // 1 يناير 1970 خميس، فإضافة 4 تجعل بداية كل أسبوع الأحد
+    const key = tf === '1mo' ? d.getUTCFullYear() * 12 + d.getUTCMonth() : Math.floor((cairoDay(b.time) + 4) / 7);
+    if (key !== last) {
+      out.push({ ...b });
+      last = key;
+      continue;
+    }
+    const g = out[out.length - 1];
+    g.high = Math.max(g.high, b.high);
+    g.low = Math.min(g.low, b.low);
+    g.close = b.close;
+    g.volume += b.volume || 0;
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ */

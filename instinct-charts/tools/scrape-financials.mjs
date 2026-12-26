@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fetchFinancialsMany } from './report-financials.mjs';
-import { MARKETS, MARKET_INDEX } from '../www/js/symbols.js';
+import { MARKETS, MARKET_INDEX, isChartOnly } from '../www/js/symbols.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const CACHE_DIR = path.join(HERE, '.cache', 'financials');
@@ -53,7 +53,7 @@ async function main() {
   const args = process.argv.slice(2);
   const force = args.includes('--force');
   const named = args.filter((a) => !a.startsWith('--'));
-  const all = MARKETS.flatMap((m) => m.items.map((i) => i.symbol)).filter((s) => /\.CA$/i.test(s) && s !== MARKET_INDEX);
+  const all = MARKETS.flatMap((m) => m.items.map((i) => i.symbol)).filter((s) => /\.CA$/i.test(s) && s !== MARKET_INDEX && !isChartOnly(s));
   const targets = (named.length ? named : all).filter((s) => force || !fresh(readCache(s)));
 
   fs.mkdirSync(CACHE_DIR, { recursive: true });

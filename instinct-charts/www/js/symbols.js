@@ -163,6 +163,9 @@ export const MARKETS = [
        * تداول، وVLMRA.CA بالجنيه وهو المتداول فعلًا — فالقائمة على خط الجنيه. */
       { symbol: 'BONY.CA', ar: 'بنيان للتنمية والتجارة', en: 'Bonyan for Development and Trade' },
       { symbol: 'VLMRA.CA', ar: 'فالمور القابضة — المصرية الكويتية سابقًا', en: 'Valmore Holding (formerly Egypt Kuwait Holding) — EGP line' },
+      /* للعرض والمتابعة فقط (chartOnly): لا يُرشَّح ولا يدخل المؤشر المحسوب ولا القيمة العادلة،
+       * لأن الرقابة المالية أبدت في سبتمبر وأكتوبر 2026 ملاحظات جوهرية على قوائمه المالية. */
+      { symbol: 'HBCO.CA', ar: 'هيبكو للاستثمارات التجارية والتنمية العقارية', en: 'Heibco for Commercial Investments & Real Estate Development', chartOnly: true },
     ],
   },
   {
@@ -229,8 +232,12 @@ export const ISLAMIC_BANKS = ['ADIB.CA', 'SAUD.CA', 'FAIT.CA'];
 export const CONVENTIONAL_BANKS = ['COMI.CA', 'HDBK.CA', 'CANA.CA', 'EXPA.CA', 'CIEB.CA'];
 export const isConventionalBank = (symbol) => CONVENTIONAL_BANKS.includes(String(symbol || '').toUpperCase());
 
-/** هل تصلح الأداة أن تُرشَّح فرصةً؟ ليس المؤشر المحسوب، ولا بنكًا تقليديًا */
-export const recommendable = (symbol) => String(symbol || '').toUpperCase() !== MARKET_INDEX && !isConventionalBank(symbol);
+/** أسهم للعرض فقط: شارت ومتابعة بلا ترشيح ولا دخول في المؤشر المحسوب */
+export const isChartOnly = (symbol) => !!describe(symbol)?.chartOnly;
+
+/** هل تصلح الأداة أن تُرشَّح فرصةً؟ ليس المؤشر المحسوب، ولا بنكًا تقليديًا، ولا سهمًا للعرض فقط */
+export const recommendable = (symbol) =>
+  String(symbol || '').toUpperCase() !== MARKET_INDEX && !isConventionalBank(symbol) && !isChartOnly(symbol);
 
 /** نصّ قصير يوضّح الاستبعاد حيث تُعرض الترشيحات */
 export function bankExclusionNote() {

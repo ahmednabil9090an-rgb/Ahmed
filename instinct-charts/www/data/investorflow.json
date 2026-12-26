@@ -1,7 +1,105 @@
 {
- "generatedAt": "2026-12-23T17:29:23.685Z",
+ "generatedAt": "2026-12-26T14:59:54.256Z",
  "source": "جريدة حابي — بيانات البورصة المصرية",
  "sessions": [
+  {
+   "date": "2026-12-24",
+   "time": "15:19",
+   "kind": "close",
+   "indices": {
+    "egx30": {
+     "pct": -0.09,
+     "level": 50760
+    },
+    "egx70": {
+     "pct": 0.71
+    },
+    "egx100": {
+     "pct": 0.7
+    }
+   },
+   "value": 4181,
+   "companies": 229,
+   "trades": 133524,
+   "up": 132,
+   "down": 63,
+   "flat": 35,
+   "flows": {
+    "ar": {
+     "total": -95.096,
+     "ind": -11.991,
+     "inst": -83.104,
+     "ok": true,
+     "fixed": false
+    },
+    "eg": {
+     "total": 73.024,
+     "ind": 31.624,
+     "inst": 41.399,
+     "ok": true,
+     "fixed": false
+    },
+    "fr": {
+     "total": 22.071,
+     "ind": -8.686,
+     "inst": 30.757,
+     "ok": true,
+     "fixed": false
+    }
+   },
+   "title": "مؤشر البورصة الرئيسي يتراجع هامشيًا 0.09% والسبعيني يصعد 0.71%",
+   "url": "https://hapijournal.com/2026/12/24/%d9%85%d8%a4%d8%b4%d8%b1-%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d8%a7%d9%84%d8%b1%d8%a6%d9%8a%d8%b3%d9%8a-%d9%8a%d8%aa%d8%b1%d8%a7%d8%ac%d8%b9-%d9%87%d8%a7%d9%85%d8%b4%d9%8a%d9%8b%d8%a7-0-09/",
+   "source": "حابي"
+  },
+  {
+   "date": "2026-12-24",
+   "time": "10:52",
+   "kind": "morning",
+   "indices": {
+    "egx30": {
+     "pct": 0.1,
+     "level": 50855
+    },
+    "egx70": {
+     "pct": 0.49
+    },
+    "egx100": {
+     "pct": 0.45
+    }
+   },
+   "value": 409.22,
+   "companies": 215,
+   "trades": 13379,
+   "up": 78,
+   "down": 30,
+   "flat": 107,
+   "flows": {
+    "eg": {
+     "total": 9.443,
+     "ind": 12.871,
+     "inst": -3.427,
+     "ok": true,
+     "fixed": false
+    },
+    "fr": {
+     "total": 10.653,
+     "ind": -0.201047,
+     "inst": 10.854,
+     "ok": true,
+     "fixed": false
+    },
+    "ar": {
+     "total": -20.096,
+     "ind": -14.111,
+     "inst": -5.984,
+     "ok": true,
+     "fixed": false
+    }
+   },
+   "title": "صعود جماعي لمؤشرات البورصة المصرية بالتعاملات الصباحية",
+   "url": "https://hapijournal.com/2026/12/24/%d8%b5%d8%b9%d9%88%d8%af-%d8%ac%d9%85%d8%a7%d8%b9%d9%8a-%d9%84%d9%85%d8%a4%d8%b4%d8%b1%d8%a7%d8%aa-%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d8%a7%d9%84%d9%85%d8%b5%d8%b1%d9%8a%d8%a9-%d8%a8%d8%a7-12/",
+   "source": "حابي"
+  },
   {
    "date": "2026-12-23",
    "time": "15:13",
@@ -150,55 +248,6 @@
    "source": "حابي"
   },
   {
-   "date": "2026-12-22",
-   "time": "11:00",
-   "kind": "morning",
-   "indices": {
-    "egx30": {
-     "pct": 0.09,
-     "level": 50459
-    },
-    "egx70": {
-     "pct": 0.56
-    },
-    "egx100": {
-     "pct": 0.44
-    }
-   },
-   "value": 520.344,
-   "companies": 211,
-   "trades": 13543,
-   "up": 82,
-   "down": 27,
-   "flat": 102,
-   "flows": {
-    "eg": {
-     "total": 27.061,
-     "ind": 10.86,
-     "inst": 16.2,
-     "ok": true,
-     "fixed": false
-    },
-    "fr": {
-     "total": -26.364,
-     "ind": -0.070009,
-     "inst": -26.294,
-     "ok": true,
-     "fixed": false
-    },
-    "ar": {
-     "total": -0.696955,
-     "ind": 1.376,
-     "inst": -2.073,
-     "ok": true,
-     "fixed": false
-    }
-   },
-   "title": "صعود جماعي لمؤشرات البورصة المصرية بالتعاملات الصباحية",
-   "url": "https://hapijournal.com/2026/12/22/%d8%b5%d8%b9%d9%88%d8%af-%d8%ac%d9%85%d8%a7%d8%b9%d9%8a-%d9%84%d9%85%d8%a4%d8%b4%d8%b1%d8%a7%d8%aa-%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d8%a7%d9%84%d9%85%d8%b5%d8%b1%d9%8a%d8%a9-%d8%a8%d8%a7-11/",
-   "source": "حابي"
-  },
-  {
    "date": "2026-12-21",
    "time": "15:12",
    "kind": "close",
@@ -248,55 +297,6 @@
    "source": "حابي"
   },
   {
-   "date": "2026-12-21",
-   "time": "10:56",
-   "kind": "morning",
-   "indices": {
-    "egx30": {
-     "pct": 0.1,
-     "level": null
-    },
-    "egx70": {
-     "pct": 0.4
-    },
-    "egx100": {
-     "pct": 0.38
-    }
-   },
-   "value": 717.488,
-   "companies": 212,
-   "trades": 18413,
-   "up": 78,
-   "down": 37,
-   "flat": 97,
-   "flows": {
-    "fr": {
-     "total": 28.515,
-     "ind": 0.618614,
-     "inst": 27.896,
-     "ok": true,
-     "fixed": false
-    },
-    "eg": {
-     "total": -14.587,
-     "ind": 67.669,
-     "inst": -82.256,
-     "ok": true,
-     "fixed": false
-    },
-    "ar": {
-     "total": -13.927,
-     "ind": -13.001,
-     "inst": -0.92664,
-     "ok": true,
-     "fixed": false
-    }
-   },
-   "title": "صعود جماعي لمؤشرات البورصة المصرية بالتعاملات الصباحية",
-   "url": "https://hapijournal.com/2026/12/21/%d8%b5%d8%b9%d9%88%d8%af-%d8%ac%d9%85%d8%a7%d8%b9%d9%8a-%d9%84%d9%85%d8%a4%d8%b4%d8%b1%d8%a7%d8%aa-%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d8%a7%d9%84%d9%85%d8%b5%d8%b1%d9%8a%d8%a9-%d8%a8%d8%a7-10/",
-   "source": "حابي"
-  },
-  {
    "date": "2026-12-20",
    "time": "15:46",
    "kind": "close",
@@ -343,55 +343,6 @@
    },
    "title": "البورصة تصعد 0.55% ومكاسب السبعيني تتجاوز 2%",
    "url": "https://hapijournal.com/2026/12/20/%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d8%aa%d8%b5%d8%b9%d8%af-0-55-%d9%88%d9%85%d9%83%d8%a7%d8%b3%d8%a8-%d8%a7%d9%84%d8%b3%d8%a8%d8%b9%d9%8a%d9%86%d9%8a-%d8%aa%d8%aa%d8%ac%d8%a7%d9%88%d8%b2-2/",
-   "source": "حابي"
-  },
-  {
-   "date": "2026-12-20",
-   "time": "10:56",
-   "kind": "morning",
-   "indices": {
-    "egx30": {
-     "pct": 0.23,
-     "level": 50145
-    },
-    "egx70": {
-     "pct": 1.62
-    },
-    "egx100": {
-     "pct": 1.39
-    }
-   },
-   "value": 522.981,
-   "companies": 209,
-   "trades": 19437,
-   "up": 133,
-   "down": 9,
-   "flat": 67,
-   "flows": {
-    "eg": {
-     "total": 15.153,
-     "ind": -3.941,
-     "inst": 19.095,
-     "ok": true,
-     "fixed": false
-    },
-    "fr": {
-     "total": 2.627,
-     "ind": 0.06402500000000001,
-     "inst": 2.563,
-     "ok": true,
-     "fixed": false
-    },
-    "ar": {
-     "total": -17.78,
-     "ind": -17.108,
-     "inst": -0.67231,
-     "ok": true,
-     "fixed": false
-    }
-   },
-   "title": "صعود جماعي لمؤشرات البورصة والثلاثيني يرتفع 0.23%",
-   "url": "https://hapijournal.com/2026/12/20/%d8%b5%d8%b9%d9%88%d8%af-%d8%ac%d9%85%d8%a7%d8%b9%d9%8a-%d9%84%d9%85%d8%a4%d8%b4%d8%b1%d8%a7%d8%aa-%d8%a7%d9%84%d8%a8%d9%88%d8%b1%d8%b5%d8%a9-%d9%88%d8%a7%d9%84%d8%ab%d9%84%d8%a7%d8%ab%d9%8a%d9%86-21/",
    "source": "حابي"
   },
   {

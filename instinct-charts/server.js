@@ -29,7 +29,7 @@ import {
 } from './www/js/provider.js';
 import { fetchEgxSnapshot, appendTodayBar, isEgx, bareSymbol } from './www/js/egxlive.js';
 import { fetchTvBars, intradayData, TV_RES, TV_DAILY_RES, fetchTvDaily, dailyData, needsVolumeCheck, repairVolumes } from './www/js/tvchart.js';
-import { MARKETS, MARKET_INDEX } from './www/js/symbols.js';
+import { MARKETS, MARKET_INDEX, isChartOnly } from './www/js/symbols.js';
 import { isLme, lmeYearUrl, parseWestmetall, mergeRows, lmeSeries, lmeYearsFor } from './www/js/lme.js';
 import { buildEqualWeightIndex, breadthHistory, ANCHOR_TIME } from './www/js/marketindex.js';
 
@@ -102,8 +102,8 @@ function egxSnapshot() {
 let indexState = { bars: null, at: 0, building: false };
 
 async function buildMarketIndex() {
-  const syms = MARKETS.flatMap((m) => m.items.map((i) => i.symbol)).filter((s) =>
-    /\.CA$/i.test(s)
+  const syms = MARKETS.flatMap((m) => m.items.map((i) => i.symbol)).filter(
+    (s) => /\.CA$/i.test(s) && !isChartOnly(s)
   );
   const members = [];
   for (const s of syms) {
