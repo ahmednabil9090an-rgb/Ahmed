@@ -269,6 +269,67 @@ export function sessionClose(bars, i) {
   return r >= CLOSE_RULE.strong ? 'strong' : 'limit';
 }
 
+/* ------------------------------------------------------------------ */
+/* 6) نزل لوحده: هبوط حاد والسوق لم يهبط                                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * سهم خسر 10٪ أو أكثر في 5 جلسات والسوق فسّر أقل من ربع هبوطه. تخلّف بعدها عن السوق 20 جلسة في
+ * المتوسط، بعكس من نزل مع السوق كله. rest: من نزل بنفس القدر مع السوق. الأرقام تعيد
+ * tools/validate-signals.mjs حسابها (أسعار معدّلة بالكوبونات، بلا أيام تعديل رأس المال).
+ */
+export const SOLO_HISTORY = { n: 1284, x20: -2.45, med20: -3.62, beat: 37, up: 47, worse: 25, usualWorse: 15, negYears: 9, years: 10, rest: { n: 1991, x20: 1.27 } };
+
+export const SOLO_RULE = { n: 5, drop: -0.1, share: 0.25, techDay: -0.195, keep: 5 };
+
+/**
+ * @param bars شموع معدّلة بالكوبونات (withDividends)
+ * @param mkt  عوائد السوق اليومية (marketReturns في accum.js): يوم ← عائد لوغاريتمي
+ * @param skip أيام تعديل رأس المال (يوم = الوقت ÷ 86400)
+ */
+export function soloDropAt(bars, i, mkt, skip = null) {
+  const N = SOLO_RULE.n;
+  if (!bars || !mkt || i < 120 || i >= bars.length) return null;
+  const r = Math.log(bars[i].close / bars[i - N].close);
+  if (!(r <= Math.log(1 + SOLO_RULE.drop))) return null;
+  const day = (k) => Math.floor(bars[k].time / 86400);
+  for (let k = i - N + 1; k <= i; k++) {
+    if (bars[k].close / bars[k - 1].close - 1 < SOLO_RULE.techDay) return null;
+    if (skip?.has(day(k))) return null;
+  }
+  let val = 0;
+  for (let k = i - 19; k <= i; k++) val += bars[k].close * (bars[k].volume || 0);
+  if (val / 20 < MIN_VALUE20) return null;
+  let m = 0;
+  let seen = 0;
+  for (let d = day(i - N) + 1; d <= day(i); d++) {
+    if (!mkt.has(d)) continue;
+    m += mkt.get(d);
+    seen++;
+  }
+  if (!seen) return null;
+  const alone = m / r < SOLO_RULE.share;
+  return { index: i, time: bars[i].time, drop: (Math.exp(r) - 1) * 100, market: (Math.exp(m) - 1) * 100, alone, from: bars[i - N].close };
+}
+
+/** أول يوم في هبوط منفرد وقع خلال آخر `keep` جلسات، ما لم يستعد السهم نصف ما خسره */
+export function soloDropCheck(bars, mkt, skip = null) {
+  if (!bars || bars.length < 140) return null;
+  const last = bars.length - 1;
+  let first = null;
+  for (let i = last - SOLO_RULE.keep - SOLO_RULE.n; i <= last; i++) {
+    const ev = soloDropAt(bars, i, mkt, skip);
+    if (!ev?.alone) continue;
+    if (!first || i - first.index >= SOLO_RULE.n) first = ev;
+  }
+  if (!first || last - first.index > SOLO_RULE.keep) return null;
+  const low = bars[first.index].close;
+  if (bars[last].close >= low + (first.from - low) / 2) return null;
+  const back = last - first.index;
+  const when = back === 0 ? 'لحد النهارده' : back === 1 ? 'لحد الجلسة اللي فاتت' : `لحد ${back} جلسات فاتت`;
+  return { ...first, back, when, history: SOLO_HISTORY };
+}
+
 /**
  * هل جلسة البورصة المصرية منعقدة الآن؟ الأحد–الخميس 10:00–14:30 بتوقيت القاهرة.
  * لا تعرف العطلات الرسمية، فيومٌ بلا شمعة اليوم يُعامل كجلسة مغلقة (انظر sessionLive).

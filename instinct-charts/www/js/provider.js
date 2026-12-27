@@ -306,6 +306,11 @@ export function normalizeChart(json) {
 
   // تصحيح التقسيمات والاكتتابات قبل أي حساب يعتمد على السلسلة
   const splitEvents = r.events && r.events.splits ? Object.values(r.events.splits) : [];
+  // الكوبونات: تُحفظ مع الوصف ليُعرف أن نزول يوم «بدون حق» ليس بيعًا — [يوم، قيمة]
+  const divs = Object.values((r.events && r.events.dividends) || {})
+    .filter((d) => d.amount > 0 && bars.length && d.date >= bars[0].time)
+    .map((d) => [Math.floor(d.date / 86400), +(+d.amount).toFixed(4)])
+    .sort((x, y) => x[0] - y[0]);
   const adjustments = adjustCorporateActions(bars, splitEvents);
 
   // هل أسعار الافتتاح مُصطنَعة؟ يُقاس على الأسعار الخام قبل الحصر،
@@ -343,6 +348,7 @@ export function normalizeChart(json) {
       currency: m.currency,
       exchange: m.fullExchangeName || m.exchangeName,
       type: m.instrumentType,
+      divs: divs.length ? divs : undefined,
       timezone: m.exchangeTimezoneName,
       gmtoffset: m.gmtoffset,
       price,

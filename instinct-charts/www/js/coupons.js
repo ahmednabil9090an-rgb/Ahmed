@@ -141,3 +141,36 @@ export function loadCoupons() {
   }
   return pending;
 }
+
+/**
+ * شموع معدّلة بالكوبونات: ما قبل يوم «بدون حق» يُخفَّض بقيمة الكوبون، فلا يُقرأ نزول ذلك اليوم بيعًا.
+ * آخر سعر لا يتغيّر. الأسعار الأصلية تبقى للرسم والخطة؛ هذه للمؤشرات التي تقيس البيع والشراء فقط.
+ * @param divs [[يوم, قيمة]] من meta.divs في provider.js — اليوم = الوقت ÷ 86400
+ * @param coupon كوبون من coupons.json (lastDay آخر يوم لاستحقاقه) لم يصل للمزوّد بعد
+ */
+export function withDividends(bars, divs = [], coupon = null) {
+  if (!bars?.length) return bars || [];
+  const day = (b) => Math.floor(b.time / 86400);
+  const list = [...(divs || [])];
+  if (coupon?.lastDay && coupon.amount > 0) {
+    const ex = Math.floor(Date.parse(coupon.lastDay) / 864e5) + 1;
+    if (!list.some(([d]) => Math.abs(d - ex) <= 5)) list.push([ex, coupon.amount]);
+  }
+  const at = new Map();
+  for (const [d, amount] of list) {
+    const i = bars.findIndex((b) => day(b) >= d);
+    if (i < 1 || day(bars[i]) - d > 10) continue;
+    const k = 1 - amount / bars[i - 1].close;
+    if (!(k > 0.4 && k < 1)) continue; // أكبر من 60٪ من السعر: وحدة مختلفة لا كوبون
+    at.set(i, (at.get(i) || 1) * k);
+  }
+  if (!at.size) return bars;
+  const out = new Array(bars.length);
+  let f = 1;
+  for (let i = bars.length - 1; i >= 0; i--) {
+    const b = bars[i];
+    out[i] = f === 1 ? b : { ...b, open: b.open * f, high: b.high * f, low: b.low * f, close: b.close * f };
+    if (at.has(i)) f *= at.get(i);
+  }
+  return out;
+}

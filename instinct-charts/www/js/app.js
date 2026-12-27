@@ -17,12 +17,15 @@ import { findConfluence } from './confluence.js';
 import { analyzeLiquidity, formatActivity, compactNumber } from './liquidity.js';
 import { backtestPlan, proximityLabel, MIN_SAMPLE } from './backtest.js';
 import { scanAll, SORTS, buildRow, pickNearTrades, nearTrade, NEAR, NEAR_HISTORY, sessionsAr, zoneTrade, roundSmart } from './scanner.js';
-import { loadCoupons, couponFor, arDay, nextSession, egxSessionsBetween } from './coupons.js';
+import { loadCoupons, couponFor, arDay, nextSession, egxSessionsBetween, withDividends } from './coupons.js';
+import { accumAt, accumSeries, marketReturns, ACCUM_HISTORY } from './accum.js';
+import { expectedRange, touchOdds, RANGE_COVER } from './range.js';
+import { loadInsiders, insidersFor, INSIDER_LABEL, INSIDER_HISTORY } from './insiders.js';
 import { loadInvestorFlow, latestFlow, lastCloses, sumFlows, byType, NATIONS } from './investorflow.js';
 import { studyBehavior } from './behavior.js';
 import { liquidityWaves, WAVE_READ, shortAmount } from './waves.js';
 import { isLme, LME_SYMBOL } from './lme.js';
-import { marketWeather, chaseCheck, breakdownCheck, marketDropCheck, sessionClose, sessionLive, REGIME, REGIME_HISTORY, CHASE_HISTORY, BREAKDOWN_HISTORY, CLOSE_HISTORY } from './weather.js';
+import { marketWeather, chaseCheck, breakdownCheck, marketDropCheck, soloDropCheck, sessionClose, sessionLive, REGIME, REGIME_HISTORY, CHASE_HISTORY, BREAKDOWN_HISTORY, CLOSE_HISTORY, SOLO_HISTORY } from './weather.js';
 import { computeFundamentals, hasInput } from './fundamentals.js';
 import { estimateFairValue } from './fairvalue.js';
 import { assessSwing, withPattern } from './swing.js';
@@ -71,6 +74,7 @@ const LAYERS = [
   { id: 'structure', label: 'MSS / BOS' },
   { id: 'orderpools', label: 'تجمّعات أوامر (قمم/قيعان)' },
   { id: 'plan', label: 'مستويات الخطة' },
+  { id: 'cone', label: '🔭 المدى المتوقع 20 جلسة (يومي)' },
 ];
 
 const INTRADAY_TFS = new Set(['1m', '5m', '15m', '30m', '1h', '4h']);
@@ -99,30 +103,32 @@ function trendDrawing(bars) {
 /** المدى المعروض ابتداءً: «واسع» يُظهر القناة من أولها، و«قريب» يُظهر آخر الشموع بوضوح */
 function viewOptions(bars) {
   const T = state.wideView && state.layers.has('trendlines') ? trendDrawing(bars) : null;
-  if (!T?.ok) return { focusLast: focusBars() };
+  const cone = coneFor(bars) ? 23 : 0; // مكان للـ 20 جلسة اللي قدّام
+  if (!T?.ok) return cone ? { focusLast: focusBars(), ahead: cone } : { focusLast: focusBars() };
   const w = document.getElementById('chart-price')?.clientWidth || window.innerWidth || 800;
   const n = Math.max(focusBars(), Math.min(bars.length - T.viewFrom, Math.round(w / 1.05)));
-  return { focusLast: n, ahead: Math.round(n * 0.16) };
+  return { focusLast: n, ahead: Math.max(cone, Math.round(n * 0.16)) };
 }
 
 /**
  * يقرأ مجموعة محفوظة، ويفعّل تلقائيًا أي خيار جديد أُضيف للتطبيق بعد آخر
- * حفظ — حتى لا تختفي الميزات الجديدة عمّن استخدم التطبيق من قبل.
+ * حفظ — حتى لا تختفي الميزات الجديدة عمّن استخدم التطبيق من قبل. إلا ما في optIn: يبدأ مغلقًا
+ * عند الجميع حتى لا تزدحم الشاشة.
  */
-function loadSet(key, allIds, defaults) {
+function loadSet(key, allIds, defaults, optIn = []) {
   const stored = load(key, null);
   const knownKey = key + ':known';
   const known = load(knownKey, null);
   save(knownKey, allIds);
   if (!stored) return new Set(defaults);
   const set = new Set(stored);
-  if (known) allIds.filter((id) => !known.includes(id)).forEach((id) => set.add(id));
+  if (known) allIds.filter((id) => !known.includes(id) && !optIn.includes(id)).forEach((id) => set.add(id));
   return set;
 }
 
 const INDICATOR_IDS = [
   'trend', 'ema20', 'ema50', 'ema200', 'bb', 'vwap',
-  'liquidity', 'waves', 'obv', 'mfi', 'volume', 'rsi', 'macd', 'wt',
+  'liquidity', 'waves', 'obv', 'mfi', 'volume', 'rsi', 'macd', 'wt', 'accum',
 ];
 
 /* الشكل الافتراضي: رسم هادئ. الباقي كله موجود في «المؤشرات» و«طبقات الرسم» لمن أراده */
@@ -147,6 +153,10 @@ function applyCleanLook() {
 }
 applyCleanLook();
 
+/** إشارات السهم المفتوح من شموعه اليومية — تملؤها loadSignals */
+const signals = { symbol: null, bars: null, series: [], mkt: null, skip: null };
+let insiderData = null;
+
 const state = {
   symbol: load('symbol', 'COMI.CA'),
   tf: load('tf', '1d'),
@@ -155,9 +165,9 @@ const state = {
   htf: {},
   analysis: null,
   plan: null,
-  indicators: loadSet('indicators', INDICATOR_IDS, CLEAN_INDICATORS),
+  indicators: loadSet('indicators', INDICATOR_IDS, CLEAN_INDICATORS, ['accum']),
   // المناطق المعروضة افتراضيًا — الباقي يُفعّل من لوحة «طبقات الرسم»
-  layers: loadSet('layers', LAYERS.map((l) => l.id), CLEAN_LAYERS),
+  layers: loadSet('layers', LAYERS.map((l) => l.id), CLEAN_LAYERS, ['cone']),
   profileMode: load('profileMode', 'off'),
   wideView: load('wideView', true),
   confluence: { supports: [], resistances: [], all: [] },
@@ -289,7 +299,12 @@ function setView(view, tab) {
     .forEach((b) => b.classList.toggle('active', b.dataset.view === view && b.dataset.tab === (tab || '')));
   if (tab) selectSideTab(tab);
   // النافذة كانت مخفية، فنمنح الرسم فرصة لإعادة القياس
-  if (view === 'chart') requestAnimationFrame(() => cm.drawOverlay());
+  if (view === 'chart')
+    requestAnimationFrame(() => {
+      // ما رُسم والشارت مخفي لم يجد ارتفاعًا، فأُخفيت نوافذه الفرعية
+      if (cm.hiddenPanes?.length) drawIndicators();
+      cm.drawOverlay();
+    });
 }
 
 function selectSideTab(tab) {
@@ -312,6 +327,7 @@ function buildIndicatorMenu() {
     { id: 'ema200', label: 'متوسط أسي 200' },
     { id: 'bb', label: 'بولينجر باند' },
     { id: 'vwap', label: 'VWAP' },
+    { id: 'accum', label: '🧲 التجميع والتصريف (يومي)' },
     { id: 'liquidity', label: 'السيولة — قيمة التداول' },
     { id: 'waves', label: '🌊 سيولة كل قمة (▲ صعود / ▼ نزول)' },
     { id: 'obv', label: 'تدفّق السيولة التراكمي (OBV)' },
@@ -362,6 +378,7 @@ function buildIndicatorMenu() {
       drawIndicators();
       // تسميات القمم تُرسم على طبقة التحليل لا على سلاسل المؤشرات
       if (d.id === 'waves') drawAnalysisLayers();
+      if (d.id === 'accum') renderAccum();
       renderHiddenPaneNote();
     };
     lab.appendChild(cb);
@@ -375,6 +392,7 @@ function buildIndicatorMenu() {
 /* النوافذ التي لم يسعها الارتفاع تُخفى — فيُقال ذلك بدل أن يبحث
  * المستخدم عن مؤشر فعّله ولا يراه. */
 const PANE_NAMES = {
+  accum: 'التجميع والتصريف',
   liquidity: 'السيولة',
   obv: 'OBV',
   mfi: 'MFI',
@@ -409,6 +427,7 @@ function buildLayerToggles() {
     cb.onchange = () => {
       cb.checked ? state.layers.add(l.id) : state.layers.delete(l.id);
       save('layers', [...state.layers]);
+      if (l.id === 'cone') return refreshCone();
       drawAnalysisLayers();
     };
     lab.appendChild(cb);
@@ -605,7 +624,9 @@ async function loadSymbol() {
 
     renderHeader();
     cm.setBars(state.bars, viewOptions(state.bars));
+    if (signals.symbol !== state.symbol) clearSignals();
     drawIndicators();
+    loadSignals(state.symbol);
     // أطر التأكيد لسهم سابق لا تُستعمل لهذا السهم (كانت تعطي اتجاهه وصفقته اليومية لسهم آخر حتى تصل أطره)
     if (state.htfSymbol !== state.symbol) state.htf = {};
     recompute(state.bars);
@@ -691,6 +712,7 @@ function drawIndicators() {
   const bars = replay.active ? replay.visibleBars : state.bars;
   if (!bars.length) return;
   renderPriceOverlays(cm, bars, state.indicators, { timeframe: state.tf });
+  cm.accum = state.tf === '1d' && signals.symbol === state.symbol ? signals.series.filter((r) => r.time <= bars[bars.length - 1].time) : null;
   renderSubPanes(cm, bars, state.indicators);
   cm.setProfileMode(state.profileMode);
   // ما أُخفي لضيق الارتفاع لا يُعرف إلا بعد الرسم، فيُحدَّث التنويه بعده
@@ -747,6 +769,7 @@ function recompute(bars, { light = false } = {}) {
   drawAnalysisLayers();
   renderAnalysisPanel();
   renderChaseNote();
+  renderSignals();
   if (!light) drawIndicators();
 }
 
@@ -1198,7 +1221,7 @@ function drawAnalysisLayers() {
     });
   }
 
-  cm.setOverlayData({ zones, lines, labels, segments, drawing });
+  cm.setOverlayData({ zones, lines, labels, segments, drawing, cone: coneFor(bars) });
 }
 
 /* ------------------------------------------------------------------ */
@@ -4356,10 +4379,217 @@ function renderChaseNote() {
 }
 
 /* ------------------------------------------------------------------ */
+/* إشارات اليومي: التجميع والتصريف، نزل لوحده، المدى المتوقع                */
+/* ------------------------------------------------------------------ */
+
+loadInsiders().then((d) => {
+  insiderData = d;
+  renderAccum();
+});
+
+/** أيام تعديل رأس المال: نزولها أو صعودها ليس بيعًا ولا شراءً */
+const splitDays = (meta) => new Set((meta?.adjustments || []).map((a) => Math.floor(Date.parse(a.date) / 864e5)));
+
+function clearSignals() {
+  Object.assign(signals, { symbol: null, bars: null, series: [], mkt: null, skip: null });
+}
+
+/** تُحسب من الشموع اليومية دائمًا أيًّا كان الفريم المعروض، والشموع معدّلة بالكوبونات */
+async function loadSignals(symbol) {
+  if (!/\.CA$/i.test(symbol) || /^EGX/i.test(symbol)) {
+    clearSignals();
+    renderSignals();
+    return;
+  }
+  try {
+    const [d, idx] = await Promise.all([api.chart(symbol, '1d'), api.chart(MARKET_INDEX, '1d').catch(() => null), loadCoupons()]);
+    if (state.symbol !== symbol || !d?.bars?.length) return;
+    const bars = withDividends(d.bars, d.meta?.divs, couponData?.items?.[symbol]);
+    const mkt = idx?.bars ? marketReturns(idx.bars) : null;
+    Object.assign(signals, { symbol, bars, mkt, skip: splitDays(d.meta), series: accumSeries(bars, mkt, 1500) });
+  } catch {
+    if (state.symbol === symbol) clearSignals();
+  }
+  if (state.symbol !== symbol) return;
+  renderSignals();
+  if (state.indicators.has('accum')) drawIndicators();
+  if (state.layers.has('cone')) refreshCone();
+}
+
+/** الشموع اليومية حتى آخر شمعة معروضة (إعادة التشغيل لا ترى المستقبل) */
+function signalBars() {
+  if (signals.symbol !== state.symbol || !signals.bars) return null;
+  if (!replay.active) return signals.bars;
+  const end = replay.visibleBars[replay.visibleBars.length - 1]?.time;
+  return signals.bars.filter((b) => b.time <= end);
+}
+
+/** المدى المتوقع مرسومًا من آخر شمعة، على اليومي فقط */
+function coneFor(bars) {
+  if (!state.layers.has('cone') || state.tf !== '1d' || !bars?.length) return null;
+  const r = expectedRange(signalBars());
+  const last = bars[bars.length - 1];
+  if (!r || r.time !== last.time) return null;
+  const k = last.close / r.close; // الأسعار القديمة معدّلة بالكوبونات في إعادة التشغيل
+  return { index: bars.length - 1, path: r.path.map((p) => ({ j: p.j, lo: p.lo * k, mid: p.mid * k, hi: p.hi * k })) };
+}
+
+function refreshCone() {
+  const bars = replay.active ? replay.visibleBars : state.bars;
+  if (!bars.length) return;
+  cm.setBars(bars, viewOptions(bars));
+  drawAnalysisLayers();
+  renderRange();
+}
+
+function renderSignals() {
+  renderSolo();
+  renderAccum();
+  renderRange();
+}
+
+/** تحذير: نزل لوحده والسوق لم ينزل مثله */
+function renderSolo() {
+  const box = $('an-solo');
+  if (!box) return;
+  const c = signals.mkt ? soloDropCheck(signalBars(), signals.mkt, signals.skip) : null;
+  box.hidden = !c;
+  box.innerHTML = '';
+  if (!c) return;
+  const h = c.history;
+  const m = Math.abs(c.market);
+  const market = m < 0.5 ? 'السوق في نفس الأيام واقف مكانه' : c.market < 0 ? `السوق في نفس الأيام نزل ${m.toFixed(1)}٪ بس` : `السوق في نفس الأيام طلع ${m.toFixed(1)}٪`;
+  box.append(
+    el('b', 'chase-title', `📉 نزل لوحده: خسر ${Math.abs(c.drop).toFixed(0)}٪ في 5 جلسات (${c.when})، و${market}.`),
+    el(
+      'p',
+      '',
+      `في ${h.n.toLocaleString('en-US')} حالة زيها السهم اتأخر عن السوق ${Math.abs(h.x20).toFixed(1)}٪ في المتوسط بعد 20 جلسة، وواحد من كل أربعة نزل أكتر من 10٪ كمان، ` +
+        `والنتيجة سالبة في ${h.negYears} سنين من ${h.years}. اللي بينزل مع السوق كله بيعمل العكس وبيرجع أحسن.`
+    ),
+    el('p', 'chase-adv', 'متشتريهوش عشان رخص: دوّر على الخبر الأول. ولو مالكه راجع وقفك.')
+  );
+}
+
+const ACCUM_TEXT = {
+  accum: { icon: '🧲', title: 'تجميع: حد بيلمّ السهم بهدوء', tone: 'good' },
+  crowded: { icon: '📣', title: 'شراء قوي بس كله شايفه', tone: '' },
+  dist: { icon: '📤', title: 'تصريف: بيتباع وسط الدوشة', tone: 'bad' },
+  none: { icon: '⚪', title: 'مفيش تجميع ولا تصريف واضح', tone: '' },
+};
+
+/** عدد الجلسات المتتالية على الحالة نفسها حتى آخر جلسة */
+function zoneStreak(series) {
+  const z = series[series.length - 1]?.zone;
+  let n = 0;
+  for (let i = series.length - 1; i >= 0 && series[i].zone === z; i--) n++;
+  return n;
+}
+
+function meter(label, value, cls) {
+  const row = el('div', 'ac-meter');
+  const bar = el('div', 'ac-bar');
+  const fill = el('i', cls);
+  fill.style.width = `${Math.max(2, Math.round(value))}%`;
+  bar.appendChild(fill);
+  row.append(el('span', '', label), bar, el('b', '', String(Math.round(value))));
+  return row;
+}
+
+function renderAccum() {
+  const box = $('an-accum');
+  if (!box) return;
+  const last = signalBars()?.at(-1)?.time;
+  const series = last ? signals.series.filter((r) => r.time <= last) : [];
+  const r = series[series.length - 1];
+  const now = replay.active && last ? new Date(last * 1000) : new Date();
+  const news = signals.symbol ? insidersFor(insiderData, signals.symbol, { now }).filter((x) => Date.parse(x.d) <= now.getTime()) : [];
+  const fresh = r && r.time === last;
+  box.hidden = !fresh && !news.length;
+  box.innerHTML = '';
+  box.className = 'accum';
+  if (box.hidden) return;
+
+  if (fresh) {
+    const T = ACCUM_TEXT[r.zone];
+    if (T.tone) box.classList.add('ac-' + T.tone);
+    const n = zoneStreak(series);
+    const since = r.zone === 'none' ? '' : n === 1 ? ' — من النهارده' : n >= series.length ? '' : ` — من ${n} جلسة`;
+    box.appendChild(el('b', 'ac-title', `${T.icon} ${T.title}${since}`));
+    box.append(meter('ضغط الشراء', r.flow, r.zone === 'dist' ? 'dn' : r.zone === 'accum' ? 'up' : ''), meter('دوشة التداول', r.crowd, ''));
+    const H = ACCUM_HISTORY;
+    const h = H[r.zone];
+    if (r.zone === 'accum')
+      box.appendChild(el('p', '', `الأيام اللي بيطلع فيها حجمها أكبر، وبيمسك نفسه لما السوق ينزل، والتداول لسه هادي. تاريخيًا سبق السوق ${h.x20.toFixed(1)}٪ في 20 جلسة، في ${h.posYears} سنين من ${h.years}. ميزة صغيرة: تساعدك تختار، ومش سبب شراء لوحدها.`));
+    if (r.zone === 'dist')
+      box.appendChild(el('p', '', `التداول عالي والبيع هو الغالب. تاريخيًا اتأخر عن السوق ${Math.abs(h.x20).toFixed(1)}٪ في 20 جلسة، في الـ${h.years} سنين كلهم. لو مالكه راجع وقفك، ولو لأ استنى يهدى.`));
+    if (r.zone === 'crowded') box.appendChild(el('p', '', 'الشراء ظاهر والتداول زحمة. تاريخيًا مفيش ميزة هنا: السعر غالبًا أخد حقه.'));
+
+    const more = el('details', 'wx-more');
+    more.append(
+      el('summary', '', 'بيتحسب إزاي؟'),
+      el('p', 'wx-hist', 'ضغط الشراء من 100: حجم أيام الطلوع قصاد النزول، وقوة الحركة مع الحجم، ومكان القفل في الأيام التقيلة، وصمود السهم لما السوق ينزل. و«دوشة التداول»: حجم آخر 20 جلسة قصاد اللي قبلها. الرقم 80 يعني أعلى من 80٪ من اللي شفناه في السوق من 2017.'),
+      el('p', 'wx-hist', `الصراحة: التجميع بيسبق السوق في ${H.accum.beat}٪ من المرات والسهم العادي ${H.usual}٪. التصريف ${H.dist.beat}٪ بس. الإشارة من السعر والحجم، ومفيش حد يقدر يشوف مين اللي بيشتري فعلًا غير الإعلانات.`)
+    );
+    box.appendChild(more);
+  }
+
+  if (news.length) {
+    const d = el('details', 'wx-more');
+    const buys = news.filter((x) => x.k === 'buy' || x.k === 'tbuy').length;
+    const sells = news.filter((x) => x.k === 'sell' || x.k === 'tsell').length;
+    const parts = [buys && `${buys} شراء`, sells && `${sells} بيع`].filter(Boolean).join(' و');
+    d.appendChild(el('summary', '', `مين أعلن إنه اشترى أو باع؟ ${parts ? `(${parts} في آخر 4 شهور)` : '(خطة شراء)'}`));
+    for (const x of news.slice(0, 6)) {
+      const row = el('div', 'ac-news');
+      row.append(el('span', 'ac-tag ' + (/sell/.test(x.k) ? 'dn' : 'up'), INSIDER_LABEL[x.k]), el('span', 'ac-date', arDay(x.d)), el('p', '', x.t));
+      d.appendChild(row);
+    }
+    const I = INSIDER_HISTORY;
+    d.appendChild(el('p', 'wx-hist', `معلومة مش إشارة: بعد شراء المساهمين السهم سبق السوق في ${I.buy.beat}٪ بس من ${I.buy.n} إعلان، وبعد شراء الشركة لأسهمها ${I.treasury.beat}٪ من ${I.treasury.n}. العدد قليل. المصدر: مباشر.`));
+    box.appendChild(d);
+  }
+
+  if (fresh && state.tf === '1d') {
+    const on = state.indicators.has('accum');
+    const b = el('button', 'ghost sm', on ? 'شيله من تحت الشارت' : 'اعرضه تحت الشارت');
+    b.onclick = () => {
+      on ? state.indicators.delete('accum') : state.indicators.add('accum');
+      save('indicators', [...state.indicators]);
+      drawIndicators();
+      buildIndicatorMenu();
+      renderAccum();
+      if (!on && isCompact()) setView('chart', '');
+    };
+    box.appendChild(b);
+  }
+}
+
+/** أرقام المدى المتوقع بالكلام، ومعها احتمال ضرب الوقف. تظهر فقط لمن شغّل الطبقة */
+function renderRange() {
+  const box = $('an-range');
+  if (!box) return;
+  const r = state.layers.has('cone') ? expectedRange(signalBars()) : null;
+  box.hidden = !r;
+  box.innerHTML = '';
+  if (!r) return;
+  box.append(
+    el('b', 'ac-title', `🔭 المدى المتوقع في 20 جلسة: من ${fmtPrice(r.lo)} لـ ${fmtPrice(r.hi)}`),
+    el('p', '', `${RANGE_COVER.inside / 10} مرات من 10 السهم قفل جوّه المدى ده (اتجرّب على كل الأسهم من 2017). ده حجم الحركة مش اتجاهها.`)
+  );
+  const plan = state.near || state.trade || (state.tf === '1d' && state.plan?.ok && state.plan.direction === 'long' ? state.plan : null);
+  const odds = plan ? touchOdds(r, plan.stop) : null;
+  if (odds != null)
+    box.appendChild(
+      el('p', 'chase-adv', `وقف الخطة ${fmtPrice(plan.stop)}: احتمال يقفل عنده أو تحته في 20 جلسة حوالي ${Math.round(odds / 5) * 5}٪${odds >= 40 ? '. ده وقف قريب، ممكن يتضرب من حركة عادية: صغّر الكمية.' : '.'}`)
+    );
+}
+
+/* ------------------------------------------------------------------ */
 /* ملخص الجلسة: من لا تطارده غدًا، ومن تخرج منه                            */
 /* ------------------------------------------------------------------ */
 
-const brief = { at: 0, loading: false, radar: [], chase: [], exit: [], done: 0, total: 0, lastTime: null };
+const brief = { at: 0, loading: false, radar: [], chase: [], exit: [], accum: [], dist: [], solo: [], done: 0, total: 0, lastTime: null };
 const BRIEF_FRESH_MS = 20 * 60e3;
 
 async function loadBrief(force = false) {
@@ -4372,6 +4602,11 @@ async function loadBrief(force = false) {
   const radar = [];
   const chase = [];
   const exit = [];
+  const accum = [];
+  const dist = [];
+  const solo = [];
+  const idx = await api.chart(MARKET_INDEX, '1d').catch(() => null);
+  const mkt = idx?.bars ? marketReturns(idx.bars) : null;
   let lastTime = null;
   renderBrief();
   for (const it of items) {
@@ -4387,6 +4622,14 @@ async function loadBrief(force = false) {
         if (c && c.back <= 1 && !(strong && c.back === 0)) chase.push({ symbol: it.symbol, name: it.ar || it.symbol, ...c });
         const x = breakdownCheck(bars);
         if (x) exit.push({ symbol: it.symbol, name: it.ar || it.symbol, ...x });
+        const adj = withDividends(bars, d.meta?.divs, couponData?.items?.[it.symbol]);
+        const a = accumAt(adj, adj.length - 1, mkt);
+        if (a && (a.zone === 'accum' || a.zone === 'dist')) {
+          const n = zoneStreak(accumSeries(adj, mkt, 40));
+          (a.zone === 'accum' ? accum : dist).push({ symbol: it.symbol, name: it.ar || it.symbol, flow: a.flow, crowd: a.crowd, streak: n, time: a.time });
+        }
+        const s = mkt ? soloDropCheck(adj, mkt, splitDays(d.meta)) : null;
+        if (s) solo.push({ symbol: it.symbol, name: it.ar || it.symbol, ...s });
       }
     } catch {
       /* سهم تعذّر جلبه */
@@ -4400,7 +4643,12 @@ async function loadBrief(force = false) {
   radar.sort((a, b) => b.ret - a.ret);
   chase.sort((a, b) => a.back - b.back || b.ret - a.ret);
   exit.sort((a, b) => a.back - b.back);
-  Object.assign(brief, { radar, chase, exit, lastTime, at: Date.now(), loading: false });
+  // سهم لم يتداول في آخر جلسة لا يُعرض على أنه قراءة اليوم
+  const current = (l) => l.filter((r) => lastTime - r.time < 4 * 86400);
+  accum.sort((a, b) => b.flow - a.flow);
+  dist.sort((a, b) => a.flow - b.flow);
+  solo.sort((a, b) => a.back - b.back || a.drop - b.drop);
+  Object.assign(brief, { radar, chase, exit, accum: current(accum), dist: current(dist), solo: current(solo), lastTime, at: Date.now(), loading: false });
   renderBrief();
 }
 
@@ -4476,6 +4724,44 @@ function renderBrief() {
   if (!brief.exit.length) s2.appendChild(el('p', 'wx-muted', 'لا إشارات خروج في آخر ثلاث جلسات.'));
   for (const x of brief.exit) s2.appendChild(briefRow(x, `كسر ${fmtPrice(x.low)} · ${x.when}`));
   box.appendChild(s2);
+
+  const A = ACCUM_HISTORY;
+  const streak = (r) => (r.streak >= 40 ? 'من أكتر من 40 جلسة' : r.streak === 1 ? 'من النهارده' : `من ${r.streak} جلسة`);
+  const listOf = (sec, rows, sub, show = 6) => {
+    rows.slice(0, show).forEach((r) => sec.appendChild(briefRow(r, sub(r))));
+    if (rows.length <= show) return;
+    const d = el('details', 'wx-more');
+    d.appendChild(el('summary', '', `باقي القائمة (${rows.length - show})`));
+    rows.slice(show).forEach((r) => d.appendChild(briefRow(r, sub(r))));
+    sec.appendChild(d);
+  };
+  const s3 = el('div', 'wx-sec');
+  s3.append(
+    el('h5', 'wx-h5', `🧲 بتتجمّع بهدوء (${brief.accum.length})`),
+    el('p', 'wx-sub', `ضغط شراء عالي والتداول لسه هادي. تاريخيًا سبقت السوق ${A.accum.x20.toFixed(1)}٪ في 20 جلسة، في ${A.accum.posYears} سنين من ${A.accum.years}. ميزة صغيرة تساعدك تختار، مش سبب شراء لوحدها.`)
+  );
+  if (!brief.accum.length) s3.appendChild(el('p', 'wx-muted', 'مفيش أسهم بتتجمّع دلوقتي.'));
+  listOf(s3, brief.accum, (r) => `ضغط الشراء ${Math.round(r.flow)} · ${streak(r)}`);
+  box.appendChild(s3);
+
+  const s4 = el('div', 'wx-sec');
+  s4.append(
+    el('h5', 'wx-h5', `📤 بتتصرّف وسط الدوشة (${brief.dist.length})`),
+    el('p', 'wx-sub', `تداول عالي والبيع هو الغالب. تاريخيًا اتأخرت عن السوق ${Math.abs(A.dist.x20).toFixed(1)}٪ في 20 جلسة، في الـ${A.dist.years} سنين كلهم.`)
+  );
+  if (!brief.dist.length) s4.appendChild(el('p', 'wx-muted', 'مفيش أسهم بتتصرّف دلوقتي.'));
+  listOf(s4, brief.dist, (r) => `ضغط الشراء ${Math.round(r.flow)} · ${streak(r)}`);
+  box.appendChild(s4);
+
+  if (brief.solo.length) {
+    const s5 = el('div', 'wx-sec');
+    s5.append(
+      el('h5', 'wx-h5', `📉 نزلت لوحدها (${brief.solo.length})`),
+      el('p', 'wx-sub', `خسرت 10٪ أو أكتر في 5 جلسات والسوق منزلش زيها. تاريخيًا اتأخرت عن السوق ${Math.abs(SOLO_HISTORY.x20).toFixed(1)}٪ في 20 جلسة: دوّر على الخبر قبل ما تشتري الرخيص.`)
+    );
+    listOf(s5, brief.solo, (r) => `خسر ${Math.abs(r.drop).toFixed(0)}٪ · ${r.when}`);
+    box.appendChild(s5);
+  }
 
   const foot = el('p', 'wx-sub');
   foot.textContent =

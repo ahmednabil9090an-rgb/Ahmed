@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /*
- * يجمع الكوبونات القادمة من أخبار الأسهم على «مباشر» إلى www/data/coupons.json.
+ * يجمع الكوبونات القادمة من أخبار الأسهم على «مباشر» إلى www/data/coupons.json، ومن الصفحات نفسها
+ * إعلانات المساهمين وأسهم الخزينة (مين اشترى ومين باع) إلى www/data/insiders.json.
  *
  *   node tools/coupons.mjs [--port 8099] [--symbols ARCC,EGAL] [--all] [--concurrency 3]
  *
@@ -17,10 +18,12 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { latestCoupon, cairoDate } from '../www/js/coupons.js';
+import { parseInsiders, mergeInsiders } from '../www/js/insiders.js';
 import { MARKETS, MARKET_INDEX, DEFAULT_WATCHLIST, recommendable } from '../www/js/symbols.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const OUT = path.join(ROOT, 'www', 'data', 'coupons.json');
+const OUT_INS = path.join(ROOT, 'www', 'data', 'insiders.json');
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };
 const PORT = opt('port', '8099');
@@ -92,14 +95,21 @@ async function newsFor(symbol) {
 }
 
 const found = {};
-let ok = 0, failed = 0;
+const insiders = fs.existsSync(OUT_INS) ? JSON.parse(fs.readFileSync(OUT_INS, 'utf8')).items || {} : {};
+const nameOf = Object.fromEntries(MARKETS.flatMap((m) => m.items.map((i) => [i.symbol.toUpperCase(), i.ar])));
+let ok = 0, failed = 0, declared = 0;
 const queue = [...symbols];
 await Promise.all(
   Array.from({ length: Math.min(CONC, queue.length) }, async () => {
     while (queue.length) {
       const s = queue.shift();
       try {
-        const c = latestCoupon(await newsFor(s));
+        const news = await newsFor(s);
+        const c = latestCoupon(news);
+        const ins = parseInsiders(news.map((x) => ({ id: x.newsId, date: x.publishDate, headline: x.headline || x.title })), s, nameOf[s]);
+        const merged = mergeInsiders(insiders[s], ins, today);
+        if (merged.length) insiders[s] = merged; else delete insiders[s];
+        declared += ins.length;
         ok++;
         if (c && stillRelevant(c)) {
           found[s] = { ...c, source: 'مباشر' };
@@ -122,3 +132,8 @@ Object.assign(items, found);
 const stamp = ok ? new Date().toISOString() : old.generatedAt || null;
 fs.writeFileSync(OUT, JSON.stringify({ generatedAt: stamp, source: 'مباشر — إعلانات نهاية الحق', items }, null, 1) + '\n');
 console.log(`✓ ${ok} سهمًا فُحص، ${failed} تعذّر · ${Object.keys(items).length} كوبون قادم/حديث → ${path.relative(process.cwd(), OUT)}`);
+if (ok) {
+  const sorted = Object.fromEntries(Object.keys(insiders).sort().map((s) => [s, insiders[s]]));
+  fs.writeFileSync(OUT_INS, JSON.stringify({ generatedAt: stamp, source: 'مباشر — أخبار المساهمين وأسهم الخزينة', items: sorted }, null, 1) + '\n');
+  console.log(`✓ ${declared} إعلان شراء أو بيع في أخبار اليوم · ${Object.keys(sorted).length} سهمًا → ${path.relative(process.cwd(), OUT_INS)}`);
+}

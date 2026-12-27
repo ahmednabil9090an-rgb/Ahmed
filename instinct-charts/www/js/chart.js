@@ -174,8 +174,8 @@ export class ChartManager {
     return c == null ? null : c;
   }
 
-  setOverlayData({ zones = [], lines = [], labels = [], segments = [], drawing = null } = {}) {
-    this.overlays = { zones, lines, labels, segments, drawing };
+  setOverlayData({ zones = [], lines = [], labels = [], segments = [], drawing = null, cone = null } = {}) {
+    this.overlays = { zones, lines, labels, segments, drawing, cone };
     this.drawOverlay();
   }
 
@@ -477,6 +477,7 @@ export class ChartManager {
      * ليستطيع إضافة تسميات POC وحدّي منطقة القيمة إلى الطابور نفسه. */
     this._drawProfile(ctx, right, h, queueLabel);
     this._drawTrend(ctx, right, h);
+    this._drawCone(ctx, right, queueLabel);
     this._drawTrendlines(ctx, right, h, queueLabel);
 
     // المناطق المستطيلة
@@ -582,6 +583,50 @@ export class ChartManager {
       ctx.fillText(t.text, cx - tw / 2, y);
       ctx.restore();
     }
+  }
+
+  /**
+   * المدى المتوقع (range.js): قمع مظلل من آخر شمعة إلى 20 جلسة قدّام، وخط الوسط منقّط.
+   * cone = { index, path: [{ j, lo, mid, hi }] }
+   */
+  _drawCone(ctx, right, queueLabel) {
+    const C = this.overlays.cone;
+    if (!C?.path?.length) return;
+    const dark = this.theme === 'dark';
+    const ink = dark ? '148,170,255' : '41,98,255';
+    const pts = C.path
+      .map((p) => ({ x: this._x(C.index + p.j), lo: this._y(p.lo), mid: this._y(p.mid), hi: this._y(p.hi) }))
+      .filter((p) => p.x != null && p.lo != null && p.hi != null);
+    if (pts.length < 2 || pts[0].x > right) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, right, this.overlayCanvas.height);
+    ctx.clip();
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.hi) : ctx.moveTo(p.x, p.hi)));
+    [...pts].reverse().forEach((p) => ctx.lineTo(p.x, p.lo));
+    ctx.closePath();
+    ctx.fillStyle = `rgba(${ink},.10)`;
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = `rgba(${ink},.65)`;
+    for (const k of ['hi', 'lo']) {
+      ctx.beginPath();
+      pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p[k]) : ctx.moveTo(p.x, p[k])));
+      ctx.stroke();
+    }
+    ctx.setLineDash([2, 4]);
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.mid) : ctx.moveTo(p.x, p.mid)));
+    ctx.stroke();
+    ctx.restore();
+    const end = pts[pts.length - 1];
+    if (end.x > right + 2) return; // آخر القمع خارج الشاشة: لا يُكتب رقمه في غير موضعه
+    const e = C.path[C.path.length - 1];
+    const price = (v) => v.toFixed(Math.abs(v) < 1 ? 3 : Math.abs(v) < 100 ? 2 : 1);
+    const color = dark ? '#b9c6ff' : '#2450c8';
+    queueLabel(price(e.hi), end.x - 34, end.hi - 15, color, 5);
+    queueLabel(price(e.lo), end.x - 34, end.lo + 3, color, 5);
   }
 
   /**
@@ -974,8 +1019,9 @@ export function renderSubPanes(cm, bars, active) {
   // عريضة لكنها قصيرة، وحشوها بنوافذ يخنق الرسم.
   const vh = window.innerHeight;
   // الأحجام ليست من هذه القائمة: تُرسم داخل نافذة السعر نفسها
-  const order = ['liquidity', 'obv', 'mfi', 'rsi', 'macd', 'wt'];
-  const wanted = order.filter((id) => active.has(id));
+  // «التجميع» أولًا: من شغّله يريد أن يراه، ولا قراءة له إلا على اليومي لأسهم البورصة المصرية
+  const order = ['accum', 'liquidity', 'obv', 'mfi', 'rsi', 'macd', 'wt'];
+  const wanted = order.filter((id) => active.has(id) && (id !== 'accum' || cm.accum?.length));
 
   /* عدد النوافذ يتبع الارتفاع المتاح لا رغبة المستخدم وحدها.
    *
@@ -1007,6 +1053,17 @@ export function renderSubPanes(cm, bars, active) {
   const per = count ? Math.max(70, Math.min(118, Math.round(budget / count))) : 0;
   // الوسيطة الباقية تحدّد النسبة بين النوافذ: نافذة أطلبُ للمساحة تأخذ أكثر
   const h = (full) => Math.round(per * (full / 95));
+
+  /* التجميع والتصريف (accum.js): ارتفاع العمود ضغط الشراء 0–100، ولونه الحالة */
+  if (shown.has('accum')) {
+    const pane = cm.addSubPane('accum', 'ضغط الشراء — أخضر تجميع، أحمر تصريف', h(100));
+    const color = { accum: 'rgba(23,178,106,.85)', dist: 'rgba(214,72,82,.9)', crowded: 'rgba(224,160,40,.8)', none: cm.theme === 'dark' ? 'rgba(148,163,184,.35)' : 'rgba(120,132,155,.35)' };
+    pane.chart.applyOptions({ localization: { priceFormatter: (v) => v.toFixed(0) } });
+    const hist = pane.chart.addHistogramSeries({ priceLineVisible: false, autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) });
+    hist.setData(cm.accum.map((r) => ({ time: r.time, value: r.flow, color: color[r.zone] })));
+    [33, 67].forEach((lvl) => hist.createPriceLine({ price: lvl, color: t.border, lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
+    pane.series.push(hist);
+  }
 
   /* السيولة: قيمة التداول لكل شمعة ومتوسطها — يرى المتداول فورًا
      إن كانت الأموال تتدفّق على الأداة أم تنسحب منها */

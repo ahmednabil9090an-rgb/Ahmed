@@ -29,5 +29,6 @@ await import('./picks.test.mjs');
 await import('./waves.test.mjs');
 await import('./lme.test.mjs');
 await import('./weather.test.mjs');
+await import('./signals.test.mjs');
 
 process.exit(report() === 0 ? 0 : 1);

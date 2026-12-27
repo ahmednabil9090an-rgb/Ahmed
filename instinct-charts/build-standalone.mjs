@@ -202,12 +202,15 @@ const MODULES = [
   ['packbars.js', read('packbars.js')],
   ['marketindex.js', read('marketindex.js')],
   ['weather.js', read('weather.js')],
+  ['accum.js', read('accum.js')],
+  ['range.js', read('range.js')],
   ['fairvalue.js', read('fairvalue.js')],
   ['fundadata.js', read('fundadata.js')],
   ['lme.js', read('lme.js')],
   ['picks.js', read('picks.js')],
   ['trading.js', read('trading.js')],
   ['coupons.js', read('coupons.js')],
+  ['insiders.js', read('insiders.js')],
   ['investorflow.js', read('investorflow.js')],
   ['api.js', DATA_API],
   ['app.js', read('app.js')],
@@ -402,6 +405,9 @@ const couponsJson = fs.existsSync(couponsPath) ? fs.readFileSync(couponsPath, 'u
 // تدفّق الأموال حسب فئة المستثمر (tools/investorflow.mjs)
 const iflowPath = path.join(WWW, 'data', 'investorflow.json');
 const iflowJson = fs.existsSync(iflowPath) ? fs.readFileSync(iflowPath, 'utf8') : 'null';
+// إعلانات المساهمين وأسهم الخزينة (tools/coupons.mjs)
+const insidersPath = path.join(WWW, 'data', 'insiders.json');
+const insidersJson = fs.existsSync(insidersPath) ? fs.readFileSync(insidersPath, 'utf8') : 'null';
 const picksPath = path.join(WWW, 'data', 'picks.json');
 const picksJson = fs.existsSync(picksPath) ? fs.readFileSync(picksPath, 'utf8') : 'null';
 
@@ -450,12 +456,14 @@ html = html.replace(
     <script id="funda-data" type="application/json">${funda.replace(/</g, '\\u003c')}</script>
     <script id="picks-data" type="application/json">${picksJson.replace(/</g, '\\u003c')}</script>
     <script id="coupons-data" type="application/json">${couponsJson.replace(/</g, '\\u003c')}</script>
+    <script id="insiders-data" type="application/json">${insidersJson.replace(/</g, '\\u003c')}</script>
     <script id="iflow-data" type="application/json">${iflowJson.replace(/</g, '\\u003c')}</script>
     <script>
       window.__SNAPSHOT__ = JSON.parse(document.getElementById('snapshot-data').textContent);
       window.__FUNDA__ = JSON.parse(document.getElementById('funda-data').textContent);
       window.__PICKS__ = JSON.parse(document.getElementById('picks-data').textContent);
       window.__COUPONS__ = JSON.parse(document.getElementById('coupons-data').textContent);
+      window.__INSIDERS__ = JSON.parse(document.getElementById('insiders-data').textContent);
       window.__INVESTORFLOW__ = JSON.parse(document.getElementById('iflow-data').textContent);
       const __m = {};
 ${bundled}

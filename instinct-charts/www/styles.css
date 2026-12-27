@@ -2440,6 +2440,27 @@ body.chart-max .chart-area {
 .chasewarn p { margin: 4px 0 0; }
 .chasewarn .chase-adv { font-weight: 600; }
 
+.accum { font-size: 11.5px; line-height: 1.75; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; margin: 6px 0 0; }
+.accum p { margin: 4px 0 0; }
+.accum .chase-adv { font-weight: 600; }
+.accum > button { margin-top: 6px; }
+.accum.ac-good { background: color-mix(in srgb, var(--up) 10%, transparent); border-color: color-mix(in srgb, var(--up) 38%, transparent); }
+.accum.ac-bad { background: color-mix(in srgb, var(--down) 12%, transparent); border-color: color-mix(in srgb, var(--down) 38%, transparent); }
+.ac-title { display: block; }
+.ac-meter { display: grid; grid-template-columns: 82px 1fr 26px; align-items: center; gap: 8px; margin-top: 3px; }
+.ac-meter span { color: var(--muted); }
+.ac-meter b { text-align: end; font-variant-numeric: tabular-nums; }
+.ac-bar { height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 22%, transparent); overflow: hidden; }
+.ac-bar i { display: block; height: 100%; border-radius: 4px; background: var(--muted); }
+.ac-bar i.up { background: var(--up); }
+.ac-bar i.dn { background: var(--down); }
+.ac-news { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); }
+.ac-news p { grid-column: 1 / -1; margin: 1px 0 0; }
+.ac-tag { font-size: 10.5px; font-weight: 600; }
+.ac-tag.up { color: var(--up); }
+.ac-tag.dn { color: var(--down); }
+.ac-date { color: var(--muted); font-size: 10.5px; }
+
 .exitwarn { background: color-mix(in srgb, var(--down) 12%, transparent); border-color: color-mix(in srgb, var(--down) 38%, transparent); }
 .wx-drop { margin: 0; font-size: 11.5px; line-height: 1.75; padding: 7px 9px; border-radius: 8px; background: color-mix(in srgb, var(--down) 12%, transparent); border: 1px solid color-mix(in srgb, var(--down) 35%, transparent); }
 .br-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: start; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; color: var(--text); cursor: pointer; font: inherit; }
