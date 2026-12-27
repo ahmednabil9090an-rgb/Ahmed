@@ -131,8 +131,10 @@ export function mergeInsiders(old, fresh, today, keep = 14) {
 /** إعلانات سهم خلال آخر `days` يومًا */
 export function insidersFor(data, symbol, { days = 120, now = new Date() } = {}) {
   const list = data?.items?.[String(symbol || '').toUpperCase()] || [];
-  const from = new Date(now.getTime() - days * 864e5).toISOString().slice(0, 10);
-  return list.filter((r) => r.d >= from);
+  const day = (t) => new Date(t).toISOString().slice(0, 10);
+  const from = day(now.getTime() - days * 864e5);
+  const to = day(now.getTime()); // إعادة التشغيل تسأل عن يوم قديم: لا نريها إعلانات بعده
+  return list.filter((r) => r.d >= from && r.d <= to);
 }
 
 let pending = null;

@@ -2,6 +2,8 @@
 
 import { suite, test, assert, equal, close } from './harness.mjs';
 import { withDividends } from '../www/js/coupons.js';
+import { analyzeLiquidity } from '../www/js/liquidity.js';
+import { analyzeMoneyFlow } from '../www/js/moneyflow.js';
 import { accumAt, accumParts, accumSeries, marketReturns, pctOf, zoneOf, CUTS, ACCUM_MIN_BARS } from '../www/js/accum.js';
 import { soloDropAt, soloDropCheck, SOLO_RULE } from '../www/js/weather.js';
 import { expectedRange, touchOdds, dailyVol, RANGE_N } from '../www/js/range.js';
@@ -95,6 +97,16 @@ suite('التجميع والتصريف', () => {
     const full = accumSeries(b, idx, 1000).find((r) => r.index === i);
     close(cut.flow, full.flow, 1e-9);
     close(cut.crowd, full.crowd, 1e-9);
+  });
+  test('لوحتا السيولة والتدفّق وصف فقط: لا تجميع ولا تصريف خارج الكاشف', () => {
+    for (const volume of [(up) => (up ? 3e6 : 1e6), (up) => (up ? 1e6 : 3e6), () => 1e6]) {
+      const b = walk(N, { volume });
+      for (let i = 60; i < N; i += 7) {
+        const w = b.slice(0, i + 1);
+        const text = JSON.stringify([analyzeLiquidity(w, { symbol: 'X.CA' }).volumeRead.verdict, analyzeMoneyFlow(w).verdict, analyzeMoneyFlow(w).divergence]);
+        assert(!/تجميع|تصريف|توزيع/.test(text), text);
+      }
+    }
   });
   test('بلا قراءة: تاريخ قصير، تداول ضعيف، قفزة غير معدّلة', () => {
     equal(accumParts(walk(N), ACCUM_MIN_BARS - 1, idx), null);

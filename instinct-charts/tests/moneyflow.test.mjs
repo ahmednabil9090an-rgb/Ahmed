@@ -52,22 +52,22 @@ suite('خطّ التراكم والتوزيع', () => {
 });
 
 suite('تحليل تدفّق الأموال', () => {
-  test('صعود على أحجام كبيرة يُقرأ تجميعًا', () => {
+  test('صعود على أحجام كبيرة: الداخل أكتر', () => {
     // صاعد، يُغلق قرب القمة
     const bars = build(120, { drift: 0.004, clv: 0.85 });
     const r = analyzeMoneyFlow(bars);
     assert(r.ok, r.reason);
     assert(r.inflowShare > 55, `نصيب الدخول ${r.inflowShare.toFixed(0)}٪`);
     assert(r.adChange > 0, 'خطّ التراكم صاعد');
-    equal(r.verdict.label, 'تجميع', 'الحكم');
+    equal(r.verdict.tone, 'good', 'الحكم');
   });
 
-  test('هبوط بإغلاقات عند القاع يُقرأ توزيعًا', () => {
+  test('هبوط بإغلاقات عند القاع: الخارج أكتر', () => {
     const bars = build(120, { drift: -0.004, clv: 0.15 });
     const r = analyzeMoneyFlow(bars);
     assert(r.inflowShare < 45, `نصيب الدخول ${r.inflowShare.toFixed(0)}٪`);
     assert(r.adChange < 0, 'خطّ التراكم هابط');
-    equal(r.verdict.label, 'توزيع', 'الحكم');
+    equal(r.verdict.tone, 'bad', 'الحكم');
   });
 
   test('يرصد التباعد السلبي: سعر يصعد وتدفّق يهبط', () => {

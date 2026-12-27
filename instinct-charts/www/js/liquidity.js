@@ -151,7 +151,9 @@ export function analyzeLiquidity(bars, { symbol, currency } = {}) {
   const mfi = mfiArr[last];
   const obvArr = obv(bars);
 
-  /* ----- تجميع أم تصريف؟ مقارنة ميل السعر بميل الرصيد الحجمي ----- */
+  /* ----- السعر والرصيد الحجمي: وصف فقط -----
+   * كان الفرق بينهما يُسمّى «تجميع مخفي / تصريف مخفي». جُرّب على كل الأسهم منذ 2017 فلم يقل شيئًا عمّا بعده
+   * (tools/validate-signals.mjs، 1ب) وكان يناقض كاشف التجميع في الصفحة نفسها. الحكم لـ accum.js وحده. */
   const win = Math.min(30, bars.length);
   const priceSlope = normalizedSlope(bars.slice(-win).map((b) => b.close));
   const obvTail = obvArr.slice(-win);
@@ -160,33 +162,33 @@ export function analyzeLiquidity(bars, { symbol, currency } = {}) {
   // ننسب صافي تغيّره عبر النافذة إلى مداها، فتخرج قيمة بين −1 و +1.
   const obvSlope = obvRange ? (obvTail[obvTail.length - 1] - obvTail[0]) / obvRange : 0;
 
-  let accumulation;
+  let volumeRead;
   if (priceSlope < -0.02 && obvSlope > 0.15) {
-    accumulation = {
-      verdict: 'تجميع مخفي',
-      detail: 'السعر ينزل بينما الرصيد الحجمي يصعد — شراء هادئ تحت ضغط البيع.',
-      tone: 'good',
+    volumeRead = {
+      kind: 'diverge',
+      verdict: 'السعر نازل وحجم أيام الطلوع أكبر',
+      detail: 'ده وصف للحجم بس، مش دليل إن حد بيجمّع.',
     };
   } else if (priceSlope > 0.02 && obvSlope < -0.15) {
-    accumulation = {
-      verdict: 'تصريف مخفي',
-      detail: 'السعر يصعد بينما الرصيد الحجمي ينزل — الصعود غير مسنود بسيولة.',
-      tone: 'bad',
+    volumeRead = {
+      kind: 'diverge',
+      verdict: 'السعر طالع وحجم أيام النزول أكبر',
+      detail: 'ده وصف للحجم بس، مش دليل إن حد بيصرّف.',
     };
   } else if (priceSlope > 0.02 && obvSlope > 0.15) {
-    accumulation = {
-      verdict: 'صعود مسنود بالسيولة',
-      detail: 'السعر والرصيد الحجمي يصعدان معًا.',
-      tone: 'good',
+    volumeRead = {
+      kind: 'same',
+      verdict: 'السعر والحجم طالعين سوا',
+      detail: 'حجم أيام الطلوع أكبر من أيام النزول.',
     };
   } else if (priceSlope < -0.02 && obvSlope < -0.15) {
-    accumulation = {
-      verdict: 'هبوط مسنود بالسيولة',
-      detail: 'السعر والرصيد الحجمي ينزلان معًا — ضغط بيع حقيقي.',
-      tone: 'bad',
+    volumeRead = {
+      kind: 'same',
+      verdict: 'السعر والحجم نازلين سوا',
+      detail: 'حجم أيام النزول أكبر من أيام الطلوع.',
     };
   } else {
-    accumulation = { verdict: 'بلا إشارة واضحة', detail: 'لا تباعد معتبرًا بين السعر والسيولة.', tone: 'flat' };
+    volumeRead = { kind: 'none', verdict: 'السعر والحجم من غير اتجاه واضح', detail: 'مفيش فرق يستاهل بينهم في آخر 30 جلسة.' };
   }
 
   /* ----- أيام السيولة الاستثنائية ----- */
@@ -227,7 +229,7 @@ export function analyzeLiquidity(bars, { symbol, currency } = {}) {
     `${arrow} ${trendLabel}: متوسط آخر 5 جلسات ${pct5v20 >= 0 ? 'أعلى' : 'أقل'} بنسبة ` +
     `${Math.abs(pct5v20).toFixed(0)}٪ من متوسط 20 جلسة. ` +
     `التداول في آخر ${flowWindow} جلسة كان ${inflowShare.toFixed(0)}٪ منه على جلسات صاعدة، ` +
-    `أي ${netFlow >= 0 ? 'صافي دخول' : 'صافي خروج'}. ${accumulation.verdict}: ${accumulation.detail}`;
+    `أي ${netFlow >= 0 ? 'صافي دخول' : 'صافي خروج'}. ${volumeRead.verdict}. ${volumeRead.detail}`;
 
   return {
     ok: true,
@@ -247,7 +249,7 @@ export function analyzeLiquidity(bars, { symbol, currency } = {}) {
     obv: obvArr,
     obvSlope,
     priceSlope,
-    accumulation,
+    volumeRead,
     bigDays: bigDays.slice(0, 5),
     positionHint,
     depth,

@@ -576,6 +576,7 @@ button.wide {
 }
 #rp-seek {
   flex: 1;
+  min-width: 0;
   accent-color: var(--accent);
 }
 #rp-speed {
@@ -584,6 +585,14 @@ button.wide {
   border-radius: 7px;
   padding: 4px 6px;
   font-size: 12px;
+}
+
+/* الإشعار فوق أزرار الإعادة لا عليها */
+body.replaying .toasts {
+  bottom: 64px;
+}
+#ind-replay {
+  display: none;
 }
 
 /* ============ لوحة التحليل ============ */
@@ -1957,15 +1966,37 @@ button.wide {
 
   .replay-bar {
     padding: 7px 10px;
+    flex-wrap: wrap;
+  }
+  /* شريط السحب في سطر كامل: بجوار الأزرار لا يبقى له مكان يُمسك منه */
+  #rp-seek {
+    order: 1;
+    flex: 1 0 100%;
+  }
+  #rp-info {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+  }
+  #ind-replay {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
   }
   .popover {
     inset-inline-end: 8px;
     inset-inline-start: 8px;
     width: auto;
+    /* الشاشة القصيرة أقصر من القائمة: بلا تمرير يضيع آخرها تحت شريط التنقّل */
+    max-height: calc(100dvh - var(--nav) - env(safe-area-inset-bottom) - 66px);
+    overflow-y: auto;
   }
   .toasts {
     inset-inline: 10px;
     bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 10px);
+  }
+  body.replaying .toasts {
+    bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 96px);
   }
   .snapshot-note {
     flex: none;

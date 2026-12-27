@@ -30,5 +30,6 @@ await import('./waves.test.mjs');
 await import('./lme.test.mjs');
 await import('./weather.test.mjs');
 await import('./signals.test.mjs');
+await import('./replay.test.mjs');
 
 process.exit(report() === 0 ? 0 : 1);

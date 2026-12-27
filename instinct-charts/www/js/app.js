@@ -18,7 +18,7 @@ import { analyzeLiquidity, formatActivity, compactNumber } from './liquidity.js'
 import { backtestPlan, proximityLabel, MIN_SAMPLE } from './backtest.js';
 import { scanAll, SORTS, buildRow, pickNearTrades, nearTrade, NEAR, NEAR_HISTORY, sessionsAr, zoneTrade, roundSmart } from './scanner.js';
 import { loadCoupons, couponFor, arDay, nextSession, egxSessionsBetween, withDividends } from './coupons.js';
-import { accumAt, accumSeries, marketReturns, ACCUM_HISTORY } from './accum.js';
+import { accumAt, accumSeries, marketReturns, ACCUM_HISTORY, CONFIRM } from './accum.js';
 import { expectedRange, touchOdds, RANGE_COVER } from './range.js';
 import { loadInsiders, insidersFor, INSIDER_LABEL, INSIDER_HISTORY } from './insiders.js';
 import { loadInvestorFlow, latestFlow, lastCloses, sumFlows, byType, NATIONS } from './investorflow.js';
@@ -36,7 +36,7 @@ import { analyzeMoneyFlow } from './moneyflow.js';
 import { buildPlan, roundPrice, labelBias } from './strategy.js';
 import { activeFlowZones } from './flowzones.js';
 import { findTrendlines } from './trendlines.js';
-import { ChartManager, renderSubPanes, renderPriceOverlays } from './chart.js';
+import { ChartManager, renderSubPanes, renderPriceOverlays, renderTrendOverlay } from './chart.js';
 import * as Ind from './indicators.js';
 import { Replay } from './replay.js';
 import * as Alerts from './alerts.js';
@@ -227,12 +227,21 @@ const cm = new ChartManager(
 );
 
 const replay = new Replay({
-  onFrame: (bars) => {
-    cm.setBars(bars, { keepView: true });
+  onFrame: (bars, { first }) => {
+    cm.setBars(bars, first ? viewOptions(bars) : { follow: true });
+    if (first) drawIndicators();
+    else cutIndicators();
     recompute(bars, { light: true });
+    renderHeader();
+    cm.onCrosshair?.(null);
   },
   onState: (s) => renderReplayState(s),
 });
+
+/** ما يراه المستخدم الآن: في إعادة التشغيل حتى شمعة الإعادة فقط */
+const shownBars = () => (replay.active ? replay.visibleBars : state.bars);
+/** صفقة الجدول محسوبة على سعر النهارده، فلا مكان لها في إعادة التشغيل */
+const nearNow = () => (replay.active ? null : state.near);
 
 /* ------------------------------------------------------------------ */
 /* أدوات مساعدة للعرض                                                   */
@@ -277,6 +286,7 @@ function buildTimeframes() {
       b.dataset.tf = tf.id;
       if (tf.id === state.tf) b.classList.add('active');
       b.onclick = () => {
+        if (replay.active) exitReplay(); // قبل تغيير الفريم: شموع الإعادة من الفريم القديم
         state.tf = tf.id;
         save('tf', tf.id);
         buildTimeframes();
@@ -608,6 +618,7 @@ function selectSymbol(symbol) {
 }
 
 async function loadSymbol() {
+  if (replay.active) exitReplay();
   state.loading = true;
   $('chart-loading').hidden = false;
   $('chart-error').hidden = true;
@@ -644,7 +655,7 @@ async function loadSymbol() {
           Object.entries(res).forEach(([tf, d]) => {
             if (d && d.bars && d.bars.length > 20) state.htf[tf] = { ...analyze(d.bars), bars: d.bars };
           });
-          recompute(replay.active ? replay.visibleBars : state.bars);
+          recompute(shownBars());
         })
         .catch(() => {});
     } else {
@@ -669,11 +680,13 @@ function renderHeader() {
   $('sym-name').textContent = d ? d.ar : m.name || state.symbol;
   $('sym-code').textContent = state.symbol;
 
-  const last = state.bars[state.bars.length - 1];
-  const price = m.price ?? (last ? last.close : null);
+  const bars = shownBars();
+  const last = bars[bars.length - 1];
+  const prev = bars[bars.length - 2];
+  const price = replay.active ? last.close : m.price ?? (last ? last.close : null);
   $('price').textContent = fmtPrice(price);
 
-  const ch = m.changePercent;
+  const ch = replay.active ? (prev ? (last.close / prev.close - 1) * 100 : null) : m.changePercent;
   const chEl = $('change');
   if (ch != null) {
     chEl.textContent = `${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%`;
@@ -709,20 +722,48 @@ function renderHeader() {
 /* ------------------------------------------------------------------ */
 
 function drawIndicators() {
-  const bars = replay.active ? replay.visibleBars : state.bars;
+  const bars = state.bars;
   if (!bars.length) return;
   renderPriceOverlays(cm, bars, state.indicators, { timeframe: state.tf });
   cm.accum = state.tf === '1d' && signals.symbol === state.symbol ? signals.series.filter((r) => r.time <= bars[bars.length - 1].time) : null;
   renderSubPanes(cm, bars, state.indicators);
+  if (replay.active) cutIndicators();
   cm.setProfileMode(state.profileMode);
   // ما أُخفي لضيق الارتفاع لا يُعرف إلا بعد الرسم، فيُحدَّث التنويه بعده
   renderHiddenPaneNote();
   if (cm.onCrosshair) cm.onCrosshair(null);
 }
 
+/** المؤشرات مرسومة على التاريخ كله؛ إعادة التشغيل لا تُظهر منها ما بعد شمعتها */
+function cutIndicators() {
+  const bars = shownBars();
+  cm.cutIndicators(bars[bars.length - 1].time);
+  renderTrendOverlay(cm, bars, state.indicators, { timeframe: state.tf });
+}
+
 /* ------------------------------------------------------------------ */
 /* التحليل والرسم عليه                                                  */
 /* ------------------------------------------------------------------ */
+
+/**
+ * أطر التأكيد كما كانت وقت آخر شمعة معروضة: في إعادة التشغيل لا يدخل الأسبوع أو اليوم إلا بعد أن يقفل.
+ * يُعاد التحليل فقط عندما تقفل شمعة أكبر جديدة، لا مع كل شمعة.
+ */
+const HTF_SECONDS = { '1d': 864e2, '1wk': 7 * 864e2 };
+let htfCache = { from: null, items: {} };
+function htfNow(bars) {
+  if (!replay.active) return state.htf;
+  if (htfCache.from !== state.htf) htfCache = { from: state.htf, items: {} };
+  const end = bars[bars.length - 1].time;
+  const out = {};
+  Object.entries(state.htf).forEach(([tf, h]) => {
+    const closed = (h?.bars || []).filter((b) => b.time + HTF_SECONDS[tf] <= end);
+    if (closed.length <= 20) return;
+    if (htfCache.items[tf]?.bars.length !== closed.length) htfCache.items[tf] = { ...analyze(closed), bars: closed };
+    out[tf] = htfCache.items[tf];
+  });
+  return out;
+}
 
 function recompute(bars, { light = false } = {}) {
   if (!bars || bars.length < 20) return;
@@ -737,7 +778,7 @@ function recompute(bars, { light = false } = {}) {
   state.waves = liquidityWaves(bars, { symbol: state.symbol, maxHighs: 12 });
 
   // الفريم الحالي يُحتسب ضمن أطر التأكيد إن كان يوميًا أو أسبوعيًا
-  const htfForPlan = { ...state.htf };
+  const htfForPlan = { ...htfNow(bars) };
   if (state.tf === '1d' || state.tf === '1wk') htfForPlan[state.tf] = state.analysis;
 
   state.plan = buildPlan(bars, state.analysis, htfForPlan, state.confluence);
@@ -832,14 +873,14 @@ function renderTrendNote(T) {
 function toggleView() {
   state.wideView = !state.wideView;
   save('wideView', state.wideView);
-  const bars = replay.active ? replay.visibleBars : state.bars;
+  const bars = shownBars();
   if (!bars.length) return;
   cm.setBars(bars, viewOptions(bars));
   drawAnalysisLayers();
 }
 
 function drawAnalysisLayers() {
-  const bars = replay.active ? replay.visibleBars : state.bars;
+  const bars = shownBars();
   const A = state.analysis;
   const plan = state.plan;
   if (!A || !A.ok || !bars.length) return;
@@ -879,7 +920,7 @@ function drawAnalysisLayers() {
   /* --- فجوات الأطر الأعلى --- */
   if (state.layers.has('htf')) {
     const marks = { '1d': { tag: 'D FVG', color: '245,158,11' }, '1wk': { tag: 'W FVG', color: '234,88,12' } };
-    Object.entries(state.htf).forEach(([tf, h]) => {
+    Object.entries(htfNow(bars)).forEach(([tf, h]) => {
       if (!h || !h.ok) return;
       const mk = marks[tf];
       if (!mk) return;
@@ -1261,6 +1302,7 @@ function zoneView() {
 
 /** يفتح السهم على الإطار اليومي: الجدول والفرص محسوبة عليه، فتطابق الخطة أرقامهما */
 function openOnDaily(symbol, view = 'plan') {
+  if (replay.active) exitReplay();
   if (state.tf !== '1d') {
     state.tf = '1d';
     save('tf', '1d');
@@ -1275,7 +1317,7 @@ function openOnDaily(symbol, view = 'plan') {
 function renderNearBox() {
   const box = $('an-near');
   if (!box) return;
-  const x = state.near;
+  const x = nearNow();
   box.innerHTML = '';
   box.hidden = !x;
   if (!x) return;
@@ -1331,7 +1373,7 @@ function renderAnalysisPanel() {
   const far = farPct != null && farPct > NEAR.maxDistPct;
   grade.textContent = !buyable ? 'لا شراء الآن' : far ? 'انتظار: الدخول بعيد' : 'فرصة شراء';
   /* صفقة الجدول (يومي) معروضة فوق؟ فكل ما بعدها يخصّ الفريم المفتوح — يُقال ذلك صراحةً حتى لا يتناقضا */
-  const onFrame = state.near && state.tf !== '1d' ? `على فريم ${TF_SPOKEN[state.tf] || state.tf}: ` : '';
+  const onFrame = nearNow() && state.tf !== '1d' ? `على فريم ${TF_SPOKEN[state.tf] || state.tf}: ` : '';
   if (onFrame) grade.textContent = `${TF_SPOKEN[state.tf] || state.tf}: ${grade.textContent}`;
   grade.className = 'badge ' + (buyable && !far ? 'bull' : '');
 
@@ -1906,7 +1948,7 @@ function renderExpectationPanel() {
 function renderMoneyFlowPanel() {
   const el = $('an-moneyflow');
   el.innerHTML = '';
-  const bars = replay.active ? replay.visibleBars : state.bars;
+  const bars = shownBars();
   const mf = analyzeMoneyFlow(bars);
 
   if (!mf.ok) {
@@ -1962,7 +2004,7 @@ function renderMoneyFlowPanel() {
       `السعر ${sign(mf.priceChange)} في المدّة نفسها`,
       mf.adChange >= 0 ? 'good' : 'bad'),
     cell('جلسات ثقيلة', String(mf.heavyCount),
-      mf.heavyCount ? `${mf.heavyUp} امتصاص · ${mf.heavyDown} توزيع` : 'لا جلسة تجاوزت ضعف المعتاد'),
+      mf.heavyCount ? `${mf.heavyUp} قفلت فوق · ${mf.heavyDown} قفلت تحت` : 'لا جلسة تجاوزت ضعف المعتاد'),
     cell('نشاط المدّة', sign(mf.activityChange), 'مقابل المدّة السابقة',
       mf.activityChange >= 0 ? 'good' : ''),
     cell('تركّز التداول', mf.top3Share.toFixed(0) + '٪',
@@ -1989,7 +2031,6 @@ function renderMoneyFlowPanel() {
       const row = document.createElement('div');
       row.className = 'mf-heavy';
       const d = new Date(h.time * 1000).toLocaleDateString('ar-EG', { month: 'short', day: 'numeric' });
-      // موضع الإغلاق يقول ما فعله الحجم: عند القمة امتصاص، عند القاع توزيع
       const verdict = h.clv >= 0.6 ? 'أُغلقت قرب القمة' : h.clv <= 0.4 ? 'أُغلقت قرب القاع' : 'أُغلقت في الوسط';
       row.innerHTML =
         `<span class="d">${d}</span>` +
@@ -2985,13 +3026,15 @@ function renderLiquidityPanel() {
   net.append(nk, nv);
   el.appendChild(net);
 
-  /* الحكم: تجميع أم تصريف؟ */
+  /* السعر والحجم: وصف بلا لون. الحكم بالتجميع أو التصريف للكارت في أول الصفحة وحده */
   const v = document.createElement('div');
-  v.className = 'verdict ' + (L.accumulation.tone === 'good' ? 'good' : L.accumulation.tone === 'bad' ? 'bad' : '');
+  v.className = 'verdict';
   const vb = document.createElement('b');
-  vb.textContent = L.accumulation.verdict;
+  vb.textContent = L.volumeRead.verdict;
   const vt = document.createElement('span');
-  vt.textContent = L.accumulation.detail;
+  vt.textContent =
+    L.volumeRead.detail +
+    (L.volumeRead.kind === 'diverge' && /\.CA$/i.test(state.symbol) ? ' اتجرّب على كل الأسهم من 2017 والسهم بعده مسبقش السوق. الحكم في كارت التجميع والتصريف فوق.' : '');
   v.append(vb, vt);
   el.appendChild(v);
 
@@ -3264,7 +3307,7 @@ function maLegend(bars) {
 }
 
 cm.onCrosshair = (param) => {
-  const bars = replay.active ? replay.visibleBars : state.bars;
+  const bars = shownBars();
   if (!bars.length) return;
   let bar = bars[bars.length - 1];
   if (param && param.time) {
@@ -3343,19 +3386,27 @@ Alerts.onChange(renderAlerts);
 /* ------------------------------------------------------------------ */
 
 function enterReplay() {
-  if (!state.bars.length) return;
-  $('replay-bar').hidden = false;
-  $('btn-replay').classList.add('active');
-  replay.start(state.bars);
-  toast('وضع إعادة التشغيل: التحليل يُحسب من جديد مع كل شمعة.');
+  if (isCompact() && document.body.dataset.view !== 'chart') setView('chart', '');
+  showReplayBar(true); // قبل البدء: الشريط يأخذ من ارتفاع الشارت
+  if (!replay.start(state.bars)) {
+    showReplayBar(false);
+    return toast('الشموع هنا أقل من إنها تتعاد. جرّب فريم تاني.');
+  }
+  toast('رجعنا لورا: كل اللي على الشاشة محسوب لحد الشمعة دي بس. دوس ▶ وشوف اللي بعدها.');
 }
 
 function exitReplay() {
   replay.stop();
-  $('replay-bar').hidden = true;
-  $('btn-replay').classList.remove('active');
+  showReplayBar(false);
+  renderHeader();
   cm.setBars(state.bars, viewOptions(state.bars));
   recompute(state.bars);
+}
+
+function showReplayBar(on) {
+  $('replay-bar').hidden = !on;
+  $('btn-replay').classList.toggle('active', on);
+  document.body.classList.toggle('replaying', on);
 }
 
 function renderReplayState(s) {
@@ -3446,6 +3497,11 @@ function wireUI() {
 
   // إعادة التشغيل
   $('btn-replay').onclick = () => (replay.active ? exitReplay() : enterReplay());
+  // على الهاتف لا مكان للزر في الشريط العلوي، فهو داخل قائمة المؤشرات
+  $('ind-replay').onclick = () => {
+    $('ind-menu').hidden = true;
+    if (!replay.active) enterReplay();
+  };
   $('rp-play').onclick = () => replay.toggle();
   $('rp-fwd').onclick = () => replay.step(1);
   $('rp-back').onclick = () => replay.step(-1);
@@ -3506,7 +3562,7 @@ function wireResize() {
       const w = window.innerWidth;
       const changed = Math.abs(w - lastW) > 60;
       lastW = w;
-      const bars = replay.active ? replay.visibleBars : state.bars;
+      const bars = shownBars();
       if (!bars.length) return;
       if (changed) cm.setBars(bars, viewOptions(bars));
       drawIndicators();
@@ -4320,7 +4376,7 @@ function renderExitNote(daily) {
 function renderChaseNote() {
   const box = $('an-chase');
   if (!box) return;
-  const daily = state.tf === '1d' ? state.bars : state.htf['1d']?.bars;
+  const daily = state.tf === '1d' ? shownBars() : htfNow(shownBars())['1d']?.bars;
   renderExitNote(daily);
   const egx = /\.CA$/i.test(state.symbol) && daily?.length > 1;
   box.innerHTML = '';
@@ -4435,7 +4491,7 @@ function coneFor(bars) {
 }
 
 function refreshCone() {
-  const bars = replay.active ? replay.visibleBars : state.bars;
+  const bars = shownBars();
   if (!bars.length) return;
   cm.setBars(bars, viewOptions(bars));
   drawAnalysisLayers();
@@ -4512,17 +4568,21 @@ function renderAccum() {
 
   if (fresh) {
     const T = ACCUM_TEXT[r.zone];
-    if (T.tone) box.classList.add('ac-' + T.tone);
     const n = zoneStreak(series);
+    // أول يوم في الحالة تاريخيًا كالمعتاد: لا لون ولا حكم حتى تستمر
+    const early = (r.zone === 'accum' || r.zone === 'dist') && n < CONFIRM && series.length > n;
+    if (T.tone && !early) box.classList.add('ac-' + T.tone);
     const since = r.zone === 'none' ? '' : n === 1 ? ' — من النهارده' : n >= series.length ? '' : ` — من ${n} جلسة`;
-    box.appendChild(el('b', 'ac-title', `${T.icon} ${T.title}${since}`));
+    box.appendChild(el('b', 'ac-title', early ? `${T.icon} ${r.zone === 'accum' ? 'ممكن يكون بداية تجميع' : 'ممكن يكون بداية تصريف'} — أول يوم، لسه مش مؤكد` : `${T.icon} ${T.title}${since}`));
     box.append(meter('ضغط الشراء', r.flow, r.zone === 'dist' ? 'dn' : r.zone === 'accum' ? 'up' : ''), meter('دوشة التداول', r.crowd, ''));
     const H = ACCUM_HISTORY;
     const h = H[r.zone];
-    if (r.zone === 'accum')
+    if (early)
+      box.appendChild(el('p', '', `استنى بكرة: لو كمّل يبقى ${r.zone === 'accum' ? 'تجميع' : 'تصريف'}. بعد أول يوم لوحده السهم سبق السوق في ${h.first}٪ من المرات والعادي ${H.usual}٪، يعني مفيش فرق.`));
+    else if (r.zone === 'accum')
       box.appendChild(el('p', '', `الأيام اللي بيطلع فيها حجمها أكبر، وبيمسك نفسه لما السوق ينزل، والتداول لسه هادي. تاريخيًا سبق السوق ${h.x20.toFixed(1)}٪ في 20 جلسة، في ${h.posYears} سنين من ${h.years}. ميزة صغيرة: تساعدك تختار، ومش سبب شراء لوحدها.`));
-    if (r.zone === 'dist')
-      box.appendChild(el('p', '', `التداول عالي والبيع هو الغالب. تاريخيًا اتأخر عن السوق ${Math.abs(h.x20).toFixed(1)}٪ في 20 جلسة، في الـ${h.years} سنين كلهم. لو مالكه راجع وقفك، ولو لأ استنى يهدى.`));
+    else if (r.zone === 'dist')
+      box.appendChild(el('p', '', `التداول أعلى من عادته، والشراء أضعف من اللي بنشوفه في السوق. تاريخيًا اتأخر عن السوق ${Math.abs(h.x20).toFixed(1)}٪ في 20 جلسة، في ${h.years - h.posYears} سنين من ${h.years}. لو مالكه راجع وقفك، ولو لأ استنى يهدى.`));
     if (r.zone === 'crowded') box.appendChild(el('p', '', 'الشراء ظاهر والتداول زحمة. تاريخيًا مفيش ميزة هنا: السعر غالبًا أخد حقه.'));
 
     const more = el('details', 'wx-more');
@@ -4577,7 +4637,7 @@ function renderRange() {
     el('b', 'ac-title', `🔭 المدى المتوقع في 20 جلسة: من ${fmtPrice(r.lo)} لـ ${fmtPrice(r.hi)}`),
     el('p', '', `${RANGE_COVER.inside / 10} مرات من 10 السهم قفل جوّه المدى ده (اتجرّب على كل الأسهم من 2017). ده حجم الحركة مش اتجاهها.`)
   );
-  const plan = state.near || state.trade || (state.tf === '1d' && state.plan?.ok && state.plan.direction === 'long' ? state.plan : null);
+  const plan = nearNow() || state.trade || (state.tf === '1d' && state.plan?.ok && state.plan.direction === 'long' ? state.plan : null);
   const odds = plan ? touchOdds(r, plan.stop) : null;
   if (odds != null)
     box.appendChild(
@@ -4626,7 +4686,7 @@ async function loadBrief(force = false) {
         const a = accumAt(adj, adj.length - 1, mkt);
         if (a && (a.zone === 'accum' || a.zone === 'dist')) {
           const n = zoneStreak(accumSeries(adj, mkt, 40));
-          (a.zone === 'accum' ? accum : dist).push({ symbol: it.symbol, name: it.ar || it.symbol, flow: a.flow, crowd: a.crowd, streak: n, time: a.time });
+          if (n >= CONFIRM) (a.zone === 'accum' ? accum : dist).push({ symbol: it.symbol, name: it.ar || it.symbol, flow: a.flow, crowd: a.crowd, streak: n, time: a.time });
         }
         const s = mkt ? soloDropCheck(adj, mkt, splitDays(d.meta)) : null;
         if (s) solo.push({ symbol: it.symbol, name: it.ar || it.symbol, ...s });
@@ -4726,7 +4786,7 @@ function renderBrief() {
   box.appendChild(s2);
 
   const A = ACCUM_HISTORY;
-  const streak = (r) => (r.streak >= 40 ? 'من أكتر من 40 جلسة' : r.streak === 1 ? 'من النهارده' : `من ${r.streak} جلسة`);
+  const streak = (r) => (r.streak >= 40 ? 'من أكتر من 40 جلسة' : `من ${r.streak} جلسة`);
   const listOf = (sec, rows, sub, show = 6) => {
     rows.slice(0, show).forEach((r) => sec.appendChild(briefRow(r, sub(r))));
     if (rows.length <= show) return;
@@ -4747,7 +4807,7 @@ function renderBrief() {
   const s4 = el('div', 'wx-sec');
   s4.append(
     el('h5', 'wx-h5', `📤 بتتصرّف وسط الدوشة (${brief.dist.length})`),
-    el('p', 'wx-sub', `تداول عالي والبيع هو الغالب. تاريخيًا اتأخرت عن السوق ${Math.abs(A.dist.x20).toFixed(1)}٪ في 20 جلسة، في الـ${A.dist.years} سنين كلهم.`)
+    el('p', 'wx-sub', `تداول أعلى من عادتها والشراء أضعف من المعتاد في السوق. تاريخيًا اتأخرت عن السوق ${Math.abs(A.dist.x20).toFixed(1)}٪ في 20 جلسة، في ${A.dist.years - A.dist.posYears} سنين من ${A.dist.years}.`)
   );
   if (!brief.dist.length) s4.appendChild(el('p', 'wx-muted', 'مفيش أسهم بتتصرّف دلوقتي.'));
   listOf(s4, brief.dist, (r) => `ضغط الشراء ${Math.round(r.flow)} · ${streak(r)}`);
@@ -4815,7 +4875,7 @@ async function init() {
       api
         .chart(state.symbol, state.tf)
         .then((d) => {
-          if (!d.bars || !d.bars.length) return;
+          if (!d.bars || !d.bars.length || replay.active) return;
           state.bars = d.bars;
           state.meta = d.meta;
           renderHeader();

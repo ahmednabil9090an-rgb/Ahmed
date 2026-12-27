@@ -105,7 +105,7 @@ export function analyzeMoneyFlow(bars, { period = 20 } = {}) {
       label: 'تباعد سلبي',
       text:
         `السعر صعد ${priceChange.toFixed(1)}٪ في ${period} جلسة بينما تراجع خطّ التراكم — ` +
-        'الصعود يجري على تدفّق ضعيف، وهذا توزيع لا تجميع.',
+        'أي أن الإغلاقات تميل إلى قيعان الجلسات.',
     };
   } else if (priceChange < -2 && adChange > 8) {
     divergence = {
@@ -113,7 +113,7 @@ export function analyzeMoneyFlow(bars, { period = 20 } = {}) {
       label: 'تباعد إيجابي',
       text:
         `السعر هبط ${Math.abs(priceChange).toFixed(1)}٪ في ${period} جلسة بينما ارتفع خطّ التراكم — ` +
-        'شراء يجري تحت الهبوط.',
+        'أي أن الإغلاقات تميل إلى قمم الجلسات.',
     };
   }
 
@@ -165,16 +165,18 @@ export function analyzeMoneyFlow(bars, { period = 20 } = {}) {
   /* الحكم                                                             */
   /* ---------------------------------------------------------------- */
 
+  /* وصف لا إشارة: لا تجميع ولا تصريف هنا. جُرّبت هذه القراءات منذ 2017 فلم يسبق السهم السوق بعدها ولم يتأخر
+   * بما يُعتدّ به (tools/validate-signals.mjs، 1ب). الحكم لكاشف التجميع accum.js وحده. */
   let verdict;
   if (inflowShare >= 60 && adChange > 5) {
-    verdict = { tone: 'good', label: 'تجميع', text: 'المال يدخل الورقة، والإغلاقات قرب القمم.' };
+    verdict = { tone: 'good', label: 'الداخل أكتر', text: 'قيمة أيام الطلوع أكبر، والإغلاقات قرب القمم.' };
   } else if (inflowShare <= 40 && adChange < -5) {
-    verdict = { tone: 'bad', label: 'توزيع', text: 'المال يخرج من الورقة، والإغلاقات قرب القيعان.' };
+    verdict = { tone: 'bad', label: 'الخارج أكتر', text: 'قيمة أيام النزول أكبر، والإغلاقات قرب القيعان.' };
   } else if (divergence) {
     verdict =
       divergence.kind === 'bearish'
-        ? { tone: 'bad', label: 'توزيع تحت صعود', text: divergence.text }
-        : { tone: 'good', label: 'تجميع تحت هبوط', text: divergence.text };
+        ? { tone: '', label: 'السعر طالع والتدفّق ضعيف', text: divergence.text }
+        : { tone: '', label: 'السعر نازل والتدفّق متماسك', text: divergence.text };
   } else {
     verdict = { tone: '', label: 'تدفّق متوازن', text: 'لا تفوّق واضح لجانب على الآخر في هذه المدّة.' };
   }

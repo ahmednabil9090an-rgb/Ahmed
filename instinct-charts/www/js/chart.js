@@ -8,6 +8,7 @@ import * as I from './indicators.js';
 import { turnoverSeries, obv, moneyFlowIndex, turnoverUnit } from './liquidity.js';
 import { fixedRangeProfile } from './vprofile.js';
 import { computeTrend, BARS_PER_MONTH } from './trend.js';
+import { followRange } from './replay.js';
 
 const LWC = window.LightweightCharts;
 
@@ -78,6 +79,8 @@ export class ChartManager {
     this.containers = containers; // { price, sub1, sub2 }
     this.syncing = false;
     this.bars = [];
+    this.indicatorBars = []; // ما رُسمت عليه المؤشرات: في إعادة التشغيل أطول من الشموع المعروضة
+    this._fullData = new WeakMap(); // series -> بياناتها قبل القصّ
     this.priceLines = [];
     this.overlays = { zones: [], lines: [], labels: [], segments: [] };
     this.subPanes = new Map(); // id -> { chart, series:[] }
@@ -762,8 +765,10 @@ export class ChartManager {
   /**
    * @param focusLast عدد الشموع المعروضة ابتداءً — أوضح بكثير من عرض
    *                  السلسلة كاملة، خاصة على شاشة الهاتف.
+   * @param follow    إعادة التشغيل: آخر شمعة تبقى في مكانها على الشاشة ويتحرك الشارت معها
    */
-  setBars(bars, { keepView = false, focusLast = 120, ahead = 4 } = {}) {
+  setBars(bars, { keepView = false, follow = false, focusLast = 120, ahead = 4 } = {}) {
+    const prevLast = this.bars.length - 1;
     this.bars = bars;
     this._lead = this.priceChart;
     const data = bars.map((b) => ({
@@ -773,10 +778,11 @@ export class ChartManager {
       low: b.low,
       close: b.close,
     }));
-    const range = keepView ? this.priceChart.timeScale().getVisibleLogicalRange() : null;
+    let range = keepView || follow ? this._nextRange ?? this.priceChart.timeScale().getVisibleLogicalRange() : null;
+    if (range && follow) range = followRange(range, prevLast, bars.length - 1);
     this.candles.setData(data);
     if (range) {
-      this.priceChart.timeScale().setVisibleLogicalRange(range);
+      this._setRange(range);
       this._pendingFocus = null;
     } else if (focusLast && bars.length > focusLast) {
       this._pendingFocus = focusLast;
@@ -803,6 +809,37 @@ export class ChartManager {
     if (this.containers.price.clientWidth < 120 && retries < 20) {
       requestAnimationFrame(() => this._applyFocus(retries + 1));
     }
+  }
+
+  /**
+   * المكتبة تطبّق المدى في الإطار التالي لا فورًا، فلو تحرّكت شمعتان في الإطار نفسه (سحب الشريط)
+   * لقرأنا مدى قديمًا. لذلك نتذكّر المطلوب حتى يُطبَّق.
+   */
+  _setRange(range) {
+    this._nextRange = range;
+    this.syncing = true;
+    this.allCharts().forEach((c) => c.timeScale().setVisibleLogicalRange(range));
+    this.syncing = false;
+    requestAnimationFrame(() => {
+      if (this._nextRange === range) this._nextRange = null;
+    });
+  }
+
+  /**
+   * إعادة التشغيل: المؤشرات مرسومة على التاريخ كله، وتُقصّ هنا عند آخر شمعة معروضة — كل مؤشر منها
+   * يُحسب من الماضي وحده فقيمته لا تتغيّر بالقصّ. إعادة بنائها مع كل شمعة كانت ستومض.
+   */
+  cutIndicators(time) {
+    const cut = (s, full) => s.setData(full.filter((p) => p.time <= time));
+    const saved = (s) => {
+      if (!this._fullData.has(s)) this._fullData.set(s, s.data());
+      return this._fullData.get(s);
+    };
+    this.overlaySeries.forEach((s) => cut(s, saved(s)));
+    this.subPanes.forEach((p) => {
+      cut(p.axis, p.times);
+      p.series.forEach((s) => cut(s, saved(s)));
+    });
   }
 
   /** تحديث آخر شمعة فقط (مفيد في وضع إعادة التشغيل والتحديث الحي) */
@@ -886,7 +923,7 @@ export class ChartManager {
       crosshairMarkerVisible: false,
     });
     s.setData(
-      this.bars
+      this.indicatorBars
         .map((b, i) => ({ time: b.time, value: values[i] }))
         .filter((p) => p.value != null)
     );
@@ -932,8 +969,10 @@ export class ChartManager {
     });
     this._wireSync(chart, wrap);
     // كل الشموع في محور الزمن، حتى التي لا قيمة للمؤشر عندها: وإلا اختلف ترقيم الشموع عن نافذة السعر
-    chart.addLineSeries({ priceLineVisible: false, lastValueVisible: false }).setData(this.bars.map((b) => ({ time: b.time })));
-    const pane = { chart, el: wrap, series: [] };
+    const times = this.indicatorBars.map((b) => ({ time: b.time }));
+    const axis = chart.addLineSeries({ priceLineVisible: false, lastValueVisible: false });
+    axis.setData(times);
+    const pane = { chart, el: wrap, series: [], axis, times };
     this.subPanes.set(id, pane);
     pane.ro = new ResizeObserver(() => requestAnimationFrame(() => this._alignPane(pane)));
     pane.ro.observe(wrap);
@@ -946,7 +985,7 @@ export class ChartManager {
   /** يضع نافذة فرعية على مدى نافذة السعر نفسه */
   _alignPane(pane) {
     if (![...this.subPanes.values()].includes(pane)) return; // أُزيلت قبل أن يصل القياس
-    const r = this.priceChart.timeScale().getVisibleLogicalRange();
+    const r = this._nextRange ?? this.priceChart.timeScale().getVisibleLogicalRange();
     if (r) pane.chart.timeScale().setVisibleLogicalRange(r);
   }
 
@@ -1010,6 +1049,7 @@ export class ChartManager {
 
 export function renderSubPanes(cm, bars, active) {
   cm.clearSubPanes();
+  cm.indicatorBars = bars;
   const t = THEMES[cm.theme];
 
   // على الهاتف المساحة ضيقة: نكتفي بأول نافذتين فرعيتين وبارتفاع أقل،
@@ -1195,16 +1235,21 @@ export function renderSubPanes(cm, bars, active) {
 /* مؤشرات نافذة السعر                                                  */
 /* ------------------------------------------------------------------ */
 
-export function renderPriceOverlays(cm, bars, active, { timeframe = '1d' } = {}) {
-  cm.clearPriceOverlays();
-  const cl = I.closes(bars);
-
-  /* الترند يُحسب لكل سهم دائمًا ليظهر في التقرير، ورسمه على الشارت
-   * مؤشّر يُطفأ ويُشعل كبقية المؤشرات — وهو مُشعل افتراضيًا. */
+/* الترند يُحسب لكل سهم دائمًا ليظهر في التقرير، ورسمه على الشارت
+ * مؤشّر يُطفأ ويُشعل كبقية المؤشرات — وهو مُشعل افتراضيًا. */
+export function renderTrendOverlay(cm, bars, active, { timeframe = '1d' } = {}) {
   cm.setTrend(
     computeTrend(bars, { window: Math.min(160, bars.length), barsPerMonth: BARS_PER_MONTH[timeframe] ?? 21 }),
     active.has('trend')
   );
+}
+
+export function renderPriceOverlays(cm, bars, active, { timeframe = '1d' } = {}) {
+  cm.clearPriceOverlays();
+  cm.indicatorBars = bars;
+  const cl = I.closes(bars);
+
+  renderTrendOverlay(cm, bars, active, { timeframe });
   /* الرسم نفسه يتم على الطبقة الإضافية لا بخطوط سلسلة، لأن القناة تحتاج
    * تظليلًا بين حدّين وتسميةً عند طرفها — وكلاهما غير ممكن بخط سلسلة. */
   if (active.has('ema20')) cm.addLineOverlay('ema20', I.ema(cl, 20), '#2bb673');

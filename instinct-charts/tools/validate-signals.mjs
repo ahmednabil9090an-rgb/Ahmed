@@ -15,6 +15,8 @@ import { MARKETS, MARKET_INDEX, isChartOnly } from '../www/js/symbols.js';
 import { withDividends } from '../www/js/coupons.js';
 import { accumParts, accumAt, marketReturns, mixOf, CUTS, ACCUM_MIN_BARS, _internals } from '../www/js/accum.js';
 import { soloDropAt, SOLO_RULE } from '../www/js/weather.js';
+import { analyzeLiquidity } from '../www/js/liquidity.js';
+import { analyzeMoneyFlow } from '../www/js/moneyflow.js';
 import { dailyVol, expectedRange, RANGE_N, TOUCH } from '../www/js/range.js';
 
 const args = process.argv.slice(2);
@@ -123,6 +125,34 @@ for (const H of [5, 20, 60]) {
     const pos = Object.values(yrs).filter((a) => mean(a) > 0).length;
     console.log(`  ${String(H).padStart(2)}ج ${NAMES[z].padEnd(7)} n=${String(rows.length).padStart(6)} زائد ${p2(mean(l.map((p) => p.x)))} (t ${ts.join('/')}) وسيط ${p2(med(rows.map((r) => r[0])))} سبق السوق ${share(rows, (r) => r[0] > 0).toFixed(0)}٪ صعد ${share(rows, (r) => r[1] > 0).toFixed(0)}٪ خسر +10٪ ${share(rows, (r) => r[1] < -0.1).toFixed(0)}٪ | حتى 2021 ${half('2000', '2022')} منذ 2022 ${half('2022', '2100')} | سنوات موجبة ${pos}/${Object.keys(yrs).length}`);
     if (H === 20 && z !== 'none') console.log('       ' + Object.entries(yrs).map(([y, a]) => `${y}: ${p2(mean(a))}`).join('  '));
+  }
+}
+
+/* 1ب) أول يوم في الحالة مقابل ما استمر، وقراءتا «السيولة» و«تدفّق الأموال» في صفحة الخطة (وصف حجم، لا إشارة) */
+console.log('\n== 1ب) أول يوم أم مستمر، ولوحتا السيولة والتدفّق (20 جلسة، كل القراءات معًا)');
+{
+  const H = 20;
+  const g = {};
+  for (const off of [0, 5, 10, 15]) for (let k = off; k < days.length; k += H) for (const s of S) {
+    const i = s.at.get(days[k]);
+    if (i == null || i < 130) continue;
+    const x = excess(s, i, H);
+    if (x == null) continue;
+    const add = (name) => (g[name] ||= []).push({ x, y: iso(s.bars[i].time).slice(0, 4) });
+    const r = zoneAt(s, i);
+    if (r && (r.zone === 'accum' || r.zone === 'dist')) add(`${NAMES[r.zone]} (الكل)`);
+    if (r && (r.zone === 'accum' || r.zone === 'dist')) add(`${NAMES[r.zone]} — ${zoneAt(s, i - 1)?.zone === r.zone ? 'مستمر' : 'أول يوم'}`);
+    const w = s.bars.slice(i - 110, i + 1); // أطول نافذة تحتاجها اللوحتان
+    const L = analyzeLiquidity(w, { symbol: s.sym, currency: 'EGP' });
+    const M = analyzeMoneyFlow(w);
+    if (L.ok) add('السيولة: ' + L.volumeRead.verdict);
+    if (M.ok) add('التدفّق: ' + M.verdict.label);
+  }
+  for (const name of Object.keys(g).sort()) {
+    const l = g[name];
+    const yrs = {};
+    for (const e of l) (yrs[e.y] ||= []).push(e.x);
+    console.log(`  ${name.padEnd(42)} n=${String(l.length).padStart(5)} زائد ${p2(mean(l.map((e) => e.x)))} وسيط ${p2(med(l.map((e) => e.x)))} سبق السوق ${share(l, (e) => e.x > 0).toFixed(0)}٪ سنوات موجبة ${Object.values(yrs).filter((a) => mean(a) > 0).length}/${Object.keys(yrs).length}`);
   }
 }
 
