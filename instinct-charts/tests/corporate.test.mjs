@@ -34,6 +34,15 @@ suite('كشف أحداث رأس المال', () => {
     close(bars[39].close, 20, 1e-9, 'آخر شمعة لم تتغيّر');
   });
 
+  test('بلاغ واحد لا يُطبَّق على قفزتين متجاورتين', () => {
+    // سهم مجاني 1.08 يوم 20، وقفزة حركة عادية (−6٪) بعده بأربع جلسات داخل مدى البلاغ
+    const bars = withSplit(40, 100, 20, 1.08);
+    for (let i = 24; i < 40; i++) for (const f of ['open', 'high', 'low', 'close']) bars[i][f] *= 0.94;
+    const ev = adjustCorporateActions(bars, [{ time: bars[20].time, numerator: 1.08, denominator: 1 }]);
+    equal(ev.length, 1, 'عدد الأحداث');
+    close(bars[0].close, 100 / 1.08, 1e-6, 'قُسمت مرة واحدة');
+  });
+
   test('قيمة التداول لا تتغيّر بالتصحيح', () => {
     // عدد الأسهم يزيد بنفس نسبة انخفاض السعر، فالقيمة ثابتة
     const bars = withSplit(40, 100, 20, 5);

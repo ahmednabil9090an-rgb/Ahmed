@@ -50,7 +50,7 @@ export const ZONE = { hi: 67, lo: 33 };
  */
 export const CONFIRM = 2;
 export const ACCUM_HISTORY = {
-  accum: { n: 1790, x20: 0.87, beat: 45, first: 40, posYears: 9, years: 10 },
+  accum: { n: 1790, x20: 0.87, beat: 45, first: 40, posYears: 8, years: 10 },
   crowded: { n: 1300, x20: -0.3, beat: 41, posYears: 4, years: 10 },
   dist: { n: 720, x20: -1.7, beat: 36, first: 39, posYears: 2, years: 10 },
   usual: 41,

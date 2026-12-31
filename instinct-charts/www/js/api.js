@@ -24,6 +24,7 @@ import {
 } from './provider.js';
 import { fetchEgxSnapshotNative, appendTodayBar, isEgx, bareSymbol } from './egxlive.js';
 import { fetchTvBars, intradayData, TV_RES, TV_DAILY_RES, fetchTvDaily, dailyData, needsVolumeCheck, repairVolumes } from './tvchart.js';
+import { correctSeries } from './corpactions.js';
 import { isLme, lmeYearUrl, parseWestmetall, mergeRows, lmeSeries, lmeYearsFor } from './lme.js';
 
 export const isNative = !!(
@@ -196,6 +197,13 @@ async function egxDailyFallbackNative(symbol, tf) {
   }
 }
 
+/** أحداث رأس المال التي فاتت المزوّد الأساسي — data/corpactions.json، كما يطبّقها الخادم */
+let corp = null;
+async function corpEvents(symbol) {
+  corp ||= fetch('data/corpactions.json').then((r) => r.json()).then((d) => d.items || {}).catch(() => { corp = null; return {}; });
+  return (await corp)[String(symbol).toUpperCase()];
+}
+
 async function webGetJson(url) {
   const res = await fetch(url);
   const data = await res.json().catch(() => ({ error: 'رد غير صالح' }));
@@ -238,6 +246,9 @@ async function series(symbol, tf) {
     } else if (isNative) {
       data = normalizeChart(await getJson(chartUrl(symbol, tf)), tf);
 
+      const events = isEgx(symbol) ? await corpEvents(symbol) : null;
+      if (events && tf === '1d') await correctSeries(data, tf, events);
+
       /* على الهاتف لا يمرّ الطلب بخادمنا، فإلحاق جلسة اليوم يجري هنا
        * أيضًا — وإلا رأى مستخدم التطبيق إغلاق أمس بينما تراه النسخة
        * الويب محدَّثًا. */
@@ -268,6 +279,8 @@ async function series(symbol, tf) {
           /* تعذّر المصدر الثاني — تبقى الأحجام كما جاءت */
         }
       }
+
+      if (events && tf !== '1d') await correctSeries(data, tf, events, () => series(symbol, '1d'));
 
       if (data.meta.incompleteLive && !isEgx(symbol) && ['1d', '1wk', '1mo'].includes(tf)) {
         try {

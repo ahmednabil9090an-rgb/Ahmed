@@ -130,8 +130,20 @@ export function adjustCorporateActions(bars, splits = []) {
     }))
     .filter((s) => s.ratio && isFinite(s.ratio));
 
+  /* البلاغ الواحد حدث واحد: يُربط بالقفزة الأقرب إلى نسبته، لا بكل قفزة حوله. كانت «العربية لحليج الأقطان»
+   * تُقسم على 1.08 مرتين (11 و17 أغسطس 2026) لأن في المدة قفزتين */
   const DAY = 86400;
-  const nearReported = (t) => reported.find((s) => Math.abs(s.time - t) <= 15 * DAY) || null;
+  const claimed = new Map();
+  for (const s of reported) {
+    let pick = null;
+    for (let i = 1; i < bars.length; i++) {
+      if (Math.abs(s.time - bars[i].time) > 15 * DAY || !bars[i - 1].close || claimed.has(i)) continue;
+      if (detectGap(bars[i - 1].close, bars[i]) < 1.04) continue;
+      const off = Math.abs(Math.log(s.ratio / (bars[i].close / bars[i - 1].close)));
+      if (off < 0.25 && (!pick || off < pick.off)) pick = { i, off };
+    }
+    if (pick) claimed.set(pick.i, s);
+  }
 
   // نُجمِّع الأحداث أولًا من الأسعار الخام قبل تعديل أي شيء
   const events = [];
@@ -139,7 +151,7 @@ export function adjustCorporateActions(bars, splits = []) {
     const prevClose = bars[i - 1].close;
     if (!prevClose) continue;
     const gap = detectGap(prevClose, bars[i]);
-    const rep = nearReported(bars[i].time);
+    const rep = claimed.get(i) || null;
 
     // حدث مؤكّد بحجمه، أو حدث صغير يؤيّده بلاغ من المزوّد
     const isEvent = gap >= CORPORATE_GAP || (rep && gap >= 1.04);
@@ -148,8 +160,7 @@ export function adjustCorporateActions(bars, splits = []) {
     const observed = bars[i].close / prevClose;
     // النسبة المبلَّغ عنها أدقّ لأنها لا تخلط الحدث بحركة اليوم،
     // ولا نأخذ بها إلا إذا وافقت المرصود تقريبًا
-    const factor =
-      rep && Math.abs(Math.log(rep.ratio / observed)) < 0.25 ? rep.ratio : observed;
+    const factor = rep ? rep.ratio : observed;
     if (!(factor > 0) || !isFinite(factor)) continue;
 
     events.push({ index: i, time: bars[i].time, factor, gap, source: rep ? 'مبلَّغ' : 'مكتشَف' });
@@ -462,6 +473,9 @@ export function createCache(maxEntries = 400) {
       if (map.size > maxEntries) {
         [...map.keys()].slice(0, Math.floor(maxEntries / 4)).forEach((k) => map.delete(k));
       }
+    },
+    clear() {
+      map.clear();
     },
     get size() {
       return map.size;

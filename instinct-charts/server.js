@@ -30,6 +30,7 @@ import {
 } from './www/js/provider.js';
 import { fetchEgxSnapshot, appendTodayBar, isEgx, bareSymbol } from './www/js/egxlive.js';
 import { fetchTvBars, intradayData, TV_RES, TV_DAILY_RES, fetchTvDaily, dailyData, needsVolumeCheck, repairVolumes } from './www/js/tvchart.js';
+import { correctSeries } from './www/js/corpactions.js';
 import { MARKETS, MARKET_INDEX, isChartOnly } from './www/js/symbols.js';
 import { isLme, lmeYearUrl, parseWestmetall, mergeRows, lmeSeries, lmeYearsFor } from './www/js/lme.js';
 import { buildEqualWeightIndex, breadthHistory, ANCHOR_TIME } from './www/js/marketindex.js';
@@ -207,7 +208,25 @@ async function egxIntraday(symbol, tf) {
   return intradayData(symbol, tf, tv, daily);
 }
 
-async function getSeries(symbol, tf) {
+/* أحداث رأس المال التي فاتت المزوّد الأساسي (tools/corpactions.mjs). يُقرأ الملف من جديد حين يتغيّر، وتسقط معه
+ * السلاسل المخزّنة لأنها بُنيت على الأحداث السابقة */
+const CORP_FILE = path.join(ROOT, 'data', 'corpactions.json');
+let corp = { mtime: -1, items: {} };
+function corpEvents(symbol) {
+  try {
+    const { mtimeMs } = fs.statSync(CORP_FILE);
+    if (mtimeMs !== corp.mtime) {
+      cache.clear();
+      corp = { mtime: mtimeMs, items: JSON.parse(fs.readFileSync(CORP_FILE, 'utf8')).items || {} };
+    }
+  } catch {
+    /* لا ملف: السلسلة كما يعطيها المزوّد */
+  }
+  return corp.items[String(symbol).toUpperCase()];
+}
+
+/** @param {{ uncorrected?: boolean }} opts السلسلة قبل تطبيق الأحداث المحفوظة — لأداة كشف الأحداث وحدها */
+async function getSeries(symbol, tf, { uncorrected = false } = {}) {
   if (isLme(symbol)) return getLme(tf);
   if (String(symbol).toUpperCase() === MARKET_INDEX) {
     const d = marketIndexSeries();
@@ -216,7 +235,8 @@ async function getSeries(symbol, tf) {
   }
 
   const conf = TF[tf] || TF['1d'];
-  const key = `c:${symbol}:${tf}`;
+  const events = isEgx(symbol) && !uncorrected ? corpEvents(symbol) : null;
+  const key = `c:${symbol}:${tf}${uncorrected ? ':u' : ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
 
@@ -245,6 +265,8 @@ async function getSeries(symbol, tf) {
     cache.set(key, out, conf.ttl);
     return out;
   }
+
+  if (events && tf === '1d') await correctSeries(data, tf, events);
 
   /* المزوّد الأساسي يتأخّر يومًا على البورصة المصرية، فتُلحق جلسة اليوم
    * من لقطة مكمّلة. تُجلب مرة واحدة للسوق كلّه وتُخزَّن، فمسح مئة سهم
@@ -279,6 +301,8 @@ async function getSeries(symbol, tf) {
       console.log(`  تعذّر فحص أحجام ${symbol} ${tf}: ${err.message}`);
     }
   }
+
+  if (events && tf !== '1d') await correctSeries(data, tf, events, () => getSeries(symbol, '1d'));
 
   /* شمعة اليوم للعقود قد تأتي بلا افتتاح ولا قاع: تُستكمل من شموع الساعة */
   if (data.meta.incompleteLive && !isEgx(symbol) && ['1d', '1wk', '1mo'].includes(tf)) {
@@ -366,7 +390,7 @@ const server = http.createServer(async (req, res) => {
       const symbol = url.searchParams.get('symbol');
       const tf = url.searchParams.get('tf') || '1d';
       if (!symbol) return sendJson(res, 400, { error: 'الرمز مطلوب' });
-      return sendJson(res, 200, await getSeries(symbol, tf));
+      return sendJson(res, 200, await getSeries(symbol, tf, { uncorrected: url.searchParams.get('uncorrected') === '1' }));
     }
 
     if (p === '/api/multi') {

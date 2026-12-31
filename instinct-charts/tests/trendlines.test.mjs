@@ -28,6 +28,26 @@ suite('رسمة الترند — القنوات والخطوط', () => {
   test('قناة نازلة: الاتجاه نازل', () => {
     equal(findTrendlines(channelBars(310, { low0: 40, slope: -0.04 })).main.dir, 'down', 'الاتجاه');
   });
+  test('الخطوط لا تقطع الشموع: قاعان عميقان يمرّ بهما الخط لا فوقهما', () => {
+    // المطورون العرب، 25 أكتوبر 2026: كان الخط يترك أسبوعًا كاملًا من الإغلاقات تحته بـ 45٪ من عرض القناة
+    const bars = channelBars(330);
+    for (const k of [40, 240]) for (let i = k - 3; i <= k + 3; i++) for (const f of ['open', 'high', 'low', 'close']) bars[i][f] -= 2;
+    const { main } = findTrendlines(bars);
+    assert(main, 'قناة');
+    close(main.lower(240), bars[240].low, 0.2, 'يمرّ بالقاع');
+    const w = main.upper(0) - main.lower(0);
+    for (let i = main.from; i < 319; i++) {
+      assert(bars[i].close >= main.lower(i) - w * 0.081, `إغلاق تحت القاع عند ${i}`);
+      assert(bars[i].close <= main.upper(i) + w * 0.081, `إغلاق فوق السقف عند ${i}`);
+    }
+  });
+  test('ذيل شاذ واحد لا يوسّع القناة', () => {
+    const bars = channelBars(310);
+    bars[150].high = bars[150].close + 3.5;
+    const { main } = findTrendlines(bars);
+    assert(main, 'قناة');
+    close(main.now.upper - main.now.lower, 4.2, 0.6, 'العرض');
+  });
   test('أرقام الشموع تعود للسلسلة كاملة لا للنافذة', () => {
     const bars = channelBars(900);
     const T = findTrendlines(bars);

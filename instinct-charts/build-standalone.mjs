@@ -11,6 +11,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -286,8 +287,14 @@ async function grab(symbol, tf, keep) {
   }
 }
 
+// أحداث رأس المال أولًا: حدث جديد لم يعدّله المزوّد يرسم القمم والقنوات في غير مكانها. وفشل الفحص يُبقي الملف السابق
+{
+  const r = spawnSync(process.execPath, [path.join(WWW, '..', 'tools', 'corpactions.mjs'), '--port', String(PORT)], { encoding: 'utf8', timeout: 120000 });
+  console.log((r.stdout || '').trim() || `تعذّر فحص أحداث رأس المال: ${(r.stderr || '').trim().split('\n').pop()}`);
+}
+
 console.log(`جلب لقطة لـ ${symbols.length} أداة...`);
-for (const s of symbols) {
+async function grabAll(s) {
   /* التاريخ اليومي كله كما يعطيه الخادم (نحو عشر سنوات). كان 1100 جلسة، لكن سجل
    * السهم («وصل لهدفه كام مرة») وقوائم الفرص تُحسب من التاريخ المتاح، فكانت النسخة
    * المحزومة تختار أسهمًا غير التي يختارها الخادم لنفس اليوم. أرقام واحدة في الاثنين. */
@@ -300,6 +307,11 @@ for (const s of symbols) {
     await grab(s, '1h', 500);
     await grab(s, '4h', 400);
   }
+}
+// خمسة أسهم معًا: الخادم يخزّن ويعيد المحاولة، فلا يزيد الضغط على المزوّد عمّا يفعله بناء المؤشر
+{
+  const queue = [...symbols];
+  await Promise.all(Array.from({ length: 5 }, async () => { while (queue.length) await grabAll(queue.shift()); }));
 }
 console.log(`تم: ${fetched} سلسلة، فشل ${failed}`);
 
@@ -395,7 +407,10 @@ html = html.replace(
 html = html.replace(/<title>[^<]*<\/title>/, '<title>بلبل فيو</title>');
 
 const builtAt = new Date().toISOString();
-const snapshot = JSON.stringify({ builtAt, series, quotes });
+// ترتيب القائمة مهما كان ترتيب وصول الردود
+const rank = new Map([...symbols, MARKET_INDEX].map((s, i) => [s, i]));
+const byKey = (o) => Object.fromEntries(Object.entries(o).sort((a, b) => rank.get(a[0].split('|')[0]) - rank.get(b[0].split('|')[0])));
+const snapshot = JSON.stringify({ builtAt, series: byKey(series), quotes: byKey(quotes) });
 // القوائم المالية مضمَّنة في الصفحة: القيمة العادلة تُحسب بلا شبكة
 const fundaPath = path.join(WWW, 'data', 'fundamentals.json');
 const funda = fs.existsSync(fundaPath) ? fs.readFileSync(fundaPath, 'utf8') : 'null';
