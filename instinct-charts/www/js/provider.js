@@ -252,8 +252,57 @@ export function aggregate(bars, factor) {
   return out;
 }
 
+/* ------------------------------------------------------------------ */
+/* شمعة اليوم الحيّة للعقود الآجلة                                       */
+/* ------------------------------------------------------------------ */
+
+/* جلسة العقود تبدأ السادسة مساء اليوم السابق بتوقيت نيويورك */
+const SESSION_LEAD = 6 * 3600;
+
+const samePeriod = (a, b, tf, offset) => {
+  const d = (t) => new Date((t + offset) * 1000);
+  if (tf === '1mo') return d(a).toISOString().slice(0, 7) === d(b).toISOString().slice(0, 7);
+  const monday = (t) => Math.floor(((t + offset) / 86400 + 3) / 7);
+  return tf === '1wk' && monday(a) === monday(b);
+};
+
+/**
+ * في الأسبوعي والشهري يُلحق المزوّد سعر اللحظة سطرًا مستقلًّا بعد شمعة الفترة نفسها، فتظهر شمعتان
+ * لأسبوع واحد. يُدمج السطر في شمعة فترته.
+ */
+export function foldLiveRow(bars, tf, offset = 0) {
+  const last = bars[bars.length - 1];
+  const prev = bars[bars.length - 2];
+  if (!prev || !samePeriod(prev.time, last.time, tf, offset)) return false;
+  prev.high = Math.max(prev.high, last.high);
+  prev.low = Math.min(prev.low, last.low);
+  prev.close = last.close;
+  prev.volume = Math.max(prev.volume || 0, last.volume || 0);
+  bars.pop();
+  return true;
+}
+
+/**
+ * يستكمل شمعة اليوم من شموع الساعة حين يرسلها المزوّد بلا افتتاح أو قاع (صفرًا). الحجم يبقى كما جاء:
+ * حجم الساعات من عقد آخر غير الذي تُحسب عليه الأيام السابقة، فخلطهما يرسم قفزة لم تحدث.
+ * @param liveTime وقت السطر الناقص كما أرسله المزوّد (قبل الدمج)
+ */
+export function completeLiveBar(bars, hours, tf, liveTime, offset = 0) {
+  const last = bars[bars.length - 1];
+  const from = Math.floor((liveTime + offset) / 86400) * 86400 - offset - SESSION_LEAD;
+  const day = (hours || []).filter((h) => h.time >= from && h.low > 0);
+  if (!last || !day.length) return false;
+  if (tf === '1d') {
+    last.open = day[0].open;
+    last.low = last.close;
+  }
+  last.high = Math.max(last.high, last.close, ...day.map((h) => h.high));
+  last.low = Math.min(last.low, last.close, ...day.map((h) => h.low));
+  return true;
+}
+
 /** يحوّل رد المزوّد إلى الشكل الذي يستخدمه التطبيق */
-export function normalizeChart(json) {
+export function normalizeChart(json, tf = '1d') {
   const chart = json && json.chart;
   if (!chart) throw new Error('رد غير متوقع من مزوّد البيانات');
   if (chart.error) throw new Error(chart.error.description || chart.error.code);
@@ -265,13 +314,25 @@ export function normalizeChart(json) {
   const bars = [];
   const rawOpens = [];
   let repaired = 0;
+  let incomplete = null; // وقت آخر سطر إن جاء ناقصًا
 
   for (let i = 0; i < ts.length; i++) {
-    const o = q.open ? q.open[i] : null;
-    const h = q.high ? q.high[i] : null;
-    const l = q.low ? q.low[i] : null;
+    let o = q.open ? q.open[i] : null;
+    let h = q.high ? q.high[i] : null;
+    let l = q.low ? q.low[i] : null;
     const c = q.close ? q.close[i] : null;
     if (o == null || h == null || l == null || c == null) continue;
+    if (!(+c > 0)) continue;
+
+    // صفر في الافتتاح أو القاع أو القمة = خانة لم تُملأ لا سعر. بلا ذلك تُرسم الشمعة ذيلًا حتى الصفر
+    if (!(+o > 0 && +h > 0 && +l > 0)) {
+      if (!(+o > 0)) o = bars.length ? bars[bars.length - 1].close : c;
+      if (!(+h > 0)) h = Math.max(+o, +c);
+      if (!(+l > 0)) l = Math.min(+o, +c);
+      h = Math.max(+h, +o);
+      repaired++;
+      if (i === ts.length - 1) incomplete = ts[i];
+    }
 
     let open = +o;
     const cls = +c;
@@ -303,6 +364,7 @@ export function normalizeChart(json) {
   // ترتيب مقصود: تُحذف الجلسات الوهمية أولًا كي تُحسب الفجوات بين
   // جلسات حقيقية، ثم تُصحَّح أحداث رأس المال.
   const phantoms = dropPhantomSessions(bars);
+  foldLiveRow(bars, tf, (r.meta && r.meta.gmtoffset) || 0);
 
   // تصحيح التقسيمات والاكتتابات قبل أي حساب يعتمد على السلسلة
   const splitEvents = r.events && r.events.splits ? Object.values(r.events.splits) : [];
@@ -357,6 +419,7 @@ export function normalizeChart(json) {
       lastBarTime: lastBar ? lastBar.time : null,
       quoteStale: !metaTrusted,
       repairedBars: repaired,
+      incompleteLive: incomplete || undefined,
       adjustments,
       phantomBars: phantoms,
       adjustedEvents: adjustments.length,

@@ -16,6 +16,7 @@ import {
   searchUrl,
   aggregate,
   annotateResolution,
+  completeLiveBar,
   medianGap,
   normalizeChart,
   normalizeSearch,
@@ -235,7 +236,7 @@ async function series(symbol, tf) {
     } else if (isNative && (data = await egxDailyFallbackNative(symbol, tf))) {
       /* سهم مصري لا يعطيه المزوّد الأساسي سلسلة يومية — كما يفعل الخادم */
     } else if (isNative) {
-      data = normalizeChart(await getJson(chartUrl(symbol, tf)));
+      data = normalizeChart(await getJson(chartUrl(symbol, tf)), tf);
 
       /* على الهاتف لا يمرّ الطلب بخادمنا، فإلحاق جلسة اليوم يجري هنا
        * أيضًا — وإلا رأى مستخدم التطبيق إغلاق أمس بينما تراه النسخة
@@ -265,6 +266,14 @@ async function series(symbol, tf) {
           data.meta.volumeFixed = repairVolumes(data.bars, daily);
         } catch {
           /* تعذّر المصدر الثاني — تبقى الأحجام كما جاءت */
+        }
+      }
+
+      if (data.meta.incompleteLive && !isEgx(symbol) && ['1d', '1wk', '1mo'].includes(tf)) {
+        try {
+          completeLiveBar(data.bars, (await series(symbol, '1h')).bars, tf, data.meta.incompleteLive, data.meta.gmtoffset || 0);
+        } catch {
+          /* تبقى الشمعة على إغلاق أمس وسعر اللحظة */
         }
       }
 

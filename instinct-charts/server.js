@@ -22,6 +22,7 @@ import {
   searchUrl,
   aggregate,
   annotateResolution,
+  completeLiveBar,
   medianGap,
   normalizeChart,
   normalizeSearch,
@@ -234,7 +235,7 @@ async function getSeries(symbol, tf) {
 
   let data;
   try {
-    data = normalizeChart(await fetchJson(chartUrl(symbol, tf)));
+    data = normalizeChart(await fetchJson(chartUrl(symbol, tf)), tf);
     if (!data.bars.length) throw new Error('سلسلة فارغة من المزوّد الأساسي');
   } catch (err) {
     /* سهم مصري لا يعطيه المزوّد الأساسي سلسلة يومية (حديث القيد مثلًا):
@@ -276,6 +277,15 @@ async function getSeries(symbol, tf) {
       data.meta.volumeFixed = repairVolumes(data.bars, daily);
     } catch (err) {
       console.log(`  تعذّر فحص أحجام ${symbol} ${tf}: ${err.message}`);
+    }
+  }
+
+  /* شمعة اليوم للعقود قد تأتي بلا افتتاح ولا قاع: تُستكمل من شموع الساعة */
+  if (data.meta.incompleteLive && !isEgx(symbol) && ['1d', '1wk', '1mo'].includes(tf)) {
+    try {
+      completeLiveBar(data.bars, (await getSeries(symbol, '1h')).bars, tf, data.meta.incompleteLive, data.meta.gmtoffset || 0);
+    } catch (err) {
+      console.log(`  تعذّر استكمال شمعة اليوم لـ ${symbol} ${tf}: ${err.message}`);
     }
   }
 

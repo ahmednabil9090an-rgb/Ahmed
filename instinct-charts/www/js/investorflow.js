@@ -86,6 +86,11 @@ function moveSign(s) {
   return /تراجع|انخفض|انخفاض|هبط|هبوط|خسر|خسائر|فقد|يفقد/.test(m[m.length - 1][1]) ? -1 : 1;
 }
 
+/** «51,152.4» أو «51.152»: النقطة قبل ثلاث خانات بالضبط فاصل آلاف في بعض الأخبار لا كسر — المؤشر بعشرات الآلاف */
+function indexLevel(raw) {
+  return +(/^\d{1,3}\.\d{3}$/.test(raw) ? raw.replace('.', '') : raw.replace(/,/g, ''));
+}
+
 function parseIndices(text) {
   const out = {};
   const i30 = text.search(/EGX\s*30/);
@@ -94,7 +99,7 @@ function parseIndices(text) {
     const pct = after.match(/بنسبة\s*([\d.]+)\s*[%٪]/);
     const lvl = after.match(/مستوى\s*([\d,]+(?:\.\d+)?)\s*نقطة/);
     const sign = moveSign(text.slice(Math.max(0, i30 - 60), i30)) || moveSign(after.slice(0, pct ? pct.index : 40));
-    out.egx30 = { pct: pct && sign ? sign * +pct[1] : null, level: lvl ? +lvl[1].replace(/,/g, '') : null };
+    out.egx30 = { pct: pct && sign ? sign * +pct[1] : null, level: lvl ? indexLevel(lvl[1]) : null };
   }
   // «وتراجع المؤشران EGX70 وEGX100 متساويا الأوزان بنسبة 0.98% و0.86% على الترتيب»
   const both = text.match(/EGX\s*70\s*و\s*EGX\s*100[^.\n]*?بنسبة\s*([\d.]+)\s*[%٪]\s*و\s*([\d.]+)\s*[%٪]/);

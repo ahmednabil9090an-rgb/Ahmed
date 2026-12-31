@@ -1,7 +1,7 @@
 /* اختبارات تصحيح أحداث رأس المال: التقسيمات والاكتتابات */
 
 import { suite, test, assert, equal, close, bar } from './harness.mjs';
-import { adjustCorporateActions, dropPhantomSessions, CORPORATE_GAP } from '../www/js/provider.js';
+import { adjustCorporateActions, dropPhantomSessions, CORPORATE_GAP, normalizeChart, completeLiveBar, foldLiveRow } from '../www/js/provider.js';
 
 /** سلسلة مستقرة حول سعر معيّن */
 function flat(n, price, startTime = 1700000000, vol = 1000) {
@@ -175,5 +175,68 @@ suite('حذف الجلسات الوهمية', () => {
     b.push(bar(1700000000 + 20 * 86400, 12, 12, 12, 12, 300)); // تداول عند سعر واحد
     const n = dropPhantomSessions(b);
     equal(n, 0, 'جلسة حقيقية رغم انعدام المدى');
+  });
+});
+
+suite('شمعة اليوم الناقصة من المزوّد', () => {
+  const NY = -18000;
+  const at = (iso) => Date.parse(iso + 'Z') / 1000;
+  const feed = (rows) => ({
+    chart: {
+      result: [{
+        meta: { symbol: 'HG=F', gmtoffset: NY, regularMarketPrice: rows.at(-1)[4], regularMarketTime: rows.at(-1)[0] },
+        timestamp: rows.map((r) => r[0]),
+        indicators: { quote: [{ open: rows.map((r) => r[1]), high: rows.map((r) => r[2]), low: rows.map((r) => r[3]), close: rows.map((r) => r[4]), volume: rows.map((r) => r[5]) }] },
+      }],
+    },
+  });
+  const days = [
+    [at('2026-12-29T05:00'), 5.38, 5.4, 5.37, 5.38, 100],
+    [at('2026-12-30T05:00'), 5.39, 5.51, 5.38, 5.43, 100],
+  ];
+  const hours = [
+    { time: at('2026-12-30T21:00'), open: 5.4, high: 9, low: 1, close: 5.5 }, // جلسة أمس
+    { time: at('2026-12-30T23:00'), open: 5.505, high: 5.515, low: 5.484, close: 5.52 },
+    { time: at('2026-12-31T04:00'), open: 6.3, high: 6.497, low: 6.2, close: 6.4 },
+    { time: at('2026-12-31T10:00'), open: 6.07, high: 6.09, low: 6.06, close: 6.08 },
+  ];
+
+  test('الصفر خانة ناقصة لا سعر: لا ذيل حتى الصفر', () => {
+    const d = normalizeChart(feed([...days, [at('2026-12-31T05:00'), 0, 6.0875, 0, 6.0875, 0]]));
+    const b = d.bars.at(-1);
+    equal(d.meta.incompleteLive, at('2026-12-31T05:00'));
+    close(b.open, 5.43, 1e-9, 'الافتتاح من إغلاق أمس');
+    close(b.low, 5.43, 1e-9);
+    close(b.high, 6.0875, 1e-9);
+  });
+  test('شموع الساعة تعطي الافتتاح والقمة والقاع الحقيقية لجلسة اليوم وحدها', () => {
+    const d = normalizeChart(feed([...days, [at('2026-12-31T05:00'), 0, 6.0875, 0, 6.0875, 0]]));
+    assert(completeLiveBar(d.bars, hours, '1d', d.meta.incompleteLive, NY));
+    const b = d.bars.at(-1);
+    close(b.open, 5.505, 1e-9);
+    close(b.high, 6.497, 1e-9);
+    close(b.low, 5.484, 1e-9);
+    close(b.close, 6.0875, 1e-9);
+  });
+  test('الأسبوعي: سطر اللحظة يُدمج في أسبوعه', () => {
+    const d = normalizeChart(feed([
+      [at('2026-12-21T05:00'), 5.45, 5.461, 5.361, 5.455, 100],
+      [at('2026-12-28T05:00'), 5.393, 5.51, 5.378, 5.432, 100],
+      [at('2026-12-31T10:04'), 0, 6.0875, 0, 6.0875, 0],
+    ]), '1wk');
+    equal(d.bars.length, 2);
+    assert(completeLiveBar(d.bars, hours, '1wk', d.meta.incompleteLive, NY));
+    const b = d.bars.at(-1);
+    close(b.open, 5.393, 1e-9);
+    close(b.high, 6.497, 1e-9);
+    close(b.low, 5.378, 1e-9);
+    close(b.close, 6.0875, 1e-9);
+  });
+  test('أسبوعان أو شهران مختلفان لا يُدمجان، واليومي لا يُدمج أبدًا', () => {
+    const two = (a, b) => [a, b].map((t) => ({ time: at(t), open: 1, high: 1, low: 1, close: 1, volume: 1 }));
+    equal(foldLiveRow(two('2026-12-21T05:00', '2026-12-28T05:00'), '1wk', NY), false);
+    equal(foldLiveRow(two('2026-12-01T05:00', '2027-01-04T10:00'), '1mo', NY), false);
+    equal(foldLiveRow(two('2026-12-01T05:00', '2026-12-31T10:00'), '1mo', NY), true);
+    equal(foldLiveRow(two('2026-12-30T05:00', '2026-12-31T05:00'), '1d', NY), false);
   });
 });
